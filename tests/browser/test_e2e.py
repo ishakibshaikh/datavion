@@ -73,7 +73,7 @@ def test_release_banking_details_rules_and_diagnostics(page):
     expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
     page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
-    for label, count in (("Objects", "13"), ("Tables", "7")):
+    for label, count in (("Objects", "13"), ("Tables", "7"), ("Dependencies", "12"), ("Rule candidates", "15")):
         metric = page.locator(".metrics section").filter(has_text=label)
         expect(metric.locator("strong")).to_have_text(count)
     page.get_by_role("button", name="Explorer").click()
@@ -101,6 +101,19 @@ def test_release_banking_details_rules_and_diagnostics(page):
     expect(page.get_by_role("heading", name="Analysis limitations")).to_be_visible()
     expect(page.get_by_text("Heuristic SQL extraction", exact=False)).to_be_visible()
     assert page.request.get("/api/health").json() == {"status": "ok", "ai": False}
+
+    page.route("**/api/projects/*/ask", lambda route: route.fulfill(json={
+        "mode": "LLM (unverified interpretation)", "answer": "Synthetic provider response",
+        "evidence": [{"id": "banking.account", "sql": "CREATE TABLE banking.account"}],
+    }))
+    page.get_by_role("button", name="Ask Datavion").click()
+    opt_in = page.get_by_role("checkbox")
+    expect(opt_in).not_to_be_checked()
+    opt_in.check()
+    with page.expect_request("**/api/projects/*/ask") as sent:
+        page.get_by_role("button", name="Analyze question").click()
+    assert sent.value.post_data_json["use_ai"] is True
+    expect(page.get_by_role("heading", name="LLM (unverified interpretation)")).to_be_visible()
 
 
 def test_release_gzip_sqlite_and_invalid_uploads(page, tmp_path):
