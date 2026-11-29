@@ -52,3 +52,5 @@ The clean Python resolver selected FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.5
 ### Chromium smoke
 
 On Node.js 24, `.venv/bin/python -m pip install playwright` installed Playwright 1.65.2 and `.venv/bin/python -m playwright install --with-deps chromium` installed Chromium 159.0.8154.6. The inline browser smoke passed sample import, inventory, flight explorer SQL, dependencies, two-hop impact, and local evidence. It downloaded and opened both Markdown and JSON, checked the sample content, deleted the project, and verified the project list was empty. The first browser run failed on an overly strict text selector even though the impact row was present. The corrected selector matched the rendered row and hop count. No application fix was needed. [Completed matrix and browser run](https://github.com/ishakibshaikh/datavion/actions/runs/46296543182).
+
+The [backlog](BACKLOG.md) tracks the remaining engineering work.

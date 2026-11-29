@@ -37,4 +37,4 @@ git pull --ff-only origin develop
 git switch -c feature/<topic>
 ```
 
-Substitute an actual topic for the placeholder. Use `bugfix/*` for fixes and `hotfix/*` for urgent production work. Make focused descriptive commits, check the diff for secrets and unrelated changes, and target normal integration PRs at `develop`. Keep `main` for stable releases. Obtain explicit approval before merging PRs or publishing releases.
+Substitute an actual topic for the placeholder. Use `bugfix/*` for fixes and `hotfix/*` for urgent production work. Make focused descriptive commits, check the diff for secrets and unrelated changes, and target normal integration PRs at `develop`. Keep `main` for stable releases. Follow [AGENTS.md](../AGENTS.md) for review and release rules.
