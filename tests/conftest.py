@@ -22,17 +22,15 @@ def offline_providers(monkeypatch):
 @pytest.fixture
 def application(monkeypatch, tmp_path):
     workspace = tmp_path / "workspace"
-    workspace.mkdir()
     monkeypatch.setenv("DATAVION_DATA", str(workspace))
 
-    from backend import main
+    from backend.config import Configuration
+    from backend.main import create_app
 
-    # The module may already be imported by a previous test.
-    monkeypatch.setattr(main, "DATA", workspace)
-    return main
+    return create_app(Configuration.from_environment())
 
 
 @pytest.fixture
 def client(application):
-    with TestClient(application.app, base_url='http://127.0.0.1') as test_client:
+    with TestClient(application, base_url="http://127.0.0.1") as test_client:
         yield test_client

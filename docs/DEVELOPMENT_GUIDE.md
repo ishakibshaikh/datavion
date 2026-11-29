@@ -14,7 +14,7 @@ Pop-Location
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
-Open `http://127.0.0.1:8000/` and the API schema UI at `http://127.0.0.1:8000/docs`. Build the frontend before starting the combined server because FastAPI checks for `frontend/dist` at startup. Python requirements use ranges. npm dependencies are locked. Keep this unauthenticated application bound to loopback. Project data defaults to `data/projects.sqlite`. Set `DATAVION_DATA` to use a separate workspace.
+Open `http://127.0.0.1:8000/` and the API schema UI at `http://127.0.0.1:8000/docs`. The default entry point composes the app with the process environment. Tests can use `backend.main.create_app` with a separate configuration and repository. Build the frontend before starting the combined server because FastAPI checks for `frontend/dist` at startup. Python requirements use ranges. npm dependencies are locked. Keep this unauthenticated application bound to loopback. Project data defaults to `data/projects.sqlite`. Set `DATAVION_DATA` to use a separate workspace.
 
 ## Development and verification
 

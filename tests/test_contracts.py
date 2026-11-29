@@ -107,7 +107,7 @@ def test_two_projects_preserve_scoped_inventory_edges_impact_and_evidence(client
          "from backend.main import app; "
          "print(json.dumps([TestClient(app, base_url='http://127.0.0.1').get('/api/projects/' + p).json() for p in sys.argv[1:]]))",
          bank["id"], shop["id"]],
-        env={**os.environ, "DATAVION_DATA": str(application.DATA)},
+        env={**os.environ, "DATAVION_DATA": str(application.state.services.ingestion.config.data_directory)},
         capture_output=True, text=True, check=True, timeout=20,
     )
     assert json.loads(result.stdout) == [bank, shop]
@@ -118,13 +118,13 @@ def test_two_projects_preserve_scoped_inventory_edges_impact_and_evidence(client
 
 def test_existing_json_project_and_invalid_stored_json(application):
     stored = {"objects": [], "edges": [], "rules": [], "warnings": []}
-    with application.db() as database:
+    with application.state.services.projects.repository.connection() as database:
         database.executemany(
             "INSERT INTO projects VALUES (?, ?, ?, ?)",
             [("existing", "Synthetic legacy", 1.0, json.dumps(stored)),
              ("invalid", "Synthetic invalid", 2.0, "{")],
         )
-    with TestClient(application.app, base_url='http://127.0.0.1', raise_server_exceptions=False) as client:
+    with TestClient(application, base_url='http://127.0.0.1', raise_server_exceptions=False) as client:
         assert client.get("/api/projects/existing").json() == {
             "id": "existing", "name": "Synthetic legacy", **stored,
         }

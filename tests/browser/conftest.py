@@ -35,7 +35,7 @@ def base_url(application):
                 await super().startup(sockets=sockets)
                 ready.set()
 
-        server = ReadyServer(uvicorn.Config(application.app, log_level="warning"))
+        server = ReadyServer(uvicorn.Config(application, log_level="warning"))
         thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
         thread.start()
         try:

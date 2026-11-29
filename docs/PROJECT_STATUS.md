@@ -31,6 +31,10 @@ These are source findings. Banking and airline manual checks and working Claude 
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
 
+### DV-104 backend modularization
+
+The FastAPI entry point now composes instance-scoped services. Routers, SQLite persistence, ingestion, scanner/parser, analysis, PostgreSQL catalog access and AI adapters have explicit boundaries. The existing SQLite schema, project JSON and public API are preserved. See [architecture](ARCHITECTURE.md) and [DV-104 verification](verification/DV-104.md) for the compatibility and regression results.
+
 ### DV-103 local trust boundaries
 
 The local security checks passed on Ubuntu. The verification run recorded 67 backend passes, eight strict expected failures, seven browser passes and 93% backend statement coverage. The stale Ask expected failure now passes normally. See the [verification record](verification/DV-103.md), [security policy](SECURITY.md) and [threat model](THREAT_MODEL.md). Authentication and shared deployment remain future work.

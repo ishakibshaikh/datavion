@@ -1,53 +1,13 @@
-"""Limits and policies for the localhost-only workspace."""
+"""Local access, PostgreSQL destination and outbound text policies."""
 
 import ipaddress
-import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from .errors import ImportRejected
 
 
-class ImportRejected(ValueError):
-    """An import error safe to return to the caller."""
-
-
-class LimitExceeded(ImportRejected):
-    """An input exceeded a resource budget."""
-
-
-class Limits(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    upload_bytes: int = Field(512 << 20, ge=1, le=512 << 20)
-    expanded_bytes: int = Field(512 << 20, ge=1, le=512 << 20)
-    statement_bytes: int = Field(24 << 20, ge=1, le=24 << 20)
-    metadata_bytes: int = Field(64 << 20, ge=1, le=128 << 20)
-    statements: int = Field(20_000, ge=1, le=20_000)
-    objects: int = Field(10_000, ge=1, le=10_000)
-    parse_seconds: int = Field(30, ge=1, le=120)
-    archive_seconds: int = Field(60, ge=1, le=120)
-    archive_bytes: int = Field(64 << 20, ge=1, le=128 << 20)
-    connect_seconds: int = Field(8, ge=2, le=15)
-    connect_statement_ms: int = Field(5_000, ge=100, le=15_000)
-    catalog_rows: int = Field(10_000, ge=1, le=20_000)
-    evidence_count: int = Field(8, ge=1, le=8)
-    evidence_chars: int = Field(6_000, ge=1, le=6_000)
-    ai_seconds: int = Field(30, ge=1, le=60)
-    ai_answer_chars: int = Field(12_000, ge=1, le=24_000)
-
-
-def load_limits():
-    inputs = {name: os.environ[f"DATAVION_{name.upper()}"]
-              for name in Limits.model_fields if f"DATAVION_{name.upper()}" in os.environ}
-    try:
-        return Limits.model_validate(inputs)
-    except ValueError as error:
-        names = ", ".join(f"DATAVION_{item['loc'][0].upper()}" for item in error.errors())
-        raise RuntimeError(f"Invalid Datavion limit configuration: {names}") from None
-
-
-LIMITS = load_limits()
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 HOSTNAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*", re.ASCII)
 
@@ -74,18 +34,15 @@ def pg_destinations(value):
     return destinations
 
 
-DESTINATIONS = pg_destinations(os.getenv("DATAVION_PG_DESTINATIONS", ""))
-
-
-def postgres_target(host):
+def postgres_target(host, destinations):
     """Return the validated address and TLS policy. No DNS lookup is permitted."""
     name = host.lower()
     if name == "localhost":
         return "127.0.0.1", "prefer"
     if name in LOCAL_HOSTS:
         return name, "prefer"
-    if name in DESTINATIONS:
-        return DESTINATIONS[name], "verify-full"
+    if name in destinations:
+        return destinations[name], "verify-full"
     raise ImportRejected("PostgreSQL destination is not approved.")
 
 
@@ -96,9 +53,6 @@ def archive_executable(value):
     if not path.is_absolute() or path.name.lower() not in {"pg_restore", "pg_restore.exe"}:
         raise RuntimeError("DATAVION_PG_RESTORE must be an absolute pg_restore executable path")
     return path
-
-
-PG_RESTORE = archive_executable(os.getenv("DATAVION_PG_RESTORE", ""))
 
 
 def local_authority(value):
@@ -138,14 +92,13 @@ SQL_PRIVATE = re.compile(
 )
 
 
-def redact_secrets(value):
-    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
-        configured = os.getenv(name, "")
+def redact_secrets(value, configured_keys=()):
+    for configured in configured_keys:
         if len(configured) >= 8:
             value = value.replace(configured, "[redacted]")
     return SECRET.sub("[redacted]", value)
 
 
-def external_sql(value, max_chars):
+def external_sql(value, max_chars, configured_keys=()):
     # Look past the outbound boundary so a partial literal is never emitted.
-    return redact_secrets(SQL_PRIVATE.sub("[redacted]", value[:max_chars + 512]))[:max_chars]
+    return redact_secrets(SQL_PRIVATE.sub("[redacted]", value[:max_chars + 512]), configured_keys)[:max_chars]

@@ -2,23 +2,31 @@
 
 ## Current architecture
 
-Reviewed snapshot [63bb4796](https://github.com/ishakibshaikh/datavion/tree/63bb4796b87c5b4012e69ae06d954dd1a91dd190). [Project status](PROJECT_STATUS.md) records the verification boundary.
+Datavion is a local modular monolith. A React and TypeScript SPA uses the FastAPI endpoints through same-origin Fetch and receives existing JSON. In development Vite proxies `/api`. In a production build FastAPI mounts the existing `frontend/dist` at startup. The supported Uvicorn entry point is `backend.main:app`.
 
-| Layer | Implementation |
+| Module | Responsibility |
 | --- | --- |
-| Browser | React and TypeScript SPA in `frontend/src/main.tsx`, with plain CSS and browser Fetch. React state owns navigation, selected project and object, results, and connection form state. Dependencies use HTML and CSS, and SQL evidence uses preformatted text. |
-| HTTP and deployment | FastAPI and Pydantic in `backend/main.py`. Uvicorn serves the app, including `frontend/dist` when present at startup. The Vite development server proxies `/api` to port 8000. |
-| Ingestion | Multipart upload spools to a temporary path and dispatches by filename suffix. `backend/engine.py` streams SQL or SQL.GZ, reads SQLite schema in immutable read-only mode, or, when explicitly configured, invokes trusted `pg_restore` with capped output to emit DDL. The PostgreSQL connector reads one schema through Psycopg catalog queries in read-only mode and reconstructs SQL. |
-| Analysis | A statement scanner and regex extraction produce object, column, dependency, candidate-rule, warning, and SQL evidence records. Reverse breadth-first traversal finds impact candidates and distances. |
-| Persistence | Python `sqlite3` stores each project as an ID, name, timestamp, and JSON analysis in `projects.sqlite`. `DATAVION_DATA` controls the directory and defaults to `data/`. |
-| AI | The request loads one project, ranks objects by lexical overlap, and selects up to eight excerpts of 6,000 characters. Local mode returns excerpts. Opt-in external mode uses Anthropic first or OpenAI, filters excerpts before sending them, and returns unvalidated model text with filtered excerpts. |
-| Export | The browser generates Markdown and JSON project documentation and JSON impact results from application state. |
+| `main.py` | Create an application, wire components and register HTTP middleware, exception handlers and routers before mounting frontend assets. |
+| `api.py`, `http_policy.py` | Six routers delegate status, projects, imports, connections, impact and Ask to injected services. HTTP policy owns the existing DV-103 local-authority and body limits, sanitized validation and safe exception mapping. |
+| `config.py`, `security.py`, `errors.py`, `models.py` | Load and validate existing environment settings, enforce trust policies, define safe exceptions and type the current JSON and request models. |
+| `services.py`, `repository.py` | Project lifecycle and scoped impact, import and connection orchestration, and SQLite persistence. The original file, table definition and stored JSON are preserved. Connections are opened, transacted and closed per operation. |
+| `ingestion.py`, `sqlite_source.py`, `archive.py` | Dispatch plain and gzip SQL through one bounded stream path, read SQLite metadata, and handle opt-in PostgreSQL archive extraction. The adapters return existing analysis JSON. |
+| `scanner.py`, `identifiers.py`, `parser.py` | Bounded framing and legacy regex object/column extraction. The callable `Parser` protocol accepts statement strings, a deadline and the instance limits. `engine.py` is a thin compatibility import for existing parser test callers. |
+| `analysis.py` | Collect directional dependencies, evidence and candidate rules with the preserved per-object processing order. Traverse incoming edges for shortest reverse impact. |
+| `postgres.py` | Read one approved schema using pinned destination and bounded read-only catalog queries. Return statements and their processing deadline to ingestion. |
+| `assistant.py`, `retrieval.py`, `providers.py` | Scope by project, reuse lexical ranking, and opt in to bounded provider requests. Two SDK adapters implement a common callable contract. Provider precedence, filtering, timeouts and the unverified label are preserved. |
 
-The ingestion and analysis path is synchronous. `main.py` combines HTTP, configuration, persistence, connector, retrieval, and provider logic. `engine.py` combines stream framing, format adapters, parsing and graph traversal. The API returns and serializes whole project analyses. There are no authenticated principals, tenant boundaries, durable jobs or migration scripts. DV-103 applies request and parser budgets, loopback Host and Origin rules, pinned connector destinations and guarded frontend operation lifecycles. See [security policy](SECURITY.md) and the [risk backlog](BACKLOG.md).
+Routers depend on an instance service bundle resolved through FastAPI dependency injection. The composition root passes configuration and a repository into services, with optional parser, catalog reader and provider adapters. An app instance has its own workspace and concurrency state. Provider settings are loaded centrally when needed so health and request handling preserve the existing environment semantics. A connection, archive subprocess, or provider invocation owns its own resources. No shared database connection or new dependency framework is used. Logs keep the existing operation-level diagnostic messages and omit source text and credentials.
+
+## DV-104 decision
+
+Before DV-104, the entry point combined HTTP policy, SQLite, catalog extraction and AI. The engine combined file handling, statement scanning, object extraction and analysis. DV-103 provided the security policy and regression baseline. This change kept the algorithms and formats while moving their ownership. Small typed modules remain in the existing backend package. The six routers share a file, related project and ingestion use cases share a service module, and gzip/plain SQL share dispatch because their validation and scan path is the same. This avoids empty package hierarchies. Typed dictionaries describe existing JSON without adding response-model validation that could reject a previously saved project.
+
+The preservation gates are the full OpenAPI comparison, pre-existing SQLite row reads, app instance isolation, DV-103 security regressions and Chromium workflows. See [DV-104 verification](verification/DV-104.md), [security](SECURITY.md), and the [backlog](BACKLOG.md).
 
 ## Proposed target architecture
 
-Keep a modular monolith with FastAPI and the existing browser entry point. Separate HTTP contracts, application use cases, domain models, and infrastructure adapters. Preserve existing JSON contracts through the V1.1 refactor and version intentional breaking changes.
+Keep a modular monolith with FastAPI and the existing browser entry point. Build on the current module boundaries. Keep backward-compatible JSON and version intentional breaking changes.
 
 | Module group | Ownership and contracts |
 | --- | --- |
