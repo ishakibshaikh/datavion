@@ -1,0 +1,104 @@
+name: DV-101 one-off baseline
+on:
+  push:
+    branches: [feature/dv-101-baseline]
+    paths: ['.github/workflows/dv-101-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install Python dependencies and report versions
+        run: |
+          python --version
+          node --version
+          npm --version
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m pip freeze
+      - name: Run backend tests
+        run: .venv/bin/python -m pytest -q
+      - name: Install the locked frontend and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm ls --depth=0
+          npm run build
+      - name: Smoke test the local synthetic workflow
+        run: |
+          export DATAVION_DATA="$(mktemp -d)"
+          unset ANTHROPIC_API_KEY OPENAI_API_KEY
+          .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          .venv/bin/python - <<'PY'
+          import json
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          base = "http://127.0.0.1:8000"
+
+          def call(path, method="GET", payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = Request(base + path, method=method, data=data,
+                            headers={"Content-Type": "application/json"})
+              with urlopen(req, timeout=5) as response:
+                  return json.load(response)
+
+          for attempt in range(50):
+              try:
+                  assert call("/api/health") == {"status": "ok", "ai": False}
+                  break
+              except URLError:
+                  time.sleep(0.2)
+          else:
+              raise RuntimeError("FastAPI did not start on loopback")
+
+          with urlopen(base, timeout=5) as response:
+              assert "Datavion" in response.read().decode()
+
+          sample = call("/api/sample", "POST")
+          path = "/api/projects/" + sample["id"]
+          try:
+              assert any(item["id"] == sample["id"] for item in call("/api/projects"))
+              project = call(path)
+              assert len(project["objects"]) == 14
+              flight = next(item for item in project["objects"] if item["id"] == "bookings.flights")
+              assert flight["sql"] and any(col["name"] == "id" for col in flight["columns"])
+              assert any(edge["source"] == "bookings.tickets"
+                         and edge["target"] == "bookings.flights"
+                         and edge["evidence"] for edge in project["edges"])
+              impacted = {item["object"]: item["distance"]
+                          for item in call(path + "/impact?object=bookings.flights")}
+              assert impacted["bookings.tickets"] == 1
+              assert impacted["bookings.baggage"] == 2
+              answer = call(path + "/ask", "POST", {"question": "flights", "use_ai": False})
+              assert answer["mode"] == "Local evidence search" and answer["evidence"]
+          finally:
+              assert call(path, "DELETE") == {"deleted": True}
+
+          try:
+              call(path)
+          except HTTPError as error:
+              assert error.code == 404
+          else:
+              raise AssertionError("Deleted project is still readable")
+          assert call("/api/projects") == []
+          print("Synthetic airline API smoke passed")
+          PY
