@@ -102,3 +102,57 @@ jobs:
           assert call("/api/projects") == []
           print("Synthetic airline API smoke passed")
           PY
+      - name: Verify the browser workflow and documentation downloads
+        if: matrix.node == '24'
+        run: |
+          .venv/bin/python -m pip install playwright
+          .venv/bin/python -m pip show playwright
+          .venv/bin/python -m playwright install --with-deps chromium
+          export DATAVION_DATA="$(mktemp -d)"
+          unset ANTHROPIC_API_KEY OPENAI_API_KEY
+          .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..50}; do
+            if curl --silent --fail http://127.0.0.1:8000/api/health; then break; fi
+            sleep 0.2
+          done
+          .venv/bin/python - <<'PY'
+          import json
+          from playwright.sync_api import expect, sync_playwright
+
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch()
+              print("Chromium", browser.version)
+              page = browser.new_page(accept_downloads=True)
+              page.goto("http://127.0.0.1:8000")
+              page.get_by_role("button", name="Load synthetic airline sample").click()
+              expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+              page.get_by_role("button", name="Explorer").click()
+              page.get_by_role("button", name="table bookings.flights", exact=True).click()
+              expect(page.locator("pre")).to_contain_text("CREATE TABLE bookings.flights")
+              page.get_by_role("button", name="Dependencies").click()
+              expect(page.locator(".graph")).to_contain_text("bookings.tickets")
+              page.get_by_role("button", name="Impact analysis").click()
+              page.get_by_role("button", name="Analyze impact").click()
+              expect(page.get_by_text("bookings.baggage", exact=True)).to_be_visible()
+              page.get_by_role("button", name="Ask Datavion").click()
+              page.locator("textarea").fill("flights")
+              page.get_by_role("button", name="Analyze question").click()
+              expect(page.get_by_role("heading", name="Local evidence search")).to_be_visible()
+              page.get_by_role("button", name="Documentation").click()
+              with page.expect_download() as md:
+                  page.get_by_role("button", name="Download Markdown").click()
+              assert "bookings.flights" in md.value.path().read_text(encoding="utf-8")
+              with page.expect_download() as js:
+                  page.get_by_role("button", name="Download JSON").click()
+              project = json.loads(js.value.path().read_text(encoding="utf-8"))
+              assert len(project["objects"]) == 14
+              page.get_by_role("button", name="Diagnostics").click()
+              page.once("dialog", lambda dialog: dialog.accept())
+              page.get_by_role("button", name="Delete project").click()
+              expect(page.get_by_role("button", name="Load synthetic airline sample")).to_be_visible()
+              assert page.request.get("http://127.0.0.1:8000/api/projects").json() == []
+              browser.close()
+          print("Synthetic airline browser smoke and both downloads passed")
+          PY
