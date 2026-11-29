@@ -47,6 +47,10 @@ Local evidence requires no keys. External requests require explicit opt-in and a
 
 Store API keys in a trusted process environment. Keep SQLite workspaces, uploaded schema, generated Markdown and JSON exports in a private directory under your account. Workspace and exports can contain raw SQL because they support local inspection. Back up the workspace using your local operating procedures. Datavion does not encrypt these files or assign access rights to individual projects.
 
+## Repository security gates
+
+[Permanent security checks](CI_CD.md#audit-and-workflow-security) audit dependencies, scan Python and inspect the tracked tree. A failed or unavailable audit requires investigation. Findings below the blocking threshold remain visible for review.
+
 ## Reporting
 
 Report suspected security issues privately to the repository owner through an available private security contact or GitHub private vulnerability reporting if enabled. Include affected commit, impact, and a minimal synthetic description. Leave passwords, API tokens, database content, and personal data out of shared reports.

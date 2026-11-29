@@ -37,8 +37,8 @@ cd ..
 
 On Ubuntu, replace `.venv\Scripts\python.exe` with `.venv/bin/python` and install Chromium with `python -m playwright install --with-deps chromium` from the activated environment. Browser suites require `frontend/dist` and start their own server. Python coverage is reported by pytest-cov. Frontend line coverage is pending an instrumented build.
 
-## Known defects and future CI
+## Known defects and CI
 
 A strict expected failure describes a desired behavior and cites an existing backlog entry. An unexpected pass fails the suite so the marker can be reviewed and removed. Runtime setup errors remain ordinary failures. Review the recorded gaps before approving the expected failures.
 
-Future CI can run the backend and browser commands in separate jobs, preserving coverage output and installing Chromium explicitly in the browser job. See the [DV-102 baseline](verification/DV-102.md) [DV-103 verification](verification/DV-103.md), and [DV-104 verification](verification/DV-104.md) for measured results and exclusions.
+Permanent CI runs the backend and browser commands in separate jobs. It installs Chromium explicitly and retains XML and failure-only browser traces. See the [CI guide](CI_CD.md). See the [DV-102 baseline](verification/DV-102.md) [DV-103 verification](verification/DV-103.md), and [DV-104 verification](verification/DV-104.md) for measured results and exclusions.
