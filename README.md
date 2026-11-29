@@ -36,7 +36,7 @@ $env:ANTHROPIC_MODEL='your-account-enabled-model-id'
 Or use OPENAI_API_KEY and OPENAI_MODEL instead. If both are set Anthropic takes priority. Restart server. In Ask Datavion explicitly check the consent checkbox. Up to eight selected schema excerpts (6000 characters each) and your question are sent to the provider; API fees apply. No row data intentionally retrieved. Model answers are unverified. No tools or SQL execution available to model. Without AI, only local lexical evidence search works.
 
 ## Tests
-Run `.\.venv\Scripts\python.exe -m pytest -q` from the repository root. Use the synthetic airline fixture and keep paid AI disabled for baseline checks. See the [development guide](docs/DEVELOPMENT_GUIDE.md) for the verification checklist and [project status](docs/PROJECT_STATUS.md) for results.
+Run `.\.venv\Scripts\python.exe -m pytest -q` from the repository root. Use the synthetic airline fixture and keep paid AI disabled for baseline checks. See the [development guide](docs/DEVELOPMENT_GUIDE.md) for the verification checklist and the [DV-101 verification record](docs/verification/DV-101.md) for executed commands, results, and Windows CMD reproduction.
 
 ## Development
 Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload`. Frontend separate terminal: `cd frontend; npm run dev` (Vite proxies API). Build for single-port use.

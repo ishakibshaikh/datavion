@@ -9,6 +9,8 @@ __pycache__/
 node_modules/
 dist/
 build/
+playwright-report/
+test-results/
 
 # Environment variables and secrets
 .env
@@ -24,6 +26,15 @@ uploads/
 *.db
 *.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Database backups
 *.bak

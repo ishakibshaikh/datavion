@@ -1,10 +1,10 @@
 # Datavion backlog
 
-P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2 tasks expand coverage after the corresponding capability is stable. Tasks are future work.
+P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2 tasks expand coverage after the corresponding capability is stable. The following entries define milestone work and exit criteria. DV-101 evidence is recorded in [verification/DV-101.md](verification/DV-101.md).
 
 | ID | Priority | Task | Depends on | Acceptance criteria |
 | --- | --- | --- | --- | --- |
-| DV-101 | P0 | Reproduce V1.0 and reconcile setup | — | Resolve README conflict markers without losing useful setup or format notes. Record Windows Python and Node versions, clean dependency setup, pytest, locked frontend build, and synthetic smoke results with exact commands. Document any genuine blockers. |
+| DV-101 | P0 | Reproduce V1.0 and reconcile setup | — | Resolve README conflict markers without losing useful setup or format notes. Record exact runtime versions, clean dependency setup, pytest, locked frontend build, and synthetic API and browser smoke results, including restart persistence. Document Windows reproduction commands and any execution limits. |
 | DV-102 | P1 | Characterize existing contracts | DV-101 | Add synthetic cases for API payloads and errors, saved-project compatibility, parser quoting and unsupported input, provider stubs, and browser state transitions. Keep the existing five tests and exercise a happy path through the frontend. |
 | DV-103 | P0 | Contain local trust-boundary risks | DV-102 | Enforce byte and processing limits including expanded data and subprocess output, isolate native parsing or gate it until isolation is available, constrain connector destinations, sanitize errors and external evidence, and reject stale cross-project UI responses. Verify using synthetic resources and mocked providers. Retain local-only deployment policy. |
 | DV-104 | P1 | Refactor module boundaries | DV-103 | Separate HTTP, configuration, persistence, parsing, graph analysis, and AI adapters behind typed interfaces. Preserve existing API and stored JSON compatibility and exercise import, impact and assistant via contract tests. |
