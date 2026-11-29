@@ -27,7 +27,7 @@ class ProjectService:
             raise ProjectNotFound("Project not found")
         return project
 
-    def list(self) -> list[ProjectSummary]:
+    def list_projects(self) -> list[ProjectSummary]:
         return self.repository.list()
 
     def save(self, name: str, analysis: AnalysisResult) -> Project:

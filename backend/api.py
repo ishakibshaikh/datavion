@@ -38,7 +38,7 @@ def health(services: CurrentServices):
 
 @project_routes.get("/api/projects")
 def projects(services: CurrentServices):
-    return services.projects.list()
+    return services.projects.list_projects()
 
 
 @import_routes.post("/api/import")
