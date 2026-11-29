@@ -1,0 +1,274 @@
+name: DV-101 one-off baseline
+on:
+  push:
+    branches: [feature/dv-101-baseline]
+    paths: ['.github/workflows/dv-101-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Check ignored and tracked paths
+        run: |
+          git check-ignore .venv/bin/python frontend/node_modules/x frontend/dist/index.html .env.local server.key data/projects.sqlite state.sqlite-wal state.db-journal playwright-report/index.html test-results/x
+          git ls-files
+          if git ls-files -ci --exclude-standard | sed '/^$/d' | grep .; then exit 1; fi
+          if git grep -IlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|github_pat_[A-Za-z0-9_]{30,}|sk-(ant-|proj-)[A-Za-z0-9_-]{20,}' -- . ':!.github'; then exit 1; fi
+      - name: Install Python dependencies and report versions
+        run: |
+          python --version
+          node --version
+          npm --version
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m pip freeze
+          .venv/bin/python -m pip check
+          DATAVION_DATA="$(mktemp -d)" .venv/bin/python -c 'from backend.main import app; print(app.title, app.version)'
+      - name: Run backend tests
+        run: .venv/bin/python -m pytest -q
+      - name: Install the locked frontend and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm ls --depth=0
+          npm run build
+      - name: Smoke test the local synthetic workflow
+        run: |
+          export DATAVION_DATA="$(mktemp -d)"
+          unset ANTHROPIC_API_KEY OPENAI_API_KEY
+          .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          .venv/bin/python - <<'PY'
+          import json
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          base = "http://127.0.0.1:8000"
+
+          def call(path, method="GET", payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = Request(base + path, method=method, data=data,
+                            headers={"Content-Type": "application/json"})
+              with urlopen(req, timeout=5) as response:
+                  return json.load(response)
+
+          for attempt in range(50):
+              try:
+                  assert call("/api/health") == {"status": "ok", "ai": False}
+                  break
+              except URLError:
+                  time.sleep(0.2)
+          else:
+              raise RuntimeError("FastAPI did not start on loopback")
+
+          with urlopen(base, timeout=5) as response:
+              assert "Datavion" in response.read().decode()
+
+          sample = call("/api/sample", "POST")
+          path = "/api/projects/" + sample["id"]
+          try:
+              assert any(item["id"] == sample["id"] for item in call("/api/projects"))
+              project = call(path)
+              assert len(project["objects"]) == 14
+              flight = next(item for item in project["objects"] if item["id"] == "bookings.flights")
+              assert flight["sql"] and any(col["name"] == "id" for col in flight["columns"])
+              assert any(edge["source"] == "bookings.tickets"
+                         and edge["target"] == "bookings.flights"
+                         and edge["evidence"] for edge in project["edges"])
+              impacted = {item["object"]: item["distance"]
+                          for item in call(path + "/impact?object=bookings.flights")}
+              assert impacted["bookings.tickets"] == 1
+              assert impacted["bookings.baggage"] == 2
+              answer = call(path + "/ask", "POST", {"question": "flights", "use_ai": False})
+              assert answer["mode"] == "Local evidence search" and answer["evidence"]
+          finally:
+              assert call(path, "DELETE") == {"deleted": True}
+
+          try:
+              call(path)
+          except HTTPError as error:
+              assert error.code == 404
+          else:
+              raise AssertionError("Deleted project is still readable")
+          assert call("/api/projects") == []
+          print("Synthetic airline API smoke passed")
+          PY
+      - name: Verify persistence, request validation and project evidence
+        run: |
+          unset ANTHROPIC_API_KEY OPENAI_API_KEY
+          .venv/bin/python - <<'PY'
+          import json
+          import os
+          import re
+          import sqlite3
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          from pathlib import Path
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          base = "http://127.0.0.1:8000"
+
+          def request(path, method="GET", payload=None, body=None, content_type="application/json", status=200):
+              if payload is not None:
+                  body = json.dumps(payload).encode()
+              req = Request(base + path, data=body, method=method, headers={"Content-Type": content_type})
+              try:
+                  response = urlopen(req, timeout=5)
+              except HTTPError as error:
+                  response = error
+              with response:
+                  assert response.code == status, (path, response.code, status)
+                  data = response.read()
+                  return json.loads(data) if "application/json" in response.headers.get("Content-Type", "") else data
+
+          def start(workspace):
+              server = subprocess.Popen(
+                  [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8000"],
+                  env={**os.environ, "DATAVION_DATA": workspace},
+              )
+              for _ in range(80):
+                  if server.poll() is not None:
+                      raise RuntimeError("Uvicorn exited")
+                  try:
+                      assert request("/api/health") == {"status": "ok", "ai": False}
+                      return server
+                  except URLError:
+                      time.sleep(0.15)
+              server.kill()
+              server.wait()
+              raise RuntimeError("Uvicorn did not start")
+
+          def stop(server):
+              server.terminate()
+              server.wait(timeout=10)
+
+          with tempfile.TemporaryDirectory() as workspace:
+              server = start(workspace)
+              try:
+                  html = request("/").decode()
+                  assets = re.findall(r'["\'](/assets/[^"\']+)["\']', html)
+                  assert len(assets) >= 2 and all(request(asset) for asset in assets)
+                  assert b"Swagger UI" in request("/docs")
+                  assert "/api/sample" in request("/openapi.json")["paths"]
+                  assert request("/api/projects") == []
+                  assert request("/api/projects/missing", status=404)["detail"] == "Project not found"
+                  assert request("/api/import", "POST", status=422)["detail"]
+
+                  airline = request("/api/sample", "POST")
+                  path = "/api/projects/" + airline["id"]
+                  flights = next(o for o in airline["objects"] if o["id"] == "bookings.flights")
+                  assert flights["kind"] == "table" and any(c["name"] == "id" for c in flights["columns"])
+                  assert any(e["source"] == "bookings.tickets" and e["target"] == "bookings.flights"
+                             and e["type"] == "foreign key" and e["evidence"] for e in airline["edges"])
+                  assert any(r["object"] == "bookings.flights" and "CHECK" in r["evidence"]
+                             for r in airline["rules"])
+                  assert request(path + "/impact?object=missing", status=404)["detail"] == "Object not found"
+                  assert request(path + "/ask", "POST", {"question": ""}, status=422)["detail"]
+                  assert request(path + "/ask", "POST", {"question": "flights", "use_ai": True},
+                                 status=400)["detail"].startswith("Configure an AI API key")
+
+                  body = (b'--dv101\r\nContent-Disposition: form-data; name="file"; filename="scope.sql"\r\n'
+                          b'Content-Type: text/plain\r\n\r\nCREATE TABLE scope_probe (id integer);\r\n--dv101--\r\n')
+                  other = request("/api/import", "POST", body=body, content_type="multipart/form-data; boundary=dv101")
+                  other_path = "/api/projects/" + other["id"]
+                  airline_source = {o["id"]: o["sql"] for o in airline["objects"]}
+                  for selected, expected in ((path, airline_source), (other_path, {"scope_probe": other["objects"][0]["sql"]})):
+                      answer = request(selected + "/ask", "POST", {"question": "scope_probe flights", "use_ai": False})
+                      assert answer["mode"] == "Local evidence search" and answer["evidence"]
+                      assert all(expected[e["id"]].startswith(e["sql"]) for e in answer["evidence"])
+                  assert {p["id"] for p in request("/api/projects")} == {airline["id"], other["id"]}
+                  with sqlite3.connect(Path(workspace) / "projects.sqlite") as db:
+                      assert {row[0] for row in db.execute("SELECT id FROM projects")} == {airline["id"], other["id"]}
+              finally:
+                  stop(server)
+
+              server = start(workspace)
+              try:
+                  assert request(path) == airline
+                  assert request(other_path) == other
+                  assert {p["id"] for p in request("/api/projects")} == {airline["id"], other["id"]}
+                  assert request(path, "DELETE") == {"deleted": True}
+                  assert request(other_path, "DELETE") == {"deleted": True}
+                  assert request(path, status=404)["detail"] == "Project not found"
+                  assert request("/api/projects") == []
+              finally:
+                  stop(server)
+
+          print("Extended smoke passed: assets, docs, validation, rules, scope, SQLite and restart")
+          PY
+      - name: Verify the browser workflow and documentation downloads
+        if: matrix.node == '24'
+        run: |
+          .venv/bin/python -m pip install playwright
+          .venv/bin/python -m pip show playwright
+          .venv/bin/python -m playwright install --with-deps chromium
+          export DATAVION_DATA="$(mktemp -d)"
+          unset ANTHROPIC_API_KEY OPENAI_API_KEY
+          .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..50}; do
+            if curl --silent --fail http://127.0.0.1:8000/api/health; then break; fi
+            sleep 0.2
+          done
+          .venv/bin/python - <<'PY'
+          import json
+          from playwright.sync_api import expect, sync_playwright
+
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch()
+              print("Chromium", browser.version)
+              page = browser.new_page(accept_downloads=True)
+              page.goto("http://127.0.0.1:8000")
+              page.get_by_role("button", name="Load synthetic airline sample").click()
+              expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+              page.get_by_role("button", name="Explorer").click()
+              page.get_by_role("button", name="table bookings.flights", exact=True).click()
+              expect(page.locator("pre")).to_contain_text("CREATE TABLE bookings.flights")
+              page.get_by_role("button", name="Dependencies").click()
+              expect(page.locator(".graph")).to_contain_text("bookings.tickets")
+              page.get_by_role("button", name="Impact analysis").click()
+              page.get_by_role("button", name="Analyze impact").click()
+              expect(page.locator(".line").filter(has_text="bookings.baggage")).to_contain_text("Indirect · 2 hops")
+              page.get_by_role("button", name="Business rules").click()
+              expect(page.locator(".rule").filter(has_text="bookings.flights").filter(has_text="CHECK").first).to_be_visible()
+              page.get_by_role("button", name="Ask Datavion").click()
+              page.locator("textarea").fill("flights")
+              page.get_by_role("button", name="Analyze question").click()
+              expect(page.get_by_role("heading", name="Local evidence search")).to_be_visible()
+              page.get_by_role("button", name="Documentation").click()
+              with page.expect_download() as md:
+                  page.get_by_role("button", name="Download Markdown").click()
+              assert "bookings.flights" in md.value.path().read_text(encoding="utf-8")
+              with page.expect_download() as js:
+                  page.get_by_role("button", name="Download JSON").click()
+              project = json.loads(js.value.path().read_text(encoding="utf-8"))
+              assert len(project["objects"]) == 14
+              page.get_by_role("button", name="Diagnostics").click()
+              page.once("dialog", lambda dialog: dialog.accept())
+              page.get_by_role("button", name="Delete project").click()
+              expect(page.get_by_role("button", name="Load synthetic airline sample")).to_be_visible()
+              assert page.request.get("http://127.0.0.1:8000/api/projects").json() == []
+              browser.close()
+          print("Synthetic airline browser smoke and both downloads passed")
+          PY
