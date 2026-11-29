@@ -22,7 +22,7 @@ def upload(client, name, content):
 @pytest.mark.parametrize(("setting", "value", "name", "body", "status", "detail"), [
     ("upload_bytes", 16, "x.sql", b"CREATE TABLE x (id int);", 413, "upload byte limit"),
     ("expanded_bytes", 26, "x.sql.gz", gzip.compress(b"-- padding\n" * 4 + b"CREATE TABLE x (id int);"), 422, "Expanded"),
-    ("statement_bytes", 25, "x.sql", b"CREATE TABLE x (\n name text DEFAULT\n 'abcdefghijklmnopqrstuvwxyz'\n);", 422, "statement byte"),
+    ("statement_bytes", 25, "x.sql", b"CREATE TABLE x (\n name text DEFAULT\n 'abcdefghijklmnopqrstuvwxyz'\n);", 422, "byte limit"),
     ("statements", 1, "x.sql", b"SELECT 1;\nCREATE TABLE x (id int);", 422, "statement count"),
     ("objects", 1, "x.sql", b"CREATE TABLE x (id int);\nCREATE TABLE y (id int);", 422, "object count"),
 ])
@@ -242,3 +242,61 @@ def test_policy_configuration_rejects_unsafe_entries(monkeypatch):
     monkeypatch.setenv("DATAVION_UPLOAD_BYTES", "99999999999999")
     with pytest.raises(RuntimeError, match="DATAVION_UPLOAD_BYTES"):
         security.load_limits()
+
+
+def test_pg_metadata_success_is_bounded_and_never_persists_password(client, monkeypatch):
+    import contextlib
+
+    executed = []
+
+    class Cursor:
+        def execute(self, query, params):
+            executed.append((query, params))
+            if "SELECT c.relname" in query:
+                self.result = [("fixture", "r", None)]
+            elif "SELECT a.attname" in query:
+                self.result = [("id", "integer", True)]
+            else:
+                self.result = []
+
+        def fetchall(self):
+            return self.result
+
+    @contextlib.contextmanager
+    def connect(**options):
+        assert options["hostaddr"] == "127.0.0.1"
+        yield SimpleNamespace(cursor=lambda: contextlib.nullcontext(Cursor()))
+
+    identifier = lambda value: SimpleNamespace(as_string=lambda _: f'"{value}"')
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(
+        connect=connect, sql=SimpleNamespace(Identifier=identifier),
+    ))
+    response = client.post("/api/connect", json={
+        "database": "fixture", "user": "tester", "password": "must-not-be-stored",
+    })
+    assert response.status_code == 200
+    project = response.json()
+    assert "must-not-be-stored" not in response.text
+    assert project["objects"][0]["id"] == "public.fixture"
+    assert all(query.endswith(" LIMIT %s") and 0 < params[-1] <= 10001 for query, params in executed)
+    assert "must-not-be-stored" not in client.get("/api/projects/" + project["id"]).text
+    limits(monkeypatch, catalog_rows=1)
+    response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
+    assert response.status_code == 422 and "catalog row limit" in response.json()["detail"]
+
+
+def test_ai_filters_unclosed_excerpt_and_quoted_credentials(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "configured-secret-fixture")
+    assert "configured-secret-fixture" not in security.redact_secrets("configured-secret-fixture")
+    assert "two words" not in security.redact_secrets("password='two words' after")
+    excerpt = "CREATE TABLE x (note text DEFAULT '" + "sensitivevalue" * 100
+    assert "sensitivevalue" not in security.external_sql(excerpt, 50)
+
+
+def test_import_deadline_is_checked(tmp_path, monkeypatch):
+    path = tmp_path / "fixture.sql"
+    path.write_text("CREATE TABLE x (id int);")
+    moments = iter([0, 31])
+    monkeypatch.setattr(engine, "time", SimpleNamespace(monotonic=lambda: next(moments)))
+    with pytest.raises(security.LimitExceeded, match="time limit"):
+        engine.read_file(path, path.name)

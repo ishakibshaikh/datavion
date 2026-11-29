@@ -149,7 +149,9 @@ def analyze(stmts, *, deadline=None):
         s=o['sql']; kind=o['kind']
         if kind=='table':
             body=s[s.find('(')+1:]; depth=0; q=False; chunk=''; parts=[]
-            for c in body:
+            for index, c in enumerate(body):
+                if index % 4096 == 0:
+                    deadline_check(deadline)
                 if c=="'":q=not q
                 if not q:
                     if c=='(':depth+=1

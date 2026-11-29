@@ -26,7 +26,7 @@ from .security import ImportRejected, LimitExceeded
 logger = logging.getLogger(__name__)
 REQUEST_LIMIT_DETAIL = "Request exceeds the body byte limit."
 
-ROOT=Path(__file__).resolve().parents[1]; DATA=Path(os.getenv('DATAVION_DATA',str(ROOT/'data'))); DATA.mkdir(parents=True,exist_ok=True)
+ROOT=Path(__file__).resolve().parents[1]; DATA=Path(os.getenv('DATAVION_DATA',str(ROOT/'data'))); DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
 app=FastAPI(title='Datavion',version='1.0.0')
 
 

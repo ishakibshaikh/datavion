@@ -130,7 +130,7 @@ SECRET = re.compile(
     r"github_pat_[a-z0-9_]{15,}|AKIA[A-Z0-9]{16})\b"
     r"|(?i:postgres(?:ql)?|mysql)://[^\s/@]+:[^\s/@]+@"
     r"|(?is:-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----)"
-    r"|(?i:\b(?:password|passwd|api[_ -]?key|secret|token)\s*[:=]\s*[^\s,;]+)"
+    r"""|(?i:\b(?:password|passwd|api[_ -]?key|secret|token)\s*[:=]\s*(?:'[^']*'|"[^"]*"|[^\s,;]+))"""
 )
 SQL_PRIVATE = re.compile(
     r"""(?s)'(?:''|\\.|[^'\\])*(?:'|\\?$)|"(?:""|\\.|[^"\\])*(?:"|\\?$)|"""
