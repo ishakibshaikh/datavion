@@ -13,8 +13,14 @@ def test_sample_flow(client):
     assert client.get('/api/projects/'+k).status_code==404
 def test_gzip_copy(client):
     s=b'CREATE TABLE a (id int PRIMARY KEY);\nCOPY a (id) FROM stdin;\n123\n\\.\nCREATE TABLE b (id int REFERENCES a(id));\n'
-    r=client.post('/api/import',files={'file':('x.sql.gz',gzip.compress(s))});assert r.status_code==200;assert len(r.json()['objects'])==2;assert len(r.json()['edges'])==1
-    assert '123' not in str(r.json())
+    response = client.post("/api/import", files={"file": ("x.sql.gz", gzip.compress(s))})
+    assert response.status_code == 200
+    project = response.json()
+    assert len(project["objects"]) == 2
+    assert len(project["edges"]) == 1
+    # The generated project ID can contain the same digits as the COPY row.
+    analysis = {key: value for key, value in project.items() if key != "id"}
+    assert "123" not in str(analysis)
 def test_unsupported(client):assert client.post('/api/import',files={'file':('x.bak',b'abc')}).status_code==422
 def test_sqlite(tmp_path):
     p=tmp_path/'x.db';c=sqlite3.connect(p);c.execute('CREATE TABLE a(id INTEGER PRIMARY KEY)');c.close();assert len(read_file(p,'x.db')['objects'])==1
