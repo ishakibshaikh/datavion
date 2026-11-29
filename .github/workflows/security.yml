@@ -52,9 +52,9 @@ jobs:
           mkdir -p ci-reports
           python -m venv .venv-ci
           .venv-ci/bin/python -m pip install "$(grep '^pip-audit==' requirements-ci.txt)"
-          python -m venv --without-pip .venv
-          .venv-ci/bin/python -m pip --python .venv/bin/python install -r requirements-test.txt
-          site="$(".venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+          python -m venv --without-pip .venv-audit
+          .venv-ci/bin/python -m pip --python .venv-audit/bin/python install -r requirements-test.txt
+          site="$(".venv-audit/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
           status=0
           .venv-ci/bin/python -m pip_audit --path "$site" --strict --format json \
             --output ci-reports/pip-audit.json || status=$?

@@ -31,6 +31,10 @@ These are source findings. Banking and airline manual checks and working Claude 
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
 
+### DV-105 permanent quality gates
+
+Application and security workflows run on pull requests and pushes to develop and main. See [CI policy](CI_CD.md) and the [verification record](verification/DV-105.md) for execution status. Repository branch protection requires separate owner configuration.
+
 ### DV-104 backend modularization
 
 The FastAPI entry point now composes instance-scoped services. Routers, SQLite persistence, ingestion, scanner/parser, analysis, PostgreSQL catalog access and AI adapters have explicit boundaries. The existing SQLite schema, project JSON and public API are preserved. See [architecture](ARCHITECTURE.md) and [DV-104 verification](verification/DV-104.md) for the compatibility and regression results.

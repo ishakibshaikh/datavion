@@ -38,6 +38,9 @@ Or use OPENAI_API_KEY and OPENAI_MODEL instead. If both are set Anthropic takes 
 ## Tests
 Run `.\.venv\Scripts\python.exe -m pytest -q` from the repository root. Use the synthetic airline fixture and keep paid AI disabled for baseline checks. For regression, browser, and coverage commands, see the [testing strategy](docs/TESTING_STRATEGY.md). See the [development guide](docs/DEVELOPMENT_GUIDE.md) for the verification checklist and the [DV-101 verification record](docs/verification/DV-101.md) for executed commands, results, and Windows CMD reproduction.
 
+## Continuous integration
+The [CI guide](docs/CI_CD.md) lists checks, security gates, and local reproduction commands.
+
 ## Development
 Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload`. Frontend separate terminal: `cd frontend; npm run dev` (Vite proxies API). Build for single-port use.
 

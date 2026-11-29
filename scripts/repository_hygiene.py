@@ -12,10 +12,10 @@ SECRET_PATTERNS = {
     "AWS access-key ID": rb"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b",
     "credentialed database URL": rb"(?i)\b(?:postgres(?:ql)?|mysql)://[^\s:/@]+:[^\s/@]+@",
 }
-SQL_DIRECTORIES = (("samples",), ("tests", "fixtures"))
+SYNTHETIC_SQL = {"samples/airline.sql", "tests/fixtures/banking.sql", "tests/fixtures/ecommerce.sql"}
 DATABASE_EXTENSIONS = (".sqlite", ".sqlite3", ".db", ".dump", ".backup", ".bak", ".dmp", ".sql.gz")
 GENERATED_DIRECTORIES = {
-    ".venv", ".venv-ci", "ci-reports", "venv", "__pycache__", "node_modules", "dist", "build", "data",
+    ".venv", ".venv-ci", "ci-reports", ".venv-audit", "venv", "__pycache__", "node_modules", "dist", "build", "data",
     "storage", "uploads", ".pytest_cache", "htmlcov", "playwright-report", "test-results",
 }
 
@@ -37,8 +37,8 @@ def path_issue(path: PurePosixPath) -> str | None:
             or name.startswith(".coverage.")
             or any(part.lower() in GENERATED_DIRECTORIES for part in path.parts[:-1])):
         return "credential, database, or generated path"
-    if name.endswith(".sql") and not any(path.parts[:len(root)] == root for root in SQL_DIRECTORIES):
-        return "SQL outside the synthetic fixture directories"
+    if name.endswith(".sql") and path.as_posix() not in SYNTHETIC_SQL:
+        return "SQL path is absent from the reviewed synthetic fixture list"
     return None
 
 

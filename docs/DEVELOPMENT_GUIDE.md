@@ -28,6 +28,10 @@ For PostgreSQL archives, configure `DATAVION_PG_RESTORE` with an absolute path t
 
 Local search needs no API key. For an explicitly authorized provider check, set `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`, or `OPENAI_API_KEY` and `OPENAI_MODEL`, in the server process environment. Anthropic takes priority if both keys are set. Use only synthetic content in opt-in checks. Keep credentials and workspace files out of Git.
 
+## Continuous integration
+
+Run the [local CI commands](CI_CD.md#reproduce-on-windows-cmd) before opening a pull request. The permanent pipeline rebuilds dependencies, reports coverage, and runs synthetic browser tests against the production bundle.
+
 ## Git workflow
 
 ```powershell

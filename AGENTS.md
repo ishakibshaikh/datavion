@@ -7,7 +7,7 @@ Datavion is an AI database intelligence platform for understanding and modernizi
 1. Inspect the relevant source and tests. Identify affected components and define acceptance criteria.
 2. Make focused changes through the existing entry points. Prefer a typed modular monolith with explicit interfaces, centralized configuration, structured logs, and actionable errors. Reuse working behavior and add dependencies only when needed.
 3. Add or update tests with synthetic fixtures and review security, compatibility, and failure handling. Keep paid AI calls opt-in. Preserve existing coverage. Apply backend and frontend unit, integration, parser regression, API contract, end-to-end, security, performance, and AI evaluation checks where relevant.
-4. Run relevant tests and builds, update affected documentation, and report commands, outcomes, limitations, and remaining work. Label fixtures, heuristics, and unverified capabilities accurately.
+4. Run relevant tests and builds, update affected documentation, and report commands, outcomes, limitations, and remaining work. Preserve required permanent CI checks, verify they pass for the candidate commit, and document any blocked checks. Follow [CI policy](docs/CI_CD.md) for expected failures and security gates. Label fixtures, heuristics, and unverified capabilities accurately.
 
 ## Database intelligence and security
 
