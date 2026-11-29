@@ -1,0 +1,76 @@
+name: DV-103 verification
+on:
+  push:
+    branches: [feature/dv-103-security-hardening]
+    paths:
+      - '.github/workflows/dv-103-verification.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'samples/**'
+      - 'tests/**'
+      - 'pytest.ini'
+      - 'requirements*.txt'
+permissions:
+  contents: read
+env:
+  ANTHROPIC_API_KEY: ''
+  ANTHROPIC_MODEL: ''
+  OPENAI_API_KEY: ''
+  OPENAI_MODEL: ''
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          python --version
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-test.txt
+          .venv/bin/python -m pip check
+      - name: Verify the original five tests
+        run: .venv/bin/python -m pytest -q tests/test_app.py -ra
+      - name: Run security regressions
+        run: .venv/bin/python -m pytest -q -ra tests/test_security.py
+      - name: Run backend suites and measure coverage
+        run: >
+          .venv/bin/python -m pytest tests --ignore=tests/browser -v -ra
+          --cov=backend --cov-report=term-missing
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked dependencies and build production assets
+        working-directory: frontend
+        run: |
+          node --version
+          npm --version
+          npm ci
+          npm run build
+          test -s dist/index.html
+      - name: Install test dependencies and Chromium
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-test.txt
+          .venv/bin/python -m playwright --version
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Run intercepted frontend tests
+        run: .venv/bin/python -m pytest -v -ra tests/browser/test_frontend.py
+      - name: Run real-backend browser tests
+        if: success() || failure()
+        run: .venv/bin/python -m pytest -v -ra tests/browser/test_e2e.py

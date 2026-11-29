@@ -105,7 +105,7 @@ def test_two_projects_preserve_scoped_inventory_edges_impact_and_evidence(client
         [sys.executable, "-c",
          "import json, sys; from fastapi.testclient import TestClient; "
          "from backend.main import app; "
-         "print(json.dumps([TestClient(app).get('/api/projects/' + p).json() for p in sys.argv[1:]]))",
+         "print(json.dumps([TestClient(app, base_url='http://127.0.0.1').get('/api/projects/' + p).json() for p in sys.argv[1:]]))",
          bank["id"], shop["id"]],
         env={**os.environ, "DATAVION_DATA": str(application.DATA)},
         capture_output=True, text=True, check=True, timeout=20,
@@ -124,7 +124,7 @@ def test_existing_json_project_and_invalid_stored_json(application):
             [("existing", "Synthetic legacy", 1.0, json.dumps(stored)),
              ("invalid", "Synthetic invalid", 2.0, "{")],
         )
-    with TestClient(application.app, raise_server_exceptions=False) as client:
+    with TestClient(application.app, base_url='http://127.0.0.1', raise_server_exceptions=False) as client:
         assert client.get("/api/projects/existing").json() == {
             "id": "existing", "name": "Synthetic legacy", **stored,
         }

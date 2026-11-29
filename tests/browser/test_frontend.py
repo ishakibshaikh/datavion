@@ -60,12 +60,8 @@ def test_empty_loading_error_and_file_import(page):
     expect(page.get_by_role("alert")).to_have_count(0)
 
 
-class StaleProjectAnswer(AssertionError):
-    """The pending answer rendered after a confirmed project switch."""
-
-
-@pytest.mark.xfail(strict=True, raises=StaleProjectAnswer, reason="DV-103: a delayed answer can render in another project")
-def test_late_answer_is_discarded_after_project_switch(page):
+@pytest.mark.parametrize("status", [200, 502])
+def test_late_answer_is_discarded_after_project_switch(page, status):
     bank, shop = project("bank", "Bank"), project("shop", "Shop")
     pending = []
     page.route("**/api/projects", lambda route: route.fulfill(json=listing(bank, shop)))
@@ -95,10 +91,74 @@ def test_late_answer_is_discarded_after_project_switch(page):
     select.select_option("shop")
     expect(page.get_by_role("heading", name="Shop", exact=True)).to_be_visible()
     page.get_by_role("button", name="Ask Datavion").click()
-    pending[0].fulfill(json={
+    payload = {
         "mode": "Local evidence search", "answer": "Bank-only evidence",
         "evidence": [{"id": "bank.item", "sql": "CREATE TABLE item (id int)"}],
-    })
+    } if status == 200 else {"detail": "Bank-only error"}
+    pending[0].fulfill(status=status, json=payload)
     page.wait_for_function("window.bankAnswerProcessed === true")
-    if page.get_by_text("Bank-only evidence", exact=True).is_visible():
-        raise StaleProjectAnswer("Bank-only answer rendered in the Shop project")
+    assert not page.get_by_text("Bank-only evidence", exact=True).is_visible()
+    assert page.get_by_role("alert").count() == 0
+    assert page.get_by_role("status").count() == 0
+
+
+def test_superseded_project_load_cannot_restore_previous_project(page):
+    bank, shop, warehouse = project("bank", "Bank"), project("shop", "Shop"), project("warehouse", "Warehouse")
+    pending = []
+    page.route("**/api/projects", lambda route: route.fulfill(json=listing(bank, shop, warehouse)))
+    page.route("**/api/projects/bank", lambda route: pending.append(route))
+    page.route("**/api/projects/shop", lambda route: route.fulfill(json=shop))
+    page.route("**/api/projects/warehouse", lambda route: route.fulfill(json=warehouse))
+    page.goto("/")
+    select = page.get_by_role("combobox", name="Project")
+    select.select_option("warehouse")
+    expect(page.get_by_role("heading", name="Warehouse", exact=True)).to_be_visible()
+    with page.expect_request("**/api/projects/bank"):
+        select.select_option("bank")
+    select.select_option("shop")
+    expect(page.get_by_role("heading", name="Shop", exact=True)).to_be_visible()
+    with page.expect_response("**/api/projects/bank"):
+        pending[0].fulfill(json=bank)
+    wait_for_render(page)
+    expect(page.get_by_role("heading", name="Shop", exact=True)).to_be_visible()
+    assert page.get_by_role("alert").count() == 0
+    assert page.get_by_role("status").count() == 0
+
+
+def wait_for_render(page):
+    # Allow a completed Fetch response to reach React without a wall-clock sleep.
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+
+
+def test_delayed_impact_cannot_repopulate_after_deletion(page):
+    bank = project("bank", "Bank")
+    pending = []
+    deleted = []
+
+    def project_request(route):
+        if route.request.method == "DELETE":
+            deleted.append(True)
+            route.fulfill(json={"deleted": True})
+        else:
+            route.fulfill(json=bank)
+
+    page.route("**/api/projects", lambda route: route.fulfill(json=[] if deleted else listing(bank)))
+    page.route("**/api/projects/bank", project_request)
+    page.route("**/api/projects/bank/impact?*", lambda route: pending.append(route))
+    page.goto("/")
+    page.get_by_role("combobox", name="Project").select_option("bank")
+    expect(page.get_by_role("heading", name="Bank", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Impact analysis").click()
+    with page.expect_request("**/api/projects/bank/impact?*"):
+        page.get_by_role("button", name="Analyze impact").click()
+    # Selecting an object invalidates the pending analysis and releases the UI controls.
+    page.get_by_role("button", name="table bank.item").click()
+    page.get_by_role("button", name="Diagnostics").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Delete project").click()
+    expect(page.get_by_role("button", name="Load synthetic airline sample")).to_be_visible()
+    with page.expect_response("**/api/projects/bank/impact?*"):
+        pending[0].fulfill(json=[{"object": "stale-bank-impact", "distance": 1}])
+    wait_for_render(page)
+    assert page.get_by_text("stale-bank-impact", exact=True).count() == 0
+    assert page.get_by_role("status").count() == 0
