@@ -135,7 +135,7 @@ jobs:
               expect(page.locator(".graph")).to_contain_text("bookings.tickets")
               page.get_by_role("button", name="Impact analysis").click()
               page.get_by_role("button", name="Analyze impact").click()
-              expect(page.get_by_text("bookings.baggage", exact=True)).to_be_visible()
+              expect(page.locator(".line").filter(has_text="bookings.baggage")).to_contain_text("Indirect · 2 hops")
               page.get_by_role("button", name="Ask Datavion").click()
               page.locator("textarea").fill("flights")
               page.get_by_role("button", name="Analyze question").click()
