@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Datavion Intelligence 1.0 — local full-stack release candidate
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
@@ -41,3 +42,7 @@ Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --relo
 
 ## Production gaps
 Authentication, tenant isolation, secrets management, TLS, quotas, background jobs, full SQL dialect/AST parsing, robust identifier handling, dynamic SQL, column lineage, vector retrieval, evaluation, dependency pinning/security scans, backup/restore, observability and load testing are pending. Current graph uses deterministic object-level traversal; business rules are candidates. SQL definitions are stored locally in plaintext. Do not infer complete business logic from metadata alone.
+=======
+# datavion
+AI-powered Database and Business Logic Intelligence Platform
+>>>>>>> c3dadf5ca3ee48dd17f056b123cd6d17b2be9591
