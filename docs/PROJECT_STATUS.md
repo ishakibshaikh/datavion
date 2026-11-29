@@ -8,7 +8,7 @@ Reviewed `develop` at `63bb4796b87c5b4012e69ae06d954dd1a91dd190` via the connect
 
 | Capability | Evidence and limitations |
 | --- | --- |
-| Upload and sample | `/api/import` and `/api/sample` wire through format dispatch and SQLite persistence. SQL, SQL.GZ, SQLite and PostgreSQL archive paths exist. The archive path requires compatible `pg_restore`. |
+| Upload and sample | `/api/import` and `/api/sample` wire through format dispatch and SQLite persistence. SQL, SQL.GZ, SQLite and PostgreSQL archive paths exist. The archive path is disabled until a trusted absolute `pg_restore` path is configured. |
 | PostgreSQL live import | `/api/connect` uses Psycopg catalog queries, a read-only connection option and timeouts. It reads a selected schema and feeds reconstructed DDL to the same parser. No MySQL live connector exists. |
 | Inventory and explorer | Objects and columns are derived from DDL and displayed with SQL text. Quoted identifiers, complex DDL, overloads and unresolved references have limited coverage. |
 | Dependencies, rules and impact | Regex-derived object-level edges and rule candidates include short source snippets. Reverse dependency traversal provides transitive candidates and hop counts. |
@@ -22,14 +22,18 @@ These are source findings. Banking and airline manual checks and working Claude 
 - DV-101 resolved the README conflict markers and updated clean-install instructions to use the tracked `frontend/package-lock.json` with `npm ci`.
 - Unsupported `CREATE` forms, unhandled statements and unresolved dependencies can disappear without specific diagnostics. Identifier normalization lowercases quoted names and duplicate object keys overwrite previous definitions. Global pattern matching can mistake literals for dependencies.
 - The dependency resolver and edge deduplication scan growing collections. Impact scans every edge per reached object and shifts a list queue. No scale limits or benchmark results establish throughput on thousands of objects.
-- A compressed upload limit does not cap expanded bytes, native extraction output or aggregate analysis memory. The statement cap is checked only on the ordinary-character path. Native archive conversion runs in the server environment.
-- The API has no authentication or authorization. Any client that can reach it can list project IDs and interact with stored projects. The live connection accepts caller-supplied network destinations. Analysis JSON stores SQL definitions in plaintext and import failures can return raw exception text.
-- AI ranking selects candidates even at zero relevance. Opt-in calls forward raw schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
-- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. DV-102 reproduced the asynchronous answer race in a strict browser expected-failure test.
+- DV-103 bounds ingress, expanded input, parser work and native output. Enabled native conversion still runs under the user's account without OS isolation.
+- The API has no authentication or authorization. Loopback Host and Origin rules restrict browser access, and PostgreSQL targets are pinned. Trusted local processes can still list and modify projects, and analysis JSON stores SQL definitions in plaintext.
+- AI ranking selects candidates even at zero relevance. Opt-in calls forward filtered schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
+- DV-103 resolved the DV-102 stale Ask response through request identity checks and clears the password field upon submitting a connection. Superseded writes can still finish on the server.
 
 ## Quality baseline
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
+
+### DV-103 local trust boundaries
+
+The local security checks passed on Ubuntu. The verification run recorded 67 backend passes, eight strict expected failures, seven browser passes and 93% backend statement coverage. The stale Ask expected failure now passes normally. See the [verification record](verification/DV-103.md), [security policy](SECURITY.md) and [threat model](THREAT_MODEL.md). Authentication and shared deployment remain future work.
 
 ### DV-102 regression suites
 

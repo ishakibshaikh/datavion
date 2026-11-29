@@ -1,13 +1,81 @@
-import React,{useState,useEffect} from 'react';import{createRoot}from'react-dom/client';import './style.css';
+import React,{useState,useEffect,useRef} from 'react';import{createRoot}from'react-dom/client';import './style.css';
 type Obj={id:string,name:string,kind:string,sql:string,columns:{name:string,definition:string}[]};type Edge={source:string,target:string,type:string,evidence:string};type Project={id:string,name:string,objects:Obj[],edges:Edge[],rules:{object:string,evidence:string,type:string}[],warnings:string[]};type Item={id:string,name:string};type Answer={mode:string,answer:string,evidence:{id:string,sql:string}[]};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{const r=await fetch('/api'+path,init);const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));return j}const post=(x:unknown)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});const pages=['Overview','Import database','Explorer','Business rules','Dependencies','Impact analysis','Ask Datavion','Documentation','Diagnostics'];
-function App(){const[p,setP]=useState<Project|null>(null),[items,setItems]=useState<Item[]>([]),[page,setPage]=useState('Overview'),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[filter,setFilter]=useState(''),[selected,setSelected]=useState(''),[question,setQuestion]=useState('How are flights and bookings related?'),[ai,setAI]=useState(false),[answer,setAnswer]=useState<Answer|null>(null),[imp,setImp]=useState<{object:string,distance:number}[]>([]),[conn,setConn]=useState({host:'localhost',port:5432,database:'demo',user:'postgres',password:'',schema_name:'bookings'});const refresh=()=>api<Item[]>('/projects').then(setItems);useEffect(()=>{refresh().catch(e=>setErr(e.message))},[]);async function run(f:()=>Promise<void>){setBusy(true);setErr('');try{await f()}catch(e){setErr(String(e))}finally{setBusy(false)}}function load(x:Project){setP(x);setSelected(x.objects[0]?.id||'');setAnswer(null);setImp([]);setFilter('');setPage('Overview')}const obj=p?.objects.find(o=>o.id===selected);const related=p?.edges.filter(e=>e.source===selected||e.target===selected)||[];function download(name:string,text:string){const u=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}const docs=p?`# ${p.name}\n\n`+p.objects.map(o=>`## ${o.id} (${o.kind})\n\n\`\`\`sql\n${o.sql}\n\`\`\``).join('\n\n')+'\n\n## Dependencies\n'+p.edges.map(e=>`- ${e.source} → ${e.target}: ${e.type}`).join('\n'):'';
-return <div className="shell"><aside><div className="brand">◈ Datavion<small>DATABASE INTELLIGENCE</small></div><label>WORKSPACE</label><select aria-label="Project" value={p?.id||''} onChange={e=>run(async()=>load(await api<Project>('/projects/'+e.target.value)))}><option value="" disabled>Select project</option>{items.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>{pages.map((s,i)=><button key={s} className={page===s?'nav active':'nav'} onClick={()=>setPage(s)}><span>{['▦','⇧','▤','◇','↔','◎','✦','▧','⚙'][i]}</span>{s}</button>)}<footer>Local workspace · v1.0</footer></aside><main><header><div><small>WORKSPACE / {p?.name||'New project'}</small><h1>{page}</h1></div><button onClick={()=>setPage('Import database')}>+ Import database</button></header>{busy&&<div role="status" className="notice">Processing… please wait.</div>}{err&&<div role="alert" className="error">{err}</div>}
-{page==='Import database'||!p?<><section className="hero"><h2>Understand an existing database</h2><p>Import schema definitions without executing SQL or reading business records.</p><input aria-label="Database file" type="file" accept=".sql,.gz,.dump,.backup,.tar,.db,.sqlite,.sqlite3,.bak,.dmp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)run(async()=>{const form=new FormData();form.append('file',f);load(await api<Project>('/import',{method:'POST',body:form}));await refresh()})}}/><p className="muted">SQL, SQL.GZ, SQLite, PostgreSQL archives (pg_restore required). Max 512 MiB. Other native backups require schema export.</p><button disabled={busy} onClick={()=>run(async()=>{load(await api<Project>('/sample',{method:'POST'}));await refresh()})}>Load synthetic airline sample</button></section><section><h2>Connect to PostgreSQL</h2><p>Read-only catalog extraction. Credentials are not persisted.</p><form onSubmit={e=>{e.preventDefault();run(async()=>{load(await api<Project>('/connect',post(conn)));setConn({...conn,password:''});await refresh()})}}><div className="fields">{Object.entries(conn).map(([k,v])=><label key={k}>{k}<input required type={k==='password'?'password':k==='port'?'number':'text'} value={v} onChange={e=>setConn({...conn,[k]:k==='port'?Number(e.target.value):e.target.value})}/></label>)}</div><button disabled={busy}>Connect and analyze</button></form></section></>:null}
+function App(){const[p,setP]=useState<Project|null>(null),[items,setItems]=useState<Item[]>([]),[page,setPage]=useState('Overview'),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[filter,setFilter]=useState(''),[selected,setSelected]=useState(''),[question,setQuestion]=useState('How are flights and bookings related?'),[ai,setAI]=useState(false),[answer,setAnswer]=useState<Answer|null>(null),[imp,setImp]=useState<{object:string,distance:number}[]>([]),[conn,setConn]=useState({host:'localhost',port:5432,database:'demo',user:'postgres',password:'',schema_name:'bookings'});const operation = useRef(0);
+type Current = () => boolean;
+
+async function refresh(current: Current) {
+  const projects = await api<Item[]>('/projects');
+  if (current()) setItems(projects);
+}
+
+useEffect(() => {
+  const id = ++operation.current;
+  const current = () => operation.current === id;
+  void refresh(current).catch((error: Error) => {
+    if (current()) setErr(error.message);
+  });
+  return () => { operation.current++; };
+}, []);
+
+async function run(task: (current: Current) => Promise<void>) {
+  const id = ++operation.current;
+  const current = () => operation.current === id;
+  setBusy(true);
+  setErr('');
+  try {
+    await task(current);
+  } catch (error) {
+    if (current()) setErr(String(error));
+  } finally {
+    if (current()) setBusy(false);
+  }
+}
+
+function load(project: Project) {
+  setP(project);
+  setSelected(project.objects[0]?.id || '');
+  setAnswer(null);
+  setImp([]);
+  setFilter('');
+  setAI(false);
+  setPage('Overview');
+}
+
+function chooseProject(id: string) {
+  setAnswer(null);
+  setImp([]);
+  setAI(false);
+  setConn(previous => ({...previous, password: ''}));
+  void run(async current => {
+    const project = await api<Project>('/projects/' + encodeURIComponent(id));
+    if (current()) load(project);
+  });
+}
+
+function selectObject(id: string) {
+  operation.current++;
+  setBusy(false);
+  setErr('');
+  setSelected(id);
+  setImp([]);
+}
+
+function importProject(path: string, request: RequestInit) {
+  void run(async current => {
+    const project = await api<Project>(path, request);
+    if (!current()) return;
+    load(project);
+    await refresh(current);
+  });
+}
+const obj=p?.objects.find(o=>o.id===selected);const related=p?.edges.filter(e=>e.source===selected||e.target===selected)||[];function download(name:string,text:string){const u=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}const docs=p?`# ${p.name}\n\n`+p.objects.map(o=>`## ${o.id} (${o.kind})\n\n\`\`\`sql\n${o.sql}\n\`\`\``).join('\n\n')+'\n\n## Dependencies\n'+p.edges.map(e=>`- ${e.source} → ${e.target}: ${e.type}`).join('\n'):'';
+return <div className="shell"><aside><div className="brand">◈ Datavion<small>DATABASE INTELLIGENCE</small></div><label>WORKSPACE</label><select aria-label="Project" value={p?.id||''} onChange={e=>chooseProject(e.target.value)}><option value="" disabled>Select project</option>{items.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>{pages.map((s,i)=><button key={s} className={page===s?'nav active':'nav'} onClick={()=>setPage(s)}><span>{['▦','⇧','▤','◇','↔','◎','✦','▧','⚙'][i]}</span>{s}</button>)}<footer>Local workspace · v1.0</footer></aside><main><header><div><small>WORKSPACE / {p?.name||'New project'}</small><h1>{page}</h1></div><button onClick={()=>setPage('Import database')}>+ Import database</button></header>{busy&&<div role="status" className="notice">Processing… please wait.</div>}{err&&<div role="alert" className="error">{err}</div>}
+{page==='Import database'||!p?<><section className="hero"><h2>Understand an existing database</h2><p>Import schema definitions without executing SQL or reading business records.</p><input aria-label="Database file" type="file" accept=".sql,.gz,.dump,.backup,.tar,.db,.sqlite,.sqlite3" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f){const form=new FormData();form.append('file',f);importProject('/import',{method:'POST',body:form})}}}/><p className="muted">SQL, SQL.GZ, SQLite, PostgreSQL archives (trusted local configuration required). Upload limits depend on server configuration.</p><button disabled={busy} onClick={()=>importProject('/sample',{method:'POST'})}>Load synthetic airline sample</button></section><section><h2>Connect to PostgreSQL</h2><p>Read-only catalog extraction. Credentials are not persisted.</p><form onSubmit={e=>{e.preventDefault();const request=post(conn);setConn(previous=>({...previous,password:''}));importProject('/connect',request)}}><div className="fields">{Object.entries(conn).map(([k,v])=><label key={k}>{k}<input required type={k==='password'?'password':k==='port'?'number':'text'} value={v} onChange={e=>setConn({...conn,[k]:k==='port'?Number(e.target.value):e.target.value})}/></label>)}</div><button disabled={busy}>Connect and analyze</button></form></section></>:null}
 {p&&page==='Overview'&&<><section className="hero"><h2>{p.name}</h2><p>Schema intelligence workspace · evidence-first analysis</p></section><div className="metrics">{[['Objects',p.objects.length],['Tables',p.objects.filter(o=>o.kind==='table').length],['Dependencies',p.edges.length],['Rule candidates',p.rules.length]].map(([k,v])=><section key={k}><small>{k}</small><strong>{v}</strong></section>)}</div><section><h2>Object inventory</h2>{[...new Set(p.objects.map(o=>o.kind))].map(k=><div className="line" key={k}>{k}<b>{p.objects.filter(o=>o.kind===k).length}</b></div>)}</section></>}
-{p&&['Explorer','Dependencies','Impact analysis'].includes(page)&&<div className="split"><section><input placeholder="Search objects" value={filter} onChange={e=>setFilter(e.target.value)}/><div className="objects">{p.objects.filter(o=>o.id.toLowerCase().includes(filter.toLowerCase())).map(o=><button className={o.id===selected?'chosen':''} key={o.id} onClick={()=>{setSelected(o.id);setImp([])}}><small>{o.kind}</small>{o.id}</button>)}</div></section><section><h2>{obj?.id}</h2>{page==='Explorer'&&<>{obj?.columns.map(c=><div className="line" key={c.name}><b>{c.name}</b><span>{c.definition}</span></div>)}<pre>{obj?.sql}</pre></>}{page==='Dependencies'&&<><div className="graph"><div>{related.filter(e=>e.target===selected).map((e,i)=><p key={i}>{e.source} ↓</p>)}</div><b>{selected}</b><div>{related.filter(e=>e.source===selected).map((e,i)=><p key={i}>↓ {e.target}</p>)}</div></div>{related.map((e,i)=><div className="line" key={i}>{e.source} → {e.target}<small>{e.type}: {e.evidence}</small></div>)}</>}{page==='Impact analysis'&&<><p>Find transitive dependents of the selected object. These are review candidates, not guaranteed failures.</p><button disabled={busy} onClick={()=>run(async()=>setImp(await api('/projects/'+p.id+'/impact?object='+encodeURIComponent(selected))))}>Analyze impact</button>{imp.map(i=><div className="line" key={i.object}>{i.object}<b>{i.distance===1?'Direct':`Indirect · ${i.distance} hops`}</b></div>)}<button onClick={()=>download('impact.json',JSON.stringify({object:selected,dependents:imp},null,2))}>Export impact</button></>}</section></div>}
+{p&&['Explorer','Dependencies','Impact analysis'].includes(page)&&<div className="split"><section><input placeholder="Search objects" value={filter} onChange={e=>setFilter(e.target.value)}/><div className="objects">{p.objects.filter(o=>o.id.toLowerCase().includes(filter.toLowerCase())).map(o=><button className={o.id===selected?'chosen':''} key={o.id} onClick={()=>selectObject(o.id)}><small>{o.kind}</small>{o.id}</button>)}</div></section><section><h2>{obj?.id}</h2>{page==='Explorer'&&<>{obj?.columns.map(c=><div className="line" key={c.name}><b>{c.name}</b><span>{c.definition}</span></div>)}<pre>{obj?.sql}</pre></>}{page==='Dependencies'&&<><div className="graph"><div>{related.filter(e=>e.target===selected).map((e,i)=><p key={i}>{e.source} ↓</p>)}</div><b>{selected}</b><div>{related.filter(e=>e.source===selected).map((e,i)=><p key={i}>↓ {e.target}</p>)}</div></div>{related.map((e,i)=><div className="line" key={i}>{e.source} → {e.target}<small>{e.type}: {e.evidence}</small></div>)}</>}{page==='Impact analysis'&&<><p>Find transitive dependents of the selected object. These are review candidates, not guaranteed failures.</p><button disabled={busy} onClick={()=>run(async current=>{const result=await api<{object:string,distance:number}[]>('/projects/'+encodeURIComponent(p.id)+'/impact?object='+encodeURIComponent(selected));if(current())setImp(result)})}>Analyze impact</button>{imp.map(i=><div className="line" key={i.object}>{i.object}<b>{i.distance===1?'Direct':`Indirect · ${i.distance} hops`}</b></div>)}<button onClick={()=>download('impact.json',JSON.stringify({object:selected,dependents:imp},null,2))}>Export impact</button></>}</section></div>}
 {p&&page==='Business rules'&&<section><h2>Extracted rule candidates</h2><p>SQL evidence, not confirmed business requirements.</p>{p.rules.map((r,i)=><div className="rule" key={i}><small>{r.type}</small><b>{r.object}</b><pre>{r.evidence}</pre></div>)}</section>}
-{p&&page==='Ask Datavion'&&<section><h2>Ask about your database</h2><textarea value={question} onChange={e=>setQuestion(e.target.value)}/><label className="check"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Send selected schema excerpts and question to configured external AI provider</label><button disabled={busy} onClick={()=>run(async()=>setAnswer(await api('/projects/'+p.id+'/ask',post({question,use_ai:ai}))))}>Analyze question</button>{answer&&<><h3>{answer.mode}</h3><p className="answer">{answer.answer}</p>{answer.evidence.map(e=><details key={e.id}><summary>{e.id}</summary><pre>{e.sql}</pre></details>)}</>}</section>}
+{p&&page==='Ask Datavion'&&<section><h2>Ask about your database</h2><textarea value={question} onChange={e=>setQuestion(e.target.value)}/><label className="check"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Send my question and filtered schema excerpts to the configured external AI provider. Review the schema and question for sensitive information before enabling.</label><button disabled={busy} onClick={()=>run(async current=>{const result=await api<Answer>('/projects/'+encodeURIComponent(p.id)+'/ask',post({question,use_ai:ai}));if(current())setAnswer(result)})}>Analyze question</button>{answer&&<><h3>{answer.mode}</h3><p className="answer">{answer.answer}</p>{answer.evidence.map(e=><details key={e.id}><summary>{e.id}</summary><pre>{e.sql}</pre></details>)}</>}</section>}
 {p&&page==='Documentation'&&<section><button onClick={()=>download('database-documentation.md',docs)}>Download Markdown</button> <button onClick={()=>download('analysis.json',JSON.stringify(p,null,2))}>Download JSON</button><pre>{docs}</pre></section>}
-{p&&page==='Diagnostics'&&<section><h2>Analysis limitations</h2>{p.warnings.map((w,i)=><p key={i}>{w}</p>)}<p>Local single-user deployment. No authentication or multi-tenant isolation. Do not expose to the internet.</p><button className="danger" disabled={busy} onClick={()=>{if(confirm('Delete this project?'))run(async()=>{await api('/projects/'+p.id,{method:'DELETE'});setP(null);await refresh()})}}>Delete project</button></section>}
+{p&&page==='Diagnostics'&&<section><h2>Analysis limitations</h2>{p.warnings.map((w,i)=><p key={i}>{w}</p>)}<p>Local single-user deployment. No authentication or multi-tenant isolation. Do not expose to the internet.</p><button className="danger" disabled={busy} onClick={()=>{if(confirm('Delete this project?'))run(async current=>{await api('/projects/'+encodeURIComponent(p.id),{method:'DELETE'});if(!current())return;setP(null);setAnswer(null);setImp([]);setAI(false);await refresh(current)})}}>Delete project</button></section>}
 </main></div>};createRoot(document.getElementById('root')!).render(<App/>);

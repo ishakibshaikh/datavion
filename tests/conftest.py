@@ -34,5 +34,5 @@ def application(monkeypatch, tmp_path):
 
 @pytest.fixture
 def client(application):
-    with TestClient(application.app) as test_client:
+    with TestClient(application.app, base_url='http://127.0.0.1') as test_client:
         yield test_client
