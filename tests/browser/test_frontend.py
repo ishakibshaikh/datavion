@@ -60,7 +60,11 @@ def test_empty_loading_error_and_file_import(page):
     expect(page.get_by_role("alert")).to_have_count(0)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-103: a delayed answer can render in another project")
+class StaleProjectAnswer(AssertionError):
+    """The pending answer rendered after a confirmed project switch."""
+
+
+@pytest.mark.xfail(strict=True, raises=StaleProjectAnswer, reason="DV-103: a delayed answer can render in another project")
 def test_late_answer_is_discarded_after_project_switch(page):
     bank, shop = project("bank", "Bank"), project("shop", "Shop")
     pending = []
@@ -96,4 +100,5 @@ def test_late_answer_is_discarded_after_project_switch(page):
         "evidence": [{"id": "bank.item", "sql": "CREATE TABLE item (id int)"}],
     })
     page.wait_for_function("window.bankAnswerProcessed === true")
-    assert not page.get_by_text("Bank-only evidence", exact=True).is_visible()
+    if page.get_by_text("Bank-only evidence", exact=True).is_visible():
+        raise StaleProjectAnswer("Bank-only answer rendered in the Shop project")
