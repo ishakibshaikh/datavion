@@ -17,6 +17,8 @@ The small banking and commerce DDL fixtures are under `tests/fixtures/`; the ori
 
 Playwright serves both browser suites, so development needs one browser tool and the existing npm lockfile stays intact. Frontend assertions target visible behavior. Pytest discovery excludes the browser directory by default. Invoke the browser files explicitly after installing Chromium and building the frontend.
 
+DV-106 extends the browser suite with release checks for all existing screens, legacy storage, supported uploads, and long SQL. The release-specific commands and evidence are in [DV-106 verification](verification/DV-106.md).
+
 ## Commands for Windows CMD
 
 From the repository root in CMD, use Python 3.12 and Node.js 22 or 24.

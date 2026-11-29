@@ -20,6 +20,6 @@ Datavion helps organizations understand and modernize existing databases with ev
 3. **DV-103 Local trust boundaries.** Bound untrusted inputs and subprocess outputs, constrain connector access and external AI data, and prevent stale UI results from crossing projects. Land focused fixes with their regression tests.
 4. **DV-104 Module boundaries.** Extract configuration, domain analysis, persistence, retrieval and provider interfaces while preserving JSON, project data and UI identity.
 5. **DV-105 CI.** Gate PRs to `develop` on backend tests, frontend checks and build, and a synthetic browser smoke test. Keep dependency checks and the AI test policy explicit.
-6. **DV-106 Exit verification.** Re-run from a clean checkout, establish a repeatable performance baseline, update support limits and obtain approval for any merge or release.
+6. **DV-106 Exit verification.** See the [1.1.0 candidate evidence](verification/DV-106.md) and [release notes](releases/V1.1.0.md). Merge and publication require explicit approval.
 
 See [backlog](BACKLOG.md) for dependencies, acceptance criteria, and the work deferred to later milestones.

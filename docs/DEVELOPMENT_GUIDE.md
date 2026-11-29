@@ -1,5 +1,7 @@
 # Datavion development guide
 
+[Release upgrade, rollback, and Windows CMD instructions](releases/V1.1.0.md) complement the development setup below.
+
 ## Windows setup
 
 Use PowerShell at the repository root. Python 3.12 and Node.js 22 or 24 are the baseline documented by the project. The commands below follow the current source and npm lockfile. The clean-install baseline passed on GitHub-hosted Ubuntu with Python 3.12.16 and Node.js 22.23.5 or 24.22.3. Windows execution remains unverified. See the [DV-101 verification record](verification/DV-101.md) for the exact commands, resolved versions, results, and Windows CMD instructions.
