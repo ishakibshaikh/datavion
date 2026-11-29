@@ -118,14 +118,14 @@ def test_release_gzip_sqlite_and_invalid_uploads(page, tmp_path):
     database = sqlite3.connect(path)
     try:
         with database:
-            database.execute("CREATE TABLE sqlite_fixture(id int, note text)")
-            database.execute("INSERT INTO sqlite_fixture VALUES (1, 'synthetic row marker')")
+            database.execute("CREATE TABLE inventory_fixture(id int, note text)")
+            database.execute("INSERT INTO inventory_fixture VALUES (1, 'synthetic row marker')")
     finally:
         database.close()
     source.set_input_files(path)
     expect(page.get_by_role("heading", name="fixture.sqlite", exact=True)).to_be_visible()
     page.get_by_role("button", name="Explorer").click()
-    expect(page.get_by_role("heading", name="sqlite_fixture", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="inventory_fixture", exact=True)).to_be_visible()
     expect(page.locator("pre")).not_to_contain_text("synthetic row marker")
 
 
