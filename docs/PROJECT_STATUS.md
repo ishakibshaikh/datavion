@@ -25,11 +25,15 @@ These are source findings. Banking and airline manual checks and working Claude 
 - A compressed upload limit does not cap expanded bytes, native extraction output or aggregate analysis memory. The statement cap is checked only on the ordinary-character path. Native archive conversion runs in the server environment.
 - The API has no authentication or authorization. Any client that can reach it can list project IDs and interact with stored projects. The live connection accepts caller-supplied network destinations. Analysis JSON stores SQL definitions in plaintext and import failures can return raw exception text.
 - AI ranking selects candidates even at zero relevance. Opt-in calls forward raw schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
-- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. These race and retention findings are source-derived and await browser regression coverage.
+- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. DV-102 reproduced the asynchronous answer race in a strict browser expected-failure test.
 
 ## Quality baseline
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
+
+### DV-102 regression suites
+
+DV-102 verified API, parser, graph, storage, mocked AI, frontend and end-to-end browser checks on GitHub-hosted Ubuntu. The backend reported 28 passes, eight strict expected failures and 87% statement coverage. Both browser suites passed with one strict expected failure in the intercepted suite. TypeScript and the production build passed. See the [DV-102 verification record](verification/DV-102.md) for exact commands, results, known defects and Windows reproduction.
 
 ### DV-101 expanded verification
 
