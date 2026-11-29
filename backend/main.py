@@ -31,7 +31,7 @@ def create_app(
     config = config if config is not None else Configuration.from_environment()
     repository = repository if repository is not None else SQLiteProjectRepository(config.data_directory)
     projects = ProjectService(repository)
-    app = FastAPI(title="Datavion", version="1.0.0")
+    app = FastAPI(title="Datavion", version="1.1.0")
     app.state.services = Services(
         projects, IngestionService(projects, config, parser, catalog_reader),
         AssistantService(projects, config, provider_settings, providers or ProviderAdapters()),

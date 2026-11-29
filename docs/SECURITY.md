@@ -51,6 +51,8 @@ Store API keys in a trusted process environment. Keep SQLite workspaces, uploade
 
 [Permanent security checks](CI_CD.md#audit-and-workflow-security) audit dependencies, scan Python and inspect the tracked tree. A failed or unavailable audit requires investigation. Findings below the blocking threshold remain visible for review.
 
+The [V1.1.0 security release audit](verification/DV-106.md#security-and-ci) records the applicable regression and scanner results. The local-only operating policy still applies.
+
 ## Reporting
 
 Report suspected security issues privately to the repository owner through an available private security contact or GitHub private vulnerability reporting if enabled. Include affected commit, impact, and a minimal synthetic description. Leave passwords, API tokens, database content, and personal data out of shared reports.

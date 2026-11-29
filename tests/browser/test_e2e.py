@@ -1,4 +1,6 @@
+import gzip
 import json
+import sqlite3
 from pathlib import Path
 
 from playwright.sync_api import expect
@@ -62,3 +64,99 @@ def test_switch_two_real_projects_and_show_only_current_source(page):
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
     page.get_by_role("button", name="Ask Datavion").click()
     expect(page.get_by_role("heading", name="Local evidence search")).to_have_count(0)
+
+
+def test_release_banking_details_rules_and_diagnostics(page):
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.goto("/")
+    expect(page.get_by_text("Local workspace · v1.1.0")).to_be_visible()
+    expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
+    page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
+    expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
+    for label, count in (("Objects", "13"), ("Tables", "7"), ("Dependencies", "12"), ("Rule candidates", "15")):
+        metric = page.locator(".metrics section").filter(has_text=label)
+        expect(metric.locator("strong")).to_have_text(count)
+    page.get_by_role("button", name="Explorer").click()
+    for kind, identifier in (
+        ("table", "banking.account"), ("view", "banking.account_balances"),
+        ("function", "banking.minimum_balance()"), ("procedure", "banking.review_accounts()"),
+        ("trigger", "banking.account.minimum_balance"), ("index", "banking.account_customer_idx"),
+        ("sequence", "banking.account_number"),
+    ):
+        button = page.get_by_role("button", name=f"{kind} {identifier}", exact=True)
+        expect(button).to_be_visible()
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name=identifier, exact=True)).to_be_visible()
+        expect(page.locator("pre")).to_contain_text("CREATE")
+    page.get_by_role("button", name="table banking.account", exact=True).click()
+    expect(page.get_by_text("balance", exact=True)).to_be_visible()
+    expect(page.get_by_text("numeric DEFAULT 0 CHECK (balance >= 0)", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Business rules").click()
+    expect(page.get_by_role("heading", name="Extracted rule candidates")).to_be_visible()
+    expect(page.locator(".rule").filter(has_text="banking.account").filter(has_text="CHECK").first).to_be_visible()
+    expect(page.locator(".rule").filter(has_text="banking.minimum_balance()")
+           .filter(has_text="RAISE EXCEPTION").first).to_be_visible()
+    page.get_by_role("button", name="Diagnostics").click()
+    expect(page.get_by_role("heading", name="Analysis limitations")).to_be_visible()
+    expect(page.get_by_text("Heuristic SQL extraction", exact=False)).to_be_visible()
+    assert page.request.get("/api/health").json() == {"status": "ok", "ai": False}
+
+    page.route("**/api/projects/*/ask", lambda route: route.fulfill(json={
+        "mode": "LLM (unverified interpretation)", "answer": "Synthetic provider response",
+        "evidence": [{"id": "banking.account", "sql": "CREATE TABLE banking.account"}],
+    }))
+    page.get_by_role("button", name="Ask Datavion").click()
+    opt_in = page.get_by_role("checkbox")
+    expect(opt_in).not_to_be_checked()
+    opt_in.check()
+    with page.expect_request("**/api/projects/*/ask") as sent:
+        page.get_by_role("button", name="Analyze question").click()
+    assert sent.value.post_data_json["use_ai"] is True
+    expect(page.get_by_role("heading", name="LLM (unverified interpretation)")).to_be_visible()
+
+
+def test_release_gzip_sqlite_and_invalid_uploads(page, tmp_path):
+    page.goto("/")
+    source = page.get_by_label("Database file")
+    source.set_input_files({"name": "invalid.bak", "mimeType": "application/octet-stream", "buffer": b"fixture"})
+    expect(page.get_by_role("alert")).to_contain_text("Unsupported format")
+    assert page.request.get("/api/projects").json() == []
+    source.set_input_files({"name": "fixture.sql.gz", "mimeType": "application/gzip",
+                            "buffer": gzip.compress(b"CREATE TABLE gzip_fixture(id int);")})
+    expect(page.get_by_role("heading", name="fixture.sql.gz", exact=True)).to_be_visible()
+    assert page.get_by_role("alert").count() == 0
+    page.get_by_role("button", name="+ Import database", exact=True).click()
+    path = tmp_path / "fixture.sqlite"
+    database = sqlite3.connect(path)
+    try:
+        with database:
+            database.execute("CREATE TABLE inventory_fixture(id int, note text)")
+            database.execute("INSERT INTO inventory_fixture VALUES (1, 'synthetic row marker')")
+    finally:
+        database.close()
+    source.set_input_files(path)
+    expect(page.get_by_role("heading", name="fixture.sqlite", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Explorer").click()
+    expect(page.get_by_role("heading", name="inventory_fixture", exact=True)).to_be_visible()
+    expect(page.locator("pre")).not_to_contain_text("synthetic row marker")
+
+
+def test_release_large_inventory_and_long_sql_remain_navigable(page):
+    from scripts.release_baseline import synthetic_sql
+
+    identifier = "bench." + ("long_identifier_" * 8) + "last"
+    sql = synthetic_sql(250) + f"CREATE TABLE {identifier} (note text DEFAULT '{'x' * 1200}');"
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.goto("/")
+    page.get_by_label("Database file").set_input_files({
+        "name": "synthetic-large.sql", "mimeType": "text/plain", "buffer": sql.encode(),
+    })
+    expect(page.get_by_role("heading", name="synthetic-large.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Explorer").click()
+    expect(page.locator(".objects button")).to_have_count(326)
+    page.get_by_placeholder("Search objects").fill("long_identifier")
+    expect(page.locator(".objects button")).to_have_count(1)
+    page.get_by_role("button", name=f"table {identifier}", exact=True).click()
+    expect(page.locator("pre")).to_contain_text("x" * 1200)
+    assert page.locator("pre").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1")

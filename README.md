@@ -1,6 +1,8 @@
-# Datavion Intelligence 1.0 — local full-stack release candidate
+# Datavion Intelligence 1.1.0 — local release candidate
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
+
+[Release notes and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
 
 ## Windows setup (PowerShell)
 Use Python 3.12 and Node.js 22 or 24 for the documented baseline. Open PowerShell in this folder and confirm the runtime versions with `py -3.12 --version`, `node --version`, and `npm --version`.
