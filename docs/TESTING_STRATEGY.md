@@ -7,8 +7,9 @@
 | `tests/test_app.py` | Original sample lifecycle, gzip/COPY, unsupported format, SQLite schema reader and function dependency checks. The setup now uses the shared temporary workspace fixture. |
 | `tests/test_contracts.py` | HTTP success and error shapes for project operations and imports, stored JSON compatibility, a fresh interpreter reopening the workspace, and scoped reads across two projects. |
 | `tests/test_parser.py`, `tests/test_impact.py` | Supported PostgreSQL and MySQL-style DDL, rule and dependency evidence, reverse graph direction, shortest distances, duplicate edges and cycles. SQL fixtures are parsed as text. |
+| `tests/test_security.py` | Input and request limits, safe archive invocation, SQLite extraction, PostgreSQL destination and credential policy, and external AI filtering. |
 | `tests/test_ai.py` | Lexical evidence, configured provider precedence, synthetic response mapping and sanitization of failures. Each test uses test doubles installed in place of SDK clients. |
-| `tests/browser/test_frontend.py` | The built React UI against intercepted API requests. Covers initial and empty UI, loading and errors, upload, explorer and a controlled late response during project switching. |
+| `tests/browser/test_frontend.py` | The built React UI against intercepted API requests. Covers initial and empty UI, loading and errors, upload, explorer and controlled late successes and errors during project switching, out-of-order loads, and delayed impact after deletion. |
 | `tests/browser/test_e2e.py` | The production bundle on an actual loopback FastAPI server. Exercises the existing airline workflow, exports, deletion and switching between banking and commerce projects. |
 
 The small banking and commerce DDL fixtures are under `tests/fixtures/`; the original airline sample stays under `samples/`. The SQLite upload check creates a synthetic SQLite source with Python and uploads the resulting file. The app is exercised with a fresh workspace for each test. The fixture removes provider environment settings and replaces both client constructors with fail-closed test doubles unless a test supplies a local stub. Browser requests are restricted to the isolated loopback origin.
@@ -39,4 +40,4 @@ On Ubuntu, replace `.venv\Scripts\python.exe` with `.venv/bin/python` and instal
 
 A strict expected failure describes a desired behavior and cites an existing backlog entry. An unexpected pass fails the suite so the marker can be reviewed and removed. Runtime setup errors remain ordinary failures. Review the recorded gaps before approving the expected failures.
 
-Future CI can run the backend and browser commands in separate jobs, preserving coverage output and installing Chromium explicitly in the browser job. See the [DV-102 verification record](verification/DV-102.md) for run status and exclusions.
+Future CI can run the backend and browser commands in separate jobs, preserving coverage output and installing Chromium explicitly in the browser job. See the [DV-102 baseline](verification/DV-102.md) and [DV-103 verification](verification/DV-103.md) for measured results and exclusions.
