@@ -1,0 +1,54 @@
+# Datavion project status
+
+## Assessment baseline
+
+Reviewed `develop` at `63bb4796b87c5b4012e69ae06d954dd1a91dd190` via the connected GitHub repository. At review, `main` and `develop` were identical and the annotated `v1.0.0` tag resolved to the same commit. The GitHub release-by-tag endpoint returned 404. The tracked tree contained two backend modules, one primary frontend entry point, one synthetic airline fixture and one test module. The reviewed snapshot had no CI workflow or check runs. The DV-101 verification below used a temporary workflow on the task branch.
+
+## Implementation verified in source
+
+| Capability | Evidence and limitations |
+| --- | --- |
+| Upload and sample | `/api/import` and `/api/sample` wire through format dispatch and SQLite persistence. SQL, SQL.GZ, SQLite and PostgreSQL archive paths exist. The archive path requires compatible `pg_restore`. |
+| PostgreSQL live import | `/api/connect` uses Psycopg catalog queries, a read-only connection option and timeouts. It reads a selected schema and feeds reconstructed DDL to the same parser. No MySQL live connector exists. |
+| Inventory and explorer | Objects and columns are derived from DDL and displayed with SQL text. Quoted identifiers, complex DDL, overloads and unresolved references have limited coverage. |
+| Dependencies, rules and impact | Regex-derived object-level edges and rule candidates include short source snippets. Reverse dependency traversal provides transitive candidates and hop counts. |
+| Assistant | Local evidence retrieval and opt-in Anthropic/OpenAI request paths are implemented. Source scoping uses one project ID per backend request. Provider calls, citation correctness, and tenant isolation remain unverified. |
+| Documentation and diagnostics | Client-side Markdown/JSON export, warnings and project deletion are wired. Operational diagnostics and request tracing are limited. |
+
+These are source findings. Banking and airline manual checks and working Claude access were reported by the project owner. Only the synthetic airline fixture is present in the reviewed source, and DV-101 verified that fixture independently as recorded below.
+
+## Confirmed defects and risks from inspection
+
+- DV-101 resolved the README conflict markers and updated clean-install instructions to use the tracked `frontend/package-lock.json` with `npm ci`.
+- Unsupported `CREATE` forms, unhandled statements and unresolved dependencies can disappear without specific diagnostics. Identifier normalization lowercases quoted names and duplicate object keys overwrite previous definitions. Global pattern matching can mistake literals for dependencies.
+- The dependency resolver and edge deduplication scan growing collections. Impact scans every edge per reached object and shifts a list queue. No scale limits or benchmark results establish throughput on thousands of objects.
+- A compressed upload limit does not cap expanded bytes, native extraction output or aggregate analysis memory. The statement cap is checked only on the ordinary-character path. Native archive conversion runs in the server environment.
+- The API has no authentication or authorization. Any client that can reach it can list project IDs and interact with stored projects. The live connection accepts caller-supplied network destinations. Analysis JSON stores SQL definitions in plaintext and import failures can return raw exception text.
+- AI ranking selects candidates even at zero relevance. Opt-in calls forward raw schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
+- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. These race and retention findings are source-derived and await browser regression coverage.
+
+## Quality baseline
+
+`tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
+
+### DV-101 runtime results
+
+The application and dependency files matched `develop` at `63bb4796` throughout verification. GitHub Actions ran on Ubuntu 26.04 with Python 3.12.16. The two frontend runs used Node.js 22.23.5 with npm 10.9.9 and Node.js 24.22.3 with npm 11.19.1. These are verified combinations. The PowerShell setup remains source-checked because the Windows execution helper failed before starting PowerShell or cmd (`helper_unknown_error: setup refresh had errors`).
+
+| Command | Observed result |
+| --- | --- |
+| `python --version`, `node --version`, `npm --version` | Reported the versions above. |
+| `python -m venv .venv`, `.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python -m pip freeze` | Clean isolated install succeeded on both jobs. |
+| `.venv/bin/python -m pytest -q` | Five passed, zero failed on each job. One warning from Starlette about the `httpx` TestClient integration. |
+| `npm ci`, `npm ls --depth=0` in `frontend/` | Clean locked install succeeded on both jobs. |
+| `npm run build` in `frontend/` | `tsc --noEmit` and `vite build` passed on both Node versions. Vite generated the production bundle. |
+| `.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` | FastAPI served the compiled UI and API on loopback with a unique temporary `DATAVION_DATA` and provider keys unset. |
+| Inline `.venv/bin/python -` HTTP smoke script | Passed on both Node jobs. Sample import returned 14 objects. Project GET exposed flight SQL, columns and dependency evidence. Impact included tickets at one hop and baggage at two. Ask returned local evidence. Deletion returned success, a subsequent fetch returned 404, and the project list was empty. |
+
+The clean Python resolver selected FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.55.0, python-multipart 0.0.34, Psycopg 3.3.9, Anthropic 0.125.0, OpenAI 2.54.0, pytest 9.2.0, and HTTPX 0.29.0. These are observed versions. The Python requirements remain version ranges. The npm lock resolves React and React DOM 19.3.1, TypeScript 5.8.3, and Vite 6.4.6.
+
+[Linux clean-install and API logs](https://github.com/ishakibshaikh/datavion/actions/runs/46296291016). Live PostgreSQL, archive tooling and paid AI remain outside this synthetic baseline. No application, dependency, or test-suite changes were needed.
+
+### Chromium smoke
+
+On Node.js 24, `.venv/bin/python -m pip install playwright` installed Playwright 1.65.2 and `.venv/bin/python -m playwright install --with-deps chromium` installed Chromium 159.0.8154.6. The inline browser smoke passed sample import, inventory, flight explorer SQL, dependencies, two-hop impact, and local evidence. It downloaded and opened both Markdown and JSON, checked the sample content, deleted the project, and verified the project list was empty. The first browser run failed on an overly strict text selector even though the impact row was present. The corrected selector matched the rendered row and hop count. No application fix was needed. [Completed matrix and browser run](https://github.com/ishakibshaikh/datavion/actions/runs/46296543182).
