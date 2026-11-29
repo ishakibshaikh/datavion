@@ -2,7 +2,7 @@
 
 ## Windows setup
 
-Use PowerShell at the repository root. Python 3.12 and Node.js 22 or 24 are the baseline documented by the project. The commands below follow the current source and npm lockfile. The clean-install baseline passed on GitHub-hosted Ubuntu with Python 3.12.16 and Node.js 22.23.5 or 24.22.3. Windows execution remains unverified. See [project status](PROJECT_STATUS.md) for the exact commands, resolved versions and results.
+Use PowerShell at the repository root. Python 3.12 and Node.js 22 or 24 are the baseline documented by the project. The commands below follow the current source and npm lockfile. The clean-install baseline passed on GitHub-hosted Ubuntu with Python 3.12.16 and Node.js 22.23.5 or 24.22.3. Windows execution remains unverified. See the [DV-101 verification record](verification/DV-101.md) for the exact commands, resolved versions, results, and Windows CMD instructions.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -22,7 +22,7 @@ Start the backend with `.\.venv\Scripts\python.exe -m uvicorn backend.main:app -
 
 For a separate smoke workspace, set `$env:DATAVION_DATA = Join-Path ([System.IO.Path]::GetTempPath()) ('datavion-smoke-' + [guid]::NewGuid())` before launching the backend. For that process, leave `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` unset.
 
-From the repository root run `.\.venv\Scripts\python.exe -m pytest -q`. From `frontend` run `npm ci` and `npm run build`. The build checks TypeScript before bundling. The current package has no frontend test script. For a manual smoke check, load the synthetic airline sample, open Explorer, select `bookings.flights`, inspect Dependencies and Impact, ask `flights` with the external AI checkbox clear, and download both Markdown and JSON from Documentation. Expect 14 objects, SQL and columns for `bookings.flights`, a dependency from `bookings.tickets`, and `bookings.baggage` two hops away. Confirm both exports contain the sample inventory. Delete the project from Diagnostics and confirm the workspace is empty. Use synthetic fixtures and keep paid AI disabled by default.
+From the repository root run `.\.venv\Scripts\python.exe -m pytest -q`. From `frontend` run `npm ci` and `npm run build`. The build checks TypeScript before bundling. The current package has no frontend test script. For a manual smoke check, load the synthetic airline sample, open Explorer, select `bookings.flights`, inspect Dependencies and Impact, ask `flights` with the external AI checkbox clear, and download both Markdown and JSON from Documentation. Expect 14 objects, SQL and columns for `bookings.flights`, a dependency from `bookings.tickets`, and `bookings.baggage` two hops away. Check Business rules for a flight constraint and confirm both exports contain the sample inventory. Restart FastAPI with the same temporary data directory and confirm the project opens again. Delete the project from Diagnostics and confirm the workspace is empty. Use synthetic fixtures and keep paid AI disabled by default.
 
 For PostgreSQL archives, install a compatible `pg_restore` on PATH. Use schema-only exports when possible. For live PostgreSQL, use an authorized local source and a dedicated least-privilege read-only account. Current format and security limits are in [project status](PROJECT_STATUS.md).
 

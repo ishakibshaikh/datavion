@@ -31,7 +31,11 @@ These are source findings. Banking and airline manual checks and working Claude 
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
 
-### DV-101 runtime results
+### DV-101 expanded verification
+
+From the architecture-assessed `develop` snapshot, DV-101 passed the clean install, dependency consistency and import checks, all five existing tests, and the locked frontend build on Ubuntu with both supported Node versions. The API smoke now covers production asset retrieval, Swagger and OpenAPI, invalid requests, business rule evidence, two-project local retrieval, and saved-project recovery across an actual Uvicorn restart. Chromium also verified rule candidates and both documentation downloads. The [verification record](verification/DV-101.md) gives current results, exact commands and Windows CMD reproduction steps. Windows execution, external AI, live PostgreSQL and archive tooling are outside the executed matrix.
+
+### Earlier DV-101 runtime results
 
 The application and dependency files matched `develop` at `63bb4796` throughout verification. GitHub Actions ran on Ubuntu 26.04 with Python 3.12.16. The two frontend runs used Node.js 22.23.5 with npm 10.9.9 and Node.js 24.22.3 with npm 11.19.1. These are verified combinations. The PowerShell setup remains source-checked because the Windows execution helper failed before starting PowerShell or cmd (`helper_unknown_error: setup refresh had errors`).
 
@@ -49,7 +53,7 @@ The clean Python resolver selected FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.5
 
 [Linux clean-install and API logs](https://github.com/ishakibshaikh/datavion/actions/runs/46296291016). Live PostgreSQL, archive tooling and paid AI remain outside this synthetic baseline. No application, dependency, or test-suite changes were needed.
 
-### Chromium smoke
+### Earlier Chromium smoke
 
 On Node.js 24, `.venv/bin/python -m pip install playwright` installed Playwright 1.65.2 and `.venv/bin/python -m playwright install --with-deps chromium` installed Chromium 159.0.8154.6. The inline browser smoke passed sample import, inventory, flight explorer SQL, dependencies, two-hop impact, and local evidence. It downloaded and opened both Markdown and JSON, checked the sample content, deleted the project, and verified the project list was empty. The first browser run failed on an overly strict text selector even though the impact row was present. The corrected selector matched the rendered row and hop count. No application fix was needed. [Completed matrix and browser run](https://github.com/ishakibshaikh/datavion/actions/runs/46296543182).
 
