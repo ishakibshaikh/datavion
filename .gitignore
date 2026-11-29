@@ -1,5 +1,6 @@
 # Python
 .venv/
+.venv-ci/
 venv/
 __pycache__/
 *.pyc
@@ -7,6 +8,7 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
+ci-reports/
 
 # Frontend
 node_modules/

@@ -1,5 +1,7 @@
 """Serve the production bundle on loopback and isolate each browser workspace."""
 
+import os
+import re
 import socket
 from pathlib import Path
 from threading import Event, Thread
@@ -49,14 +51,38 @@ def base_url(application):
                 pytest.fail("Loopback test server did not stop")
 
 
+CALL_REPORT = pytest.StashKey[pytest.TestReport]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.when == "call":
+        item.stash[CALL_REPORT] = report
+    return report
+
+
 @pytest.fixture
-def page(chromium, base_url):
+def page(chromium, base_url, request):
     context = chromium.new_context(base_url=base_url, accept_downloads=True)
     context.route("**/*", lambda route: (
         route.continue_() if route.request.url.startswith(base_url + "/") else route.abort()
     ))
     context.set_default_timeout(5000)
+    artifacts = os.getenv("DATAVION_BROWSER_ARTIFACT_DIR")
     try:
-        yield context.new_page()
+        if artifacts:
+            context.tracing.start(screenshots=True, snapshots=True, sources=False)
+        page = context.new_page()
+        yield page
+        if artifacts:
+            report = request.node.stash.get(CALL_REPORT, None)
+            if report is not None and report.failed:
+                directory = Path(artifacts)
+                directory.mkdir(parents=True, exist_ok=True)
+                name = re.sub(r"[^A-Za-z0-9_.-]", "_", request.node.name)
+                context.tracing.stop(path=directory / f"{name}.zip")
+            else:
+                context.tracing.stop()
     finally:
         context.close()
