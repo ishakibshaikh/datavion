@@ -25,11 +25,15 @@ These are source findings. Banking and airline manual checks and working Claude 
 - A compressed upload limit does not cap expanded bytes, native extraction output or aggregate analysis memory. The statement cap is checked only on the ordinary-character path. Native archive conversion runs in the server environment.
 - The API has no authentication or authorization. Any client that can reach it can list project IDs and interact with stored projects. The live connection accepts caller-supplied network destinations. Analysis JSON stores SQL definitions in plaintext and import failures can return raw exception text.
 - AI ranking selects candidates even at zero relevance. Opt-in calls forward raw schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
-- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. These race and retention findings are source-derived and await browser regression coverage.
+- Pending project requests can update shared browser state after switching projects. A failed connection attempt leaves the password in browser component state. DV-102 adds a strict expected failure for the asynchronous answer race. Runtime verification is pending.
 
 ## Quality baseline
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
+
+### DV-102 regression suites
+
+The regression PR adds API, parser, graph, storage, AI stub, mocked browser and real browser checks. Execution and coverage reporting are pending because the available process launcher failed before starting Python. See the [DV-102 verification record](verification/DV-102.md) for the current boundary and reproduction commands.
 
 ### DV-101 expanded verification
 
