@@ -6,7 +6,7 @@ from time import monotonic
 import psycopg
 from fastapi.testclient import TestClient
 
-from backend.config import Configuration
+from backend.config import Configuration, Limits
 from backend.main import create_app
 
 DATABASE = "datavion_fixture"
@@ -126,3 +126,11 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert impact.status_code == 200
         assert any(row["object"] == by_name["summary"]["id"] for row in impact.json())
         assert client.get("/api/projects/" + result["id"]).json() == result
+
+
+    constrained = create_app(Configuration(tmp_path / "limited", limits=Limits(objects=1)))
+    with TestClient(constrained, base_url="http://127.0.0.1") as client:
+        limited = client.post("/api/connect", json={**request, "metadata_format": "canonical"})
+        assert limited.status_code == 422
+        assert "object limit" in limited.json()["detail"]
+        assert client.get("/api/projects").json() == []

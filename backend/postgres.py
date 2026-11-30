@@ -1,6 +1,7 @@
 """Read bounded catalog definitions from an approved PostgreSQL destination."""
 
 import time
+from contextlib import ExitStack, closing
 
 from .config import Configuration
 from .errors import LimitExceeded
@@ -37,17 +38,16 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str] | An
                  + (" -c search_path=pg_catalog" if req.metadata_format == "canonical" else "")),
     ) as connection:
         deadline_check(deadline)
-        def rows(query, *params):
+        def iter_rows(query, *params):
             nonlocal row_count, received_bytes
             deadline_check(deadline)
             with connection.cursor(name="datavion_catalog") as cursor:
                 cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - row_count + 1))
-                result = []
                 while True:
                     deadline_check(deadline)
                     batch = cursor.fetchmany(min(64, limits.catalog_rows - row_count + 1))
                     if not batch:
-                        return result
+                        return
                     row_count += len(batch)
                     if row_count > limits.catalog_rows:
                         raise LimitExceeded("PostgreSQL catalog row limit reached.")
@@ -58,10 +58,17 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str] | An
                         if received_bytes > limits.metadata_bytes:
                             raise LimitExceeded("PostgreSQL catalog metadata byte limit reached.")
                     checkpoint(catalog_rows=len(batch))
-                    result.extend(batch)
+                    yield from batch
 
         if req.metadata_format == "canonical":
-            return map_catalog(req, rows, limits, deadline), deadline
+            with ExitStack() as cleanup:
+                def canonical_rows(query, *params):
+                    return cleanup.enter_context(closing(iter_rows(query, *params)))
+
+                return map_catalog(req, canonical_rows, limits, deadline), deadline
+
+        def rows(query, *params):
+            return list(iter_rows(query, *params))
 
         def ident(value):
             return sql.Identifier(value).as_string(connection)

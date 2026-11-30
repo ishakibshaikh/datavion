@@ -77,7 +77,7 @@ def identifier(value: str) -> Identifier:
     return {"display": '"' + value.replace('"', '""') + '"', "value": value, "quoted": True}
 
 
-def map_catalog(request: Connection, rows: Rows, limits: Limits, deadline: float) -> AnalysisResult:
+def map_catalog(request: Connection, rows: Rows, limits: Limits, deadline: float | None) -> AnalysisResult:
     objects: dict[int, DatabaseObject] = {}
     edges: list[Edge] = []
     extra: list[DatabaseObject] = []
