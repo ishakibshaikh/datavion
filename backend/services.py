@@ -12,6 +12,7 @@ from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
+from .mysql import read_mysql_catalog
 from .models import AnalysisResult, Connection, ImpactResult, Project, ProjectSummary
 from .parser import Parser
 from .repository import ProjectRepository
@@ -48,7 +49,7 @@ class ProjectService:
         return impact(analysis, object_id)
 
 
-CatalogReader = Callable[[Connection, Configuration], tuple[list[str], float]]
+CatalogReader = Callable[[Connection, Configuration], tuple[list[str] | AnalysisResult, float]]
 
 
 class IngestionService:
@@ -96,13 +97,21 @@ class IngestionService:
 
     def connect(self, request: Connection) -> Project:
         try:
-            statements, deadline = self.read_catalog(request, self.config)
-            analysis = self.parser(statements, deadline=deadline, limits=self.config.limits)
-            return self.projects.save(request.database + "." + request.schema_name, analysis)
+            checkpoint(stage="preparing")
+            checkpoint(stage="extracting")
+            reader = read_mysql_catalog if request.engine == "mysql" else self.read_catalog
+            catalog, deadline = reader(request, self.config)
+            analysis = self.parser(catalog, deadline=deadline, limits=self.config.limits) if isinstance(catalog, list) else catalog
+            checkpoint(stage="persisting", objects=len(analysis["objects"]),
+                       diagnostics=len(analysis.get("diagnostics", [])))
+            name = request.database if request.engine == "mysql" else request.database + "." + request.schema_name
+            return self.projects.save(name, analysis)
         except ApplicationError:
+            checkpoint()
             raise
         except Exception:
-            logger.warning("PostgreSQL connection or catalog extraction failed.")
+            checkpoint()
+            logger.warning("Database connection or catalog extraction failed.")
             raise ImportRejected(
                 "Connection or metadata extraction failed. Check credentials, schema and permissions."
             ) from None

@@ -25,6 +25,7 @@ class ImportJob:
     state: Stage = "queued"
     started: float | None = None
     bytes_processed: int = 0
+    catalog_rows: int = 0
     bytes_received: int = 0
     objects: int = 0
     diagnostics: int = 0
@@ -37,7 +38,7 @@ class ImportJob:
         return {
             "id": self.id, "state": self.state, "bytes_received": self.bytes_received,
             "bytes_processed": self.bytes_processed, "objects": self.objects,
-            "diagnostics": self.diagnostics, "project_id": self.project_id,
+            "catalog_rows": self.catalog_rows, "diagnostics": self.diagnostics, "project_id": self.project_id,
             "error_code": self.error_code,
             "elapsed_seconds": round(end - self.started, 3) if self.started is not None else 0,
         }
@@ -131,7 +132,7 @@ class ImportJobs:
 
 def checkpoint(
     *, stage: Stage | None = None, received: int | None = None, processed: int = 0,
-    objects: int | None = None, diagnostics: int | None = None,
+    objects: int | None = None, diagnostics: int | None = None, catalog_rows: int = 0,
 ) -> None:
     active = _active.get()
     if active is None:
@@ -139,7 +140,7 @@ def checkpoint(
     jobs, job = active
     if job.cancelled.is_set():
         raise ImportCancelled("Import was cancelled.")
-    if stage is None and received is None and not processed and objects is None and diagnostics is None:
+    if stage is None and received is None and not processed and not catalog_rows and objects is None and diagnostics is None:
         return
     with jobs.lock:
         if job.state == "cancelling":
@@ -152,6 +153,7 @@ def checkpoint(
         if received is not None:
             job.bytes_received = received
         job.bytes_processed += processed
+        job.catalog_rows += catalog_rows
         if objects is not None:
             job.objects = objects
         if diagnostics is not None:

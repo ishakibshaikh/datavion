@@ -157,7 +157,7 @@ def test_sqlite_metadata_only_does_not_modify_source(tmp_path):
 def test_unapproved_db_hosts_never_reach_client(client, monkeypatch, host):
     def forbidden(**kwargs):
         pytest.fail("Unapproved destination reached PostgreSQL")
-    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=forbidden, sql=object()))
+    monkeypatch.setattr("backend.postgres.open_connection", forbidden)
     response = client.post("/api/connect", json={
         "host": host, "port": 5432, "user": "fixture", "database": "fixture", "password": "fixture",
     })
@@ -177,14 +177,14 @@ def test_pins_approved_db_address_and_sanitizes_client_error(client, application
         seen.append(kwargs)
         raise RuntimeError("private-password local-path internal-host")
 
-    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=fake_connect, sql=object()))
+    monkeypatch.setattr("backend.postgres.open_connection", fake_connect)
     response = client.post("/api/connect", json={
         "host": host, "port": 5432, "user": "fixture", "database": "fixture", "password": "private-password",
     })
     assert response.status_code == 422
     assert "private-password" not in response.text and "local-path" not in response.text
     assert seen[0]["hostaddr"] == address and seen[0]["sslmode"] == tls
-    assert seen[0]["connect_timeout"] == 8
+    assert seen[0]["connect_timeout"] == 8 and seen[0]["gssencmode"] == "disable"
     assert "default_transaction_read_only=on" in seen[0]["options"]
     assert client.get("/api/projects").json() == []
 
@@ -259,19 +259,26 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
             else:
                 self.result = []
 
-        def fetchall(self):
-            return self.result
+        def fetchmany(self, size):
+            result, self.result = self.result[:size], self.result[size:]
+            return result
 
     @contextlib.contextmanager
     def connect(**options):
         assert options["hostaddr"] == "127.0.0.1"
-        yield SimpleNamespace(cursor=lambda: contextlib.nullcontext(Cursor()))
+        def cursor(*, name):
+            assert name == "datavion_catalog"
+            return contextlib.nullcontext(Cursor())
+
+        yield SimpleNamespace(cursor=cursor)
 
     identifier = lambda value: SimpleNamespace(as_string=lambda _: f'"{value}"')
+    monkeypatch.setattr("backend.postgres.open_connection", connect)
     monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(
-        connect=connect, sql=SimpleNamespace(Identifier=identifier),
+        sql=SimpleNamespace(Identifier=identifier),
     ))
-    response = client.post("/api/connect", json={
+    job_id = client.post("/api/import-jobs").json()["id"]
+    response = client.post("/api/connect", params={"job_id": job_id}, json={
         "database": "fixture", "user": "tester", "password": "must-not-be-stored",
     })
     assert response.status_code == 200
@@ -280,9 +287,17 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
     assert project["objects"][0]["id"] == "public.fixture"
     assert all(query.endswith(" LIMIT %s") and 0 < params[-1] <= 10001 for query, params in executed)
     assert "must-not-be-stored" not in client.get("/api/projects/" + project["id"]).text
+    job = client.get("/api/import-jobs/" + job_id)
+    assert job.json()["state"] == "completed"
+    assert job.json()["catalog_rows"] == 2
+    assert job.json()["project_id"] == project["id"]
+    assert "must-not-be-stored" not in job.text
     set_limits(application, catalog_rows=1)
     response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
     assert response.status_code == 422 and "catalog row limit" in response.json()["detail"]
+    set_limits(application, catalog_rows=10_000, metadata_bytes=1)
+    response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
+    assert response.status_code == 422 and "catalog metadata byte limit" in response.json()["detail"]
 
 
 def test_ai_filters_unclosed_excerpt_and_quoted_credentials(monkeypatch):
@@ -302,3 +317,31 @@ def test_import_deadline_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(scanner, "time", clock)
     with pytest.raises(LimitExceeded, match="time limit"):
         engine.read_file(path, path.name)
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_postgres_handshake_handle_is_owned_on_failure(monkeypatch, connected):
+    import psycopg
+    from psycopg import pq
+
+    from backend.errors import ImportRejected
+    from backend.postgres import open_connection
+
+    closed = []
+    handle = SimpleNamespace(status=pq.ConnStatus.OK if connected else pq.ConnStatus.BAD,
+                             nonblocking=0, finish=lambda: closed.append(True))
+
+    def connect(conninfo):
+        assert b"hostaddr=127.0.0.1" in conninfo and b"connect_timeout=2" in conninfo
+        return handle
+
+    monkeypatch.setattr(pq, "PGconn", SimpleNamespace(connect=connect))
+    monkeypatch.setattr(psycopg, "Connection", lambda transport: transport)
+    options = {"host": "localhost", "hostaddr": "127.0.0.1", "connect_timeout": 2}
+    if connected:
+        assert open_connection(**options) is handle
+        assert handle.nonblocking == 1 and closed == []
+    else:
+        with pytest.raises(ImportRejected):
+            open_connection(**options)
+        assert closed == [True]

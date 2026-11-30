@@ -20,3 +20,5 @@ The V1.1.0 candidate reviewed these mitigations against the permanent security j
 Explicit dialect imports treat comments, literals and routine bodies as untrusted source. Cooperative deadlines, capped source and tokens, and bounded serialized metadata apply alongside DV-103 controls. Deterministic extraction uses no external service. See [source evidence](architecture/SOURCE_EVIDENCE.md).
 
 Enterprise identity, authorization, tenant partitioning, encrypted data services and production deployment remain deferred. See [Security](SECURITY.md) for operating policy and [DV-103 verification](verification/DV-103.md) for the measured run.
+
+MySQL remote connectivity is unavailable. Local MySQL TCP assumes the workstation and loopback transport are trusted. Catalog metadata and definition text remain untrusted. Existing local-only browser policy and external AI redaction apply.

@@ -1,8 +1,8 @@
 """Types describing the existing JSON and request contracts."""
 
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
-from .canonical_models import Diagnostic, Identifier, Identity
+from .canonical_models import CatalogEvidence, ColumnMetadata, Constraint, Diagnostic, Identifier, Identity
 
 from pydantic import BaseModel, Field, SecretStr
 
@@ -21,6 +21,10 @@ class DatabaseObject(TypedDict):
     identity: NotRequired[Identity]
     identifiers: NotRequired[list[Identifier]]
     display_name: NotRequired[str]
+    column_metadata: NotRequired[list[ColumnMetadata]]
+    constraints: NotRequired[list[Constraint]]
+    evidence: NotRequired[CatalogEvidence]
+    attributes: NotRequired[dict]
 
 
 class Edge(TypedDict):
@@ -28,6 +32,7 @@ class Edge(TypedDict):
     target: str
     type: str
     evidence: str
+    source_evidence: NotRequired[CatalogEvidence | list[CatalogEvidence]]
 
 
 class RuleCandidate(TypedDict):
@@ -41,6 +46,9 @@ class AnalysisResult(TypedDict):
     edges: list[Edge]
     rules: list[RuleCandidate]
     warnings: list[str]
+    catalog_evidence: NotRequired[CatalogEvidence]
+    server_version: NotRequired[str]
+    mysql_identifier_case_mode: NotRequired[str]
     metadata_schema_version: NotRequired[int]
     dialect: NotRequired[str]
     partial_analysis: NotRequired[bool]
@@ -75,6 +83,8 @@ class AssistantResponse(TypedDict):
 
 
 class Connection(BaseModel):
+    engine: Literal["postgresql", "mysql"] = "postgresql"
+    metadata_format: Literal["legacy", "canonical"] = "legacy"
     host: str = Field(default="localhost", min_length=1, max_length=253)
     port: int = Field(default=5432, ge=1, le=65535)
     database: str = Field(min_length=1, max_length=128, pattern=r"^[^\x00-\x1f\x7f]+$")

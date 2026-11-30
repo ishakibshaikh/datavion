@@ -159,3 +159,105 @@ jobs:
             ci-reports/browser-traces/*.zip
           if-no-files-found: ignore
           retention-days: 7
+
+  postgres-live:
+    needs: frontend
+    name: PostgreSQL live catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16.13-bookworm
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-bootstrap
+          POSTGRES_DB: datavion_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d datavion_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Prepare isolated PostgreSQL TLS fixture
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash integration/postgres_tls_fixture.sh
+      - name: Verify restricted PostgreSQL loopback and pinned TLS connections
+        env:
+          DV_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m pytest -v -s integration/test_postgres_catalog.py
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Test browser against the live catalog
+        env:
+          DV_LIVE_BROWSER_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m pytest -v tests/browser/test_connect_live.py -k postgresql
+
+  mysql-live:
+    needs: frontend
+    name: MySQL live catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: synthetic-ci-bootstrap
+          MYSQL_DATABASE: datavion_fixture
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Create isolated synthetic schema and restricted user
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.mysql.id }}
+        run: docker exec -i -e MYSQL_PWD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" mysql -u root < integration/mysql_fixture.sql
+      - name: Verify restricted MySQL loopback catalog connection
+        env:
+          DV_MYSQL_TEST_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: python -m pytest -v -s -W error::pytest.PytestUnraisableExceptionWarning integration/test_mysql_catalog.py
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Test browser against the live catalog
+        env:
+          DV_LIVE_BROWSER_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: python -m pytest -v tests/browser/test_connect_live.py -k mysql
+      - name: Verify isolated MySQL identifier case mode 1
+        run: bash integration/mysql_case_fixture.sh
+      - name: Verify MySQL TCP connection timeout on isolated loopback
+        env:
+          DV_MYSQL_TEST_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: bash integration/mysql_connect_timeout.sh

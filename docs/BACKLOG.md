@@ -26,3 +26,5 @@ P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2
 | DV-701 | P1 | Deployment and pilots | DV-502, DV-601 | Agree and exercise SLOs, backups and recovery, incident procedures, load budgets, security controls and pilot sign-off before commercial release. |
 
 DV-202 remains open until the approved sub-assignments meet their verification criteria. See [the verification record](verification/DV-202.md).
+
+DV-202B stays open until the remaining connection-mode, timeout, live browser, and performance acceptance gaps are resolved or explicitly accepted. The synthetic live catalog tests and exact supported server versions are documented in [DV-202B verification](verification/DV-202B.md).
