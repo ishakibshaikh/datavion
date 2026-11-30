@@ -222,3 +222,49 @@ def test_delayed_tracked_upload_keeps_switched_project(page, succeeds):
     expect(page.get_by_text("Delayed invalid upload.")).to_have_count(0)
     if succeeds:
         expect(selector.locator('option[value="upload"]')).to_have_text("new.sql")
+
+
+@pytest.mark.parametrize(("engine", "port", "outcome"), [
+    ("postgresql", "5432", "success"),
+    ("mysql", "3306", "success"),
+    ("mysql", "3306", "cancelled"),
+    ("postgresql", "5432", "failed"),
+])
+def test_tracked_connection_form(page, engine, port, outcome):
+    requests = []
+    result = {**project("imported", "fixture"), "partial_analysis": True}
+    job = {"id": "job", "state": "extracting", "catalog_rows": 12, "bytes_processed": 0, "bytes_received": 0}
+
+    def job_routes(route):
+        if route.request.method == "DELETE":
+            job["state"] = "cancelled"
+            requests[0].fulfill(status=409, json={"detail": "Import was cancelled."})
+        route.fulfill(json=job)
+
+    page.route("**/api/projects", lambda route: route.fulfill(json=[]))
+    page.route("**/api/import-jobs", lambda route: route.fulfill(status=201, json=job))
+    page.route("**/api/import-jobs/job", job_routes)
+    page.route("**/api/connect?job_id=job", lambda route: requests.append(route))
+    page.goto("/")
+    page.get_by_label("Database engine").select_option(engine)
+    expect(page.get_by_label("Port")).to_have_value(port)
+    expect(page.get_by_label("Schema", exact=True)).to_have_count(int(engine == "postgresql"))
+    page.get_by_label("Password").fill("synthetic-password")
+    button = page.get_by_role("button", name="Connect and analyze")
+    with page.expect_request("**/api/connect?job_id=job") as posted:
+        button.click()
+    assert posted.value.post_data_json["engine"] == engine
+    assert posted.value.post_data_json["metadata_format"] == "canonical"
+    expect(page.get_by_label("Password")).to_have_value("")
+    expect(button).to_be_disabled()
+    expect(page.get_by_text("12 catalog rows", exact=False)).to_be_visible()
+    if outcome == "success":
+        requests[0].fulfill(json=result)
+        expect(page.get_by_text("Import saved with limitations", exact=False)).to_be_visible()
+    elif outcome == "cancelled":
+        page.get_by_role("button", name="Cancel import").click()
+        expect(page.get_by_text("Import cancelled.", exact=True)).to_be_visible()
+    else:
+        requests[0].fulfill(status=422, json={"detail": "Connection or metadata extraction failed."})
+        expect(page.get_by_text("Connection or metadata extraction failed.", exact=False)).to_be_visible()
+    expect(button).to_be_enabled()
