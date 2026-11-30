@@ -83,4 +83,4 @@ On Node.js 24, `.venv/bin/python -m pip install playwright` installed Playwright
 
 The [backlog](BACKLOG.md) tracks the remaining engineering work.
 
-DV-202 draft PR #11 adds bounded file dispatch and tracked file upload with cooperative cancellation. See [DV-202 verification](verification/DV-202.md) for the verified subset and open acceptance criteria. Live catalog improvements, native isolation and large-file benchmarks remain open.
+DV-202A passed verification for bounded file dispatch and request-bound tracked uploads in PR #11 targeting `develop`. DV-202 remains open. Live catalog work is DV-202B, streaming and workload measurements are DV-202C, and native process isolation is DV-202S. See [the verification record](verification/DV-202.md).

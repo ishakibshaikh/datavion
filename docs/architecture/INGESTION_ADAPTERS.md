@@ -24,3 +24,5 @@ Canonical acquisition reads at most 64 KiB per call and checks the parse deadlin
 A future file source can register a signature-validation and extraction function without changing the HTTP handler. Live connection adapters need separate typed inputs and must enforce destination, TLS, read-only and metadata budgets before they share lifecycle orchestration. Archive conversion stays disabled by default while operating-system isolation remains unresolved.
 
 File uploads can be tracked through the additive [import lifecycle API](IMPORT_LIFECYCLE.md). The original synchronous upload and parser adapters remain available.
+
+DV-202A covers file ingestion and tracked uploads. DV-202B owns live catalog extensions, DV-202C owns streaming and workload measurement, and DV-202S owns OS isolation for native conversion.
