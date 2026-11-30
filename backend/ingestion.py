@@ -7,8 +7,10 @@ import zlib
 from pathlib import Path
 
 from .archive import archive_schema
+from .canonical import parse_canonical
+from .canonical_scanner import SOURCE_BYTES, Dialect
 from .config import Configuration
-from .errors import ImportRejected
+from .errors import ImportRejected, LimitExceeded
 from .models import AnalysisResult
 from .parser import Parser, analyze
 from .scanner import bounded_lines, statements
@@ -21,13 +23,15 @@ SUPPORTED_SUFFIXES = (".sql", ".sql.gz", *ARCHIVE_SUFFIXES, *SQLITE_SUFFIXES)
 
 
 def read_file(path: Path, name: str, *, config: Configuration | None = None,
-              parser: Parser = analyze) -> AnalysisResult:
+              parser: Parser = analyze, dialect: Dialect | None = None) -> AnalysisResult:
     config = config if config is not None else Configuration.from_environment()
     limits = config.limits
     path = Path(path)
     name = name.lower()
     if not name.endswith(SUPPORTED_SUFFIXES):
         raise ImportRejected("Unsupported format. Export schema-only SQL from the original database engine.")
+    if dialect is not None and not name.endswith((".sql", ".sql.gz")):
+        raise ImportRejected("Explicit dialect selection requires SQL or SQL.GZ.")
     with path.open("rb") as source:
         header = source.read(512)
         signature = header[:16]
@@ -54,6 +58,16 @@ def read_file(path: Path, name: str, *, config: Configuration | None = None,
     deadline = time.monotonic() + limits.parse_seconds
     try:
         with opener(path, "rb") as source:
+            if dialect is not None:
+                cap = min(limits.expanded_bytes, SOURCE_BYTES)
+                data = source.read(cap + 1)
+                if len(data) > cap:
+                    raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
+                try:
+                    text = data.decode("utf-8-sig")
+                except UnicodeError:
+                    raise ImportRejected("SQL must be UTF-8 text.") from None
+                return parse_canonical(text, dialect, limits, deadline)
             return parser(statements(bounded_lines(source, deadline, limits), deadline=deadline, strict=True, limits=limits),
                           deadline=deadline, limits=limits)
     except (OSError, EOFError, zlib.error):

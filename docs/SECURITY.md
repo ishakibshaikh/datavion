@@ -53,6 +53,8 @@ Store API keys in a trusted process environment. Keep SQLite workspaces, uploade
 
 The [V1.1.0 security release audit](verification/DV-106.md#security-and-ci) records the applicable regression and scanner results. The local-only operating policy still applies.
 
+The explicit dialect path adds an 8 MiB decoded SQL cap and a 24,000-token statement cap alongside existing upload, deadline and metadata limits. See [parser architecture](architecture/PARSER_ARCHITECTURE.md).
+
 ## Reporting
 
 Report suspected security issues privately to the repository owner through an available private security contact or GitHub private vulnerability reporting if enabled. Include affected commit, impact, and a minimal synthetic description. Leave passwords, API tokens, database content, and personal data out of shared reports.

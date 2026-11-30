@@ -1,0 +1,57 @@
+{
+  "postgresql": {
+    "objects": 16,
+    "namespaces": [
+      "a",
+      "b"
+    ],
+    "must_include": {
+      "table": [
+        "a.\"Account\"",
+        "a.\"account\"",
+        "b.\"Account\"",
+        "a.entry",
+        "b.later"
+      ],
+      "function": [
+        "a.lookup(integer)",
+        "a.lookup(text)",
+        "a.guard()"
+      ],
+      "procedure": [
+        "a.runner()"
+      ]
+    },
+    "diagnostic_codes": [
+      "ambiguous_reference",
+      "unresolved_reference",
+      "unsupported_construct",
+      "malformed_statement"
+    ]
+  },
+  "mysql": {
+    "objects": 8,
+    "namespaces": [
+      "Retail",
+      "Lab"
+    ],
+    "must_include": {
+      "table": [
+        "Retail.`Order`",
+        "Retail.`Line.Item`",
+        "`Lab`.`Order`"
+      ],
+      "procedure": [
+        "Retail.`refresh`()"
+      ],
+      "function": [
+        "Retail.`constant`()"
+      ]
+    },
+    "diagnostic_codes": [
+      "unresolved_reference",
+      "unsupported_construct",
+      "malformed_statement"
+    ]
+  }
+}

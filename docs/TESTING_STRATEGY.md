@@ -19,6 +19,8 @@ Playwright serves both browser suites, so development needs one browser tool and
 
 DV-106 extends the browser suite with release checks for all existing screens, legacy storage, supported uploads, and long SQL. The release-specific commands and evidence are in [DV-106 verification](verification/DV-106.md).
 
+DV-201 adds `tests/test_canonical.py` and an independently authored fixture manifest. The permanent browser suite covers explicit import, distinct display names, constraints and diagnostics.
+
 ## Commands for Windows CMD
 
 From the repository root in CMD, use Python 3.12 and Node.js 22 or 24.

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from .assistant import AssistantService
+from .canonical_scanner import Dialect
 from .models import Connection, Question
 from .services import IngestionService, ProjectService
 
@@ -42,8 +43,8 @@ def projects(services: CurrentServices):
 
 
 @import_routes.post("/api/import")
-def upload(services: CurrentServices, file: UploadFile = File(...)):
-    return services.ingestion.upload(file.file, file.filename or "")
+def upload(services: CurrentServices, file: UploadFile = File(...), dialect: Dialect | None = None):
+    return services.ingestion.upload(file.file, file.filename or "", dialect)
 
 
 @import_routes.post("/api/sample")

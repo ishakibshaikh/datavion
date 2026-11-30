@@ -32,6 +32,10 @@ The preservation gates are the full OpenAPI comparison, pre-existing SQLite row 
 
 The bounded scanner and the callable Parser seam accept the current statement stream and budgets. Ingestion and connector adapters can feed dialect-aware implementations through that boundary. DV-201 must define canonical identities for quoted and schema-qualified objects, typed routine signatures, stable source spans and diagnostics, then define how those map to the current stored JSON. Separate PostgreSQL and MySQL fixture expectations before changing extraction or dependency resolution. Keep a versioned compatibility policy for existing projects and OpenAPI before changing the metadata shape. The current parser does not supply source spans or reliable unresolved-reference diagnostics.
 
+## Canonical SQL ingest
+
+[DV-201](architecture/PARSER_ARCHITECTURE.md) adds an explicit dialect path with [versioned metadata](architecture/CANONICAL_METADATA.md) and [source evidence](architecture/SOURCE_EVIDENCE.md), alongside the existing legacy path.
+
 ## Proposed target architecture
 
 Keep a modular monolith with FastAPI and the existing browser entry point. Build on the current module boundaries. Keep backward-compatible JSON and version intentional breaking changes.

@@ -34,6 +34,16 @@ Local search needs no API key. For an explicitly authorized provider check, set 
 
 Run the [local CI commands](CI_CD.md#reproduce-on-windows-cmd) before opening a pull request. The permanent pipeline rebuilds dependencies, reports coverage, and runs synthetic browser tests against the production bundle.
 
+## Explicit SQL import
+
+Select PostgreSQL or MySQL in the import screen. In Windows CMD, the equivalent synthetic check uses the existing route:
+
+```bat
+curl.exe -F "file=@tests/fixtures/dv201_postgresql.sql" "http://127.0.0.1:8000/api/import?dialect=postgresql"
+```
+
+This fixture intentionally includes unsupported syntax. Inspect `partial_analysis` and `diagnostics`. Existing stored projects retain their original metadata. Reimport to obtain source ranges.
+
 ## Git workflow
 
 ```powershell
