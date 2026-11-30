@@ -18,7 +18,7 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
 
     deadline = time.monotonic() + limits.parse_seconds
     statements = []
-    row_count = schema_bytes = 0
+    row_count = schema_bytes = received_bytes = 0
 
     def add(definition):
         nonlocal schema_bytes
@@ -37,7 +37,7 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
         deadline_check(deadline)
         with connection.cursor() as cursor:
             def rows(query, *params):
-                nonlocal row_count
+                nonlocal row_count, received_bytes
                 deadline_check(deadline)
                 cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - row_count + 1))
                 result = []
@@ -49,6 +49,12 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
                     row_count += len(batch)
                     if row_count > limits.catalog_rows:
                         raise LimitExceeded("PostgreSQL catalog row limit reached.")
+                    for row in batch:
+                        for value in row:
+                            if isinstance(value, str):
+                                received_bytes += len(value.encode("utf-8"))
+                        if received_bytes > limits.metadata_bytes:
+                            raise LimitExceeded("PostgreSQL catalog metadata byte limit reached.")
                     checkpoint(catalog_rows=len(batch))
                     result.extend(batch)
 

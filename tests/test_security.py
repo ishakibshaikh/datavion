@@ -290,6 +290,9 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
     set_limits(application, catalog_rows=1)
     response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
     assert response.status_code == 422 and "catalog row limit" in response.json()["detail"]
+    set_limits(application, catalog_rows=10_000, metadata_bytes=1)
+    response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
+    assert response.status_code == 422 and "catalog metadata byte limit" in response.json()["detail"]
 
 
 def test_ai_filters_unclosed_excerpt_and_quoted_credentials(monkeypatch):
