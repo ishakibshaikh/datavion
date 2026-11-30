@@ -12,7 +12,8 @@ SECRET_PATTERNS = {
     "AWS access-key ID": rb"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b",
     "credentialed database URL": rb"(?i)\b(?:postgres(?:ql)?|mysql)://[^\s:/@]+:[^\s/@]+@",
 }
-SYNTHETIC_SQL = {"samples/airline.sql", "tests/fixtures/banking.sql", "tests/fixtures/ecommerce.sql"}
+SYNTHETIC_SQL = {"samples/airline.sql", "tests/fixtures/banking.sql", "tests/fixtures/ecommerce.sql",
+                 "tests/fixtures/dv201_postgresql.sql", "tests/fixtures/dv201_mysql.sql"}
 DATABASE_EXTENSIONS = (".sqlite", ".sqlite3", ".db", ".dump", ".backup", ".bak", ".dmp", ".sql.gz")
 GENERATED_DIRECTORIES = {
     ".venv", ".venv-ci", "ci-reports", ".venv-audit", "venv", "__pycache__", "node_modules", "dist", "build", "data",

@@ -160,3 +160,22 @@ def test_release_large_inventory_and_long_sql_remain_navigable(page):
     page.get_by_role("button", name=f"table {identifier}", exact=True).click()
     expect(page.locator("pre")).to_contain_text("x" * 1200)
     assert page.locator("pre").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1")
+
+
+def test_explicit_postgresql_keeps_display_names_and_diagnostics(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "canonical.sql", "mimeType": "text/plain",
+        "buffer": b'CREATE TABLE "Account"(id int); CREATE TABLE "account"(p int REFERENCES "Account"(id)); CREATE EXTENSION outside;',
+    })
+    expect(page.get_by_role("heading", name="canonical.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Explorer").click()
+    expect(page.get_by_role("button", name='table "Account"', exact=True)).to_be_visible()
+    page.get_by_role("button", name='table "account"', exact=True).click()
+    expect(page.get_by_text("foreign_key", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    expect(page.locator(".graph")).to_contain_text('"Account"')
+    page.get_by_role("button", name="Diagnostics").click()
+    expect(page.get_by_text("postgresql metadata v1 · Partial analysis")).to_be_visible()
+    expect(page.get_by_text("unsupported_construct", exact=False)).to_be_visible()

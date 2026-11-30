@@ -18,7 +18,7 @@ jobs:
           python-version: '3.12'
       - run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -r requirements.txt sqlglot==28.10.1 pglast==7.10
+          .venv/bin/python -m pip install -r requirements.txt sqlglot==28.10.1 pglast==7.25
           .venv/bin/python - <<'PY'
           import io, time, tracemalloc
           from collections import Counter
@@ -44,4 +44,46 @@ jobs:
                   print(path, name, len(framed), dict(result), round((time.perf_counter()-start)*1000, 2),
                         tracemalloc.get_traced_memory()[1])
                   tracemalloc.stop()
+          PY
+      - name: Measure canonical scan, parse, persistence and impact
+        run: |
+          .venv/bin/python - <<'PY'
+          import gzip, io, json, statistics, time
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from backend.canonical import CanonicalParser, parse_canonical
+          from backend.canonical_scanner import scan
+          from backend.config import Limits
+          from backend.parser import analyze
+          from backend.scanner import statements
+          from scripts.release_baseline import synthetic_client, synthetic_sql, timed
+
+          for count in [10, 100, 500]:
+              sql = synthetic_sql(count)
+              rows = []
+              limits = Limits()
+              for _ in range(5):
+                  _, scan_ms = timed(lambda: list(scan(sql, "postgresql", limits, None)))
+                  _, legacy_ms = timed(lambda: analyze(statements(io.StringIO(sql))))
+                  result, parse_ms = timed(lambda: parse_canonical(sql, "postgresql", limits))
+                  with TemporaryDirectory() as temp, synthetic_client(Path(temp)) as client:
+                      response, http_ms = timed(lambda: client.post("/api/import?dialect=postgresql",
+                                                files={"file": ("fixture.sql.gz", gzip.compress(sql.encode()))}))
+                      response.raise_for_status()
+                      project = response.json()
+                      root = project["objects"][0]["id"]
+                      impact, impact_ms = timed(lambda: client.get(f"/api/projects/{project['id']}/impact",
+                                                params={"object": root}))
+                      impact.raise_for_status()
+                      assert project["metadata_schema_version"] == 1
+                      stored = (Path(temp) / "projects.sqlite").stat().st_size
+                  rows.append([scan_ms, legacy_ms, parse_ms, http_ms, impact_ms])
+              fields = ["scan_ms", "legacy_parse_ms", "canonical_parse_ms", "import_ms", "impact_ms"]
+              print("CANONICAL_BENCHMARK", json.dumps({
+                  "tables": count, "objects": len(result["objects"]), "edges": len(result["edges"]),
+                  "diagnostics": len(result["diagnostics"]), "sqlite_bytes": stored,
+                  "median": dict(zip(fields, [round(statistics.median(x), 3) for x in zip(*rows)])),
+              }, sort_keys=True))
+          result = parse_canonical(Path("tests/fixtures/dv201_mysql.sql").read_text(), "mysql", Limits())
+          print("MYSQL_FIXTURE", len(result["objects"]), len(result["edges"]), len(result["diagnostics"]))
           PY

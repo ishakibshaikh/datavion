@@ -1,6 +1,8 @@
 """Types describing the existing JSON and request contracts."""
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
+
+from .canonical_models import Diagnostic, Identifier, Identity
 
 from pydantic import BaseModel, Field, SecretStr
 
@@ -16,6 +18,9 @@ class DatabaseObject(TypedDict):
     kind: str
     sql: str
     columns: list[Column]
+    identity: NotRequired[Identity]
+    identifiers: NotRequired[list[Identifier]]
+    display_name: NotRequired[str]
 
 
 class Edge(TypedDict):
@@ -36,6 +41,10 @@ class AnalysisResult(TypedDict):
     edges: list[Edge]
     rules: list[RuleCandidate]
     warnings: list[str]
+    metadata_schema_version: NotRequired[int]
+    dialect: NotRequired[str]
+    partial_analysis: NotRequired[bool]
+    diagnostics: NotRequired[list[Diagnostic]]
 
 
 class Project(AnalysisResult):

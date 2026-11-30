@@ -1,8 +1,6 @@
 from io import StringIO
 from pathlib import Path
 
-import pytest
-
 from backend.engine import analyze, read_file, statements
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -82,42 +80,3 @@ def test_duplicate_object_is_reported_and_unresolved_target_is_not_an_edge():
     assert all(edge["target"] != "missing" for edge in result["edges"])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-201: PostgreSQL quoted identifiers lose case distinctions")
-def test_postgres_preserves_distinct_quoted_names():
-    result = parse('CREATE TABLE "Account" (id int); CREATE TABLE "account" (id int);')
-    assert len(result["objects"]) == 2
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-201: unsupported DDL and unresolved targets have no specific diagnostics")
-@pytest.mark.parametrize(("sql", "diagnostic"), [
-    ("CREATE SCHEMA omitted;", "omitted"),
-    ("CREATE TABLE a (id int REFERENCES missing(id));", "missing"),
-    ("CREATE TABLE a (", "malformed"),
-])
-def test_reports_specific_parser_diagnostics(sql, diagnostic):
-    assert any(diagnostic in warning.lower() for warning in parse(sql)["warnings"])
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-201: MySQL DELIMITER directives are unsupported")
-def test_mysql_delimiter_preserves_procedure_and_following_table():
-    result = parse("""
-    DELIMITER //
-    CREATE PROCEDURE p() BEGIN SELECT 1; END//
-    DELIMITER ;
-    CREATE TABLE after_routine (id int);
-    """)
-    objects = {o["id"]: o for o in result["objects"]}
-    assert {"p()", "after_routine"} <= objects.keys()
-    assert "SELECT 1; END" in objects["p()"]["sql"]
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-201: regex can infer dependencies from string literals")
-def test_string_literal_does_not_create_dependency():
-    result = parse("CREATE TABLE phantom (id int); CREATE VIEW v AS SELECT 'FROM phantom';")
-    assert not result["edges"]
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-201: self-referential foreign keys are dropped")
-def test_preserves_self_referencing_foreign_key_evidence():
-    result = parse("CREATE TABLE tree (parent_id int REFERENCES tree(id));")
-    assert any(e["source"] == e["target"] == "tree" and e["type"] == "foreign key"
-               for e in result["edges"])

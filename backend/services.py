@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from .analysis import impact
+from .canonical_scanner import Dialect
 from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
 from .ingestion import SUPPORTED_SUFFIXES, read_file
@@ -57,10 +58,10 @@ class IngestionService:
         self.parser = parser
         self.read_catalog = read_catalog
 
-    def read(self, path: Path, name: str) -> AnalysisResult:
-        return read_file(path, name, config=self.config, parser=self.parser)
+    def read(self, path: Path, name: str, dialect: Dialect | None = None) -> AnalysisResult:
+        return read_file(path, name, config=self.config, parser=self.parser, dialect=dialect)
 
-    def upload(self, source: BinaryIO, name: str) -> Project:
+    def upload(self, source: BinaryIO, name: str, dialect: Dialect | None = None) -> Project:
         if (not name or len(name) > 255 or name in {".", ".."} or
                 any(ord(character) < 32 or ord(character) == 127 or character in "/\\:" for character in name)):
             raise ImportRejected("Unsafe database filename.")
@@ -76,7 +77,7 @@ class IngestionService:
                         if size > self.config.limits.upload_bytes:
                             raise UploadTooLarge("File exceeds the upload byte limit.")
                         output.write(chunk)
-                analysis = self.read(path, name)
+                analysis = self.read(path, name, dialect) if dialect else self.read(path, name)
             return self.projects.save(name, analysis)
         except ApplicationError:
             raise
