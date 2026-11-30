@@ -8,9 +8,9 @@ from backend.repository import SQLiteProjectRepository
 
 
 class ConnectorMetrics:
-    def __init__(self, patch, driver, adapter, mapper_name):
+    def __init__(self, patch, driver, adapter, mapper_name, connection_name="connect"):
         self.samples = []
-        original_connect = driver.connect
+        original_connect = getattr(driver, connection_name)
         original_mapper = getattr(adapter, mapper_name)
         original_save = SQLiteProjectRepository.create
 
@@ -47,7 +47,7 @@ class ConnectorMetrics:
             finally:
                 self.current["persistence"] += perf_counter() - started
 
-        patch.setattr(driver, "connect", connect)
+        patch.setattr(driver, connection_name, connect)
         patch.setattr(adapter, mapper_name, map_catalog)
         patch.setattr(SQLiteProjectRepository, "create", save)
 

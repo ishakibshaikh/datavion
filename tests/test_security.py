@@ -157,7 +157,7 @@ def test_sqlite_metadata_only_does_not_modify_source(tmp_path):
 def test_unapproved_db_hosts_never_reach_client(client, monkeypatch, host):
     def forbidden(**kwargs):
         pytest.fail("Unapproved destination reached PostgreSQL")
-    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=forbidden, sql=object()))
+    monkeypatch.setattr("backend.postgres.open_connection", forbidden)
     response = client.post("/api/connect", json={
         "host": host, "port": 5432, "user": "fixture", "database": "fixture", "password": "fixture",
     })
@@ -177,14 +177,14 @@ def test_pins_approved_db_address_and_sanitizes_client_error(client, application
         seen.append(kwargs)
         raise RuntimeError("private-password local-path internal-host")
 
-    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=fake_connect, sql=object()))
+    monkeypatch.setattr("backend.postgres.open_connection", fake_connect)
     response = client.post("/api/connect", json={
         "host": host, "port": 5432, "user": "fixture", "database": "fixture", "password": "private-password",
     })
     assert response.status_code == 422
     assert "private-password" not in response.text and "local-path" not in response.text
     assert seen[0]["hostaddr"] == address and seen[0]["sslmode"] == tls
-    assert seen[0]["connect_timeout"] == 8
+    assert seen[0]["connect_timeout"] == 8 and seen[0]["gssencmode"] == "disable"
     assert "default_transaction_read_only=on" in seen[0]["options"]
     assert client.get("/api/projects").json() == []
 
@@ -273,8 +273,9 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
         yield SimpleNamespace(cursor=cursor)
 
     identifier = lambda value: SimpleNamespace(as_string=lambda _: f'"{value}"')
+    monkeypatch.setattr("backend.postgres.open_connection", connect)
     monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(
-        connect=connect, sql=SimpleNamespace(Identifier=identifier),
+        sql=SimpleNamespace(Identifier=identifier),
     ))
     job_id = client.post("/api/import-jobs").json()["id"]
     response = client.post("/api/connect", params={"job_id": job_id}, json={

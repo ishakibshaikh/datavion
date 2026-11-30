@@ -1,6 +1,5 @@
 """Live regression for PostgreSQL server cursors and restricted catalog access."""
 
-import gc
 import json
 import os
 import socket
@@ -143,7 +142,7 @@ def test_restricted_loopback_catalog_import(tmp_path, monkeypatch):
         path = tmp_path / "projects.sqlite"
         before = path.stat().st_size
         with monkeypatch.context() as patch:
-            metrics = ConnectorMetrics(patch, psycopg, postgres_connector, "map_catalog")
+            metrics = ConnectorMetrics(patch, postgres_connector, postgres_connector, "map_catalog", "open_connection")
             tracemalloc.start()
             try:
                 for _ in range(5):
@@ -268,13 +267,8 @@ def test_postgres_stalled_handshake_has_driver_timeout(tmp_path):
                 assert response.status_code == 422
                 assert 1.5 <= elapsed < 6 and READER_PASSWORD not in response.text
                 assert client.get("/api/projects").json() == []
-                # Psycopg can retain the failed handshake until cyclic garbage collection.
-                # Record response timeout separately from resource release.
-                released_on_return = closed.done()
-                gc.collect()
-                closed.result(timeout=6)
-                print(f"PostgreSQL stalled handshake returned after {elapsed:.3f}s; "
-                      f"transport closed on return={released_on_return}, closed after collection=True")
+                closed.result(timeout=2)
+                print(f"PostgreSQL stalled handshake and transport released after {elapsed:.3f}s")
 
 
 def test_postgres_live_catalog_cancellation_waits_for_query_boundary(tmp_path, monkeypatch):

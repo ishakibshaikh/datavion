@@ -4,7 +4,7 @@ import time
 from contextlib import ExitStack, closing
 
 from .config import Configuration
-from .errors import LimitExceeded
+from .errors import ImportRejected, LimitExceeded
 from .import_jobs import checkpoint
 from .models import AnalysisResult, Connection
 from .postgres_canonical import map_catalog
@@ -12,10 +12,25 @@ from .scanner import deadline_check
 from .security import postgres_target
 
 
+def open_connection(**options):
+    """Own the libpq handle even when a blocking handshake fails."""
+    from psycopg import Connection as PsycopgConnection
+    from psycopg.conninfo import make_conninfo
+    from psycopg.pq import ConnStatus, PGconn
+
+    handle = PGconn.connect(make_conninfo(**options).encode("utf-8"))
+    try:
+        if handle.status != ConnStatus.OK:
+            raise ImportRejected("Connection or metadata extraction failed. Check credentials, schema and permissions.")
+        return PsycopgConnection(handle)
+    except BaseException:
+        handle.finish()
+        raise
+
+
 def read_catalog(req: Connection, config: Configuration) -> tuple[list[str] | AnalysisResult, float]:
     limits = config.limits
     address, tls = postgres_target(req.host, config.postgres_destinations)
-    import psycopg
     from psycopg import sql
 
     deadline = time.monotonic() + limits.parse_seconds
@@ -30,9 +45,9 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str] | An
         statements.append(definition)
 
     deadline_check(deadline)
-    with psycopg.connect(
+    with open_connection(
         host=req.host, hostaddr=address, port=req.port, dbname=req.database,
-        user=req.user, password=req.password.get_secret_value(), sslmode=tls,
+        user=req.user, password=req.password.get_secret_value(), sslmode=tls, gssencmode="disable",
         connect_timeout=limits.connect_seconds,
         options=(f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}"
                  + (" -c search_path=pg_catalog" if req.metadata_format == "canonical" else "")),
