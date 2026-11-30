@@ -244,7 +244,7 @@ jobs:
       - name: Verify restricted MySQL loopback catalog connection
         env:
           DV_MYSQL_TEST_PORT: ${{ job.services.mysql.ports[3306] }}
-        run: python -m pytest -v -s integration/test_mysql_catalog.py
+        run: python -m pytest -v -s -W error::pytest.PytestUnraisableExceptionWarning integration/test_mysql_catalog.py
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: frontend-dist

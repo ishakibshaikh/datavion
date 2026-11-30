@@ -106,7 +106,7 @@ def test_mysql_driver_uses_pinned_options_and_closes(tmp_path, monkeypatch, limi
         assert options["read_timeout"] == options["write_timeout"] == options["connect_timeout"] == 8
         assert options["local_infile"] is False
         return SimpleNamespace(
-            open=True, cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
+            open=True, _result=None, cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
             close=lambda: closed.append(True),
         )
 

@@ -278,7 +278,11 @@ def read_mysql_catalog(request: Connection, config: Configuration) -> tuple[Anal
                 connection.close()
         finally:
             if active_cursor is not None:
-                # PyMySQL SSCursor.close drains unread rows. Its connection guard
-                # also prevents the destructor from doing that on a closed transport.
+                # PyMySQL 1.2.4 has no public abort-result API. Prevent both
+                # the cursor and result destructors from draining a dead socket.
+                pending = connection._result
+                if pending is not None and pending.unbuffered_active:
+                    pending.unbuffered_active = False
+                    pending.connection = None
                 active_cursor.connection = None
                 active_cursor.close()
