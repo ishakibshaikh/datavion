@@ -37,6 +37,7 @@ def test_browser_live_catalog(page, engine, scope, project_name):
     expect(page.get_by_text("Import saved with limitations", exact=False)).to_be_visible()
     picker = page.get_by_role("combobox", name="Project")
     picker.select_option(label=project_name)
+    expect(picker.locator("option:checked")).to_have_text(project_name)
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
     page.get_by_role("button", name="Explorer").click()
     expect(page.get_by_role("button", name="Inventory", exact=False).first).to_be_visible()
@@ -46,6 +47,7 @@ def test_browser_live_catalog(page, engine, scope, project_name):
     page.get_by_role("button", name="Load synthetic airline sample").click()
     expect(picker.locator("option:checked")).to_have_text("Airline sample (synthetic)")
     picker.select_option(label=project_name)
+    expect(picker.locator("option:checked")).to_have_text(project_name)
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
 
     page.unroute("**/api/connect?job_id=*")
