@@ -13,6 +13,8 @@ Datavion helps organizations understand and modernize existing databases with ev
 | V6.0 | Authentication, authorization, tenant isolation, collaboration, administration, audit and retention. | Security tests verify scope enforcement across API, storage, jobs and AI; policies are exercised with separate tenants. |
 | V7.0 | Production deployment, scalability, observability, operational recovery, customer pilots and commercial readiness. Evaluate AWS. | Agreed reliability and performance budgets, recovery drills, security review and pilot sign-off. |
 
+[DV-201](architecture/PARSER_ARCHITECTURE.md) defines the explicit dialect and metadata foundation of V2.0. DV-202 extends bounded ingestion adapters.
+
 ## Exact V1.1 implementation order
 
 1. **DV-101 Baseline.** Restore clean-install verification, record runtime versions and commands, and reconcile README conflict markers and stale setup text.

@@ -43,6 +43,10 @@ Run `.\.venv\Scripts\python.exe -m pytest -q` from the repository root. Use the 
 ## Continuous integration
 The [CI guide](docs/CI_CD.md) lists checks, security gates, and local reproduction commands.
 
+## Explicit SQL dialects in development
+
+Select PostgreSQL or MySQL when importing SQL or SQL.GZ to enable [canonical metadata and diagnostics](docs/architecture/PARSER_ARCHITECTURE.md). Existing imports without a selection retain the legacy parser. See the [database support matrix](docs/compatibility/DATABASE_SUPPORT.md) for scope.
+
 ## Development
 Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload`. Frontend separate terminal: `cd frontend; npm run dev` (Vite proxies API). Build for single-port use.
 

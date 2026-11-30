@@ -17,4 +17,6 @@ Protect the user's machine, availability of its workspace, local schema and expo
 
 The V1.1.0 candidate reviewed these mitigations against the permanent security jobs and release smoke tests. See the [security audit](verification/DV-106.md#security-and-ci).
 
+Explicit dialect imports treat comments, literals and routine bodies as untrusted source. Cooperative deadlines, capped source and tokens, and bounded serialized metadata apply alongside DV-103 controls. Deterministic extraction uses no external service. See [source evidence](architecture/SOURCE_EVIDENCE.md).
+
 Enterprise identity, authorization, tenant partitioning, encrypted data services and production deployment remain deferred. See [Security](SECURITY.md) for operating policy and [DV-103 verification](verification/DV-103.md) for the measured run.

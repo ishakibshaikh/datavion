@@ -31,6 +31,10 @@ These are source findings. Banking and airline manual checks and working Claude 
 
 `tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
 
+### DV-201 canonical metadata
+
+The explicit dialect path writes schema 1, source ranges and diagnostics. Legacy uploads and stored data remain compatible. See [DV-201 verification](verification/DV-201.md) for checked scope and limitations.
+
 ### DV-106 release candidate
 
 Version 1.1.0 is prepared for owner review as a local-only release. See [verification](verification/DV-106.md), [release notes](releases/V1.1.0.md), [database compatibility](compatibility/DATABASE_SUPPORT.md), and the [performance baseline](benchmarks/V1.1.0_BASELINE.md).

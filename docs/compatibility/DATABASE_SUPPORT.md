@@ -11,6 +11,8 @@ Support refers to schema ingestion in the local-only application. SQL ingestion 
 | Oracle | Unsupported as a dialect. | Unsupported as a dialect. | Unsupported | Unsupported | Unsupported | Unsupported |
 | MariaDB | Unsupported as a distinct dialect. Shared statements may parse. | Unsupported as a distinct dialect. | Unsupported | Unsupported | Unsupported | Unsupported |
 
+V2.0 development introduces selectable [PostgreSQL](POSTGRESQL.md) and [MySQL](MYSQL.md) SQL subsets. Legacy imports and the published v1.1.0 support matrix still apply when no dialect is selected.
+
 ## Tools and conversion
 
 - Prefer UTF-8 schema-only SQL exports. For PostgreSQL use `pg_dump --schema-only --no-owner --no-privileges`. For MySQL use a schema-only export such as `mysqldump --no-data`; routine delimiter handling remains unsupported. Gzip the SQL text rather than renaming another archive format.
