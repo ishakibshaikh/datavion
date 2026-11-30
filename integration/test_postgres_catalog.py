@@ -1,6 +1,8 @@
 """Live regression for PostgreSQL server cursors and restricted catalog access."""
 
+import json
 import os
+from statistics import median
 from time import monotonic, sleep
 
 import psycopg
@@ -9,6 +11,7 @@ from fastapi.testclient import TestClient
 from backend.config import Configuration, Limits
 from backend.main import create_app
 from backend.security import pg_destinations
+import backend.postgres as postgres_connector
 
 DATABASE = "datavion_fixture"
 READER = "dv_metadata_reader"
@@ -43,6 +46,11 @@ def test_restricted_loopback_catalog_import(tmp_path):
                       'FOR EACH ROW EXECUTE FUNCTION fixtures.keep_row()')
         owner.execute("CREATE ROLE dv_metadata_reader LOGIN PASSWORD 'synthetic-ci-reader'")
         owner.execute("GRANT USAGE ON SCHEMA fixtures TO dv_metadata_reader")
+        for index in range(24):
+            query = psycopg.sql.SQL(
+                'CREATE TABLE fixtures.{} (id int PRIMARY KEY, item_id int REFERENCES fixtures."Inventory"(id))'
+            )
+            owner.execute(query.format(psycopg.sql.Identifier(f"catalog_item_{index:02d}")))
 
     with psycopg.connect(**options, user=READER, password=READER_PASSWORD) as reader:
         role = reader.execute(
@@ -127,6 +135,19 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert impact.status_code == 200
         assert any(row["object"] == by_name["summary"]["id"] for row in impact.json())
         assert client.get("/api/projects/" + result["id"]).json() == result
+        samples = []
+        for _ in range(5):
+            key = client.post("/api/import-jobs").json()["id"]
+            started = monotonic()
+            saved = client.post("/api/connect", params={"job_id": key}, json={**request, "metadata_format": "canonical"})
+            samples.append(monotonic() - started)
+            assert saved.status_code == 200
+        terminal = client.get("/api/import-jobs/" + key).json()
+        assert client.delete("/api/import-jobs/" + key).json()["project_id"] == terminal["project_id"]
+        assert client.get("/api/projects/" + terminal["project_id"]).status_code == 200
+        print(f"Five PostgreSQL canonical imports: median {median(samples):.3f}s; "
+              f"{len(result['objects'])} objects; {terminal['catalog_rows']} rows; "
+              f"{len(json.dumps(result).encode('utf-8'))} project JSON bytes")
 
 
     constrained = create_app(Configuration(tmp_path / "limited", limits=Limits(objects=1)))
@@ -181,3 +202,28 @@ def test_verified_tls_pinned_to_approved_address(tmp_path, monkeypatch):
         assert all(request["password"] not in reply.text for reply in (mismatch, prohibited, untrusted))
         assert len(client.get("/api/projects").json()) == 1
     print("PostgreSQL verify-full accepted the trusted pinned destination and rejected mismatch and untrusted CA.")
+
+
+def test_postgres_catalog_uses_server_statement_timeout(tmp_path, monkeypatch):
+    port = int(os.environ["DV_PG_TEST_PORT"])
+    with psycopg.connect(host="127.0.0.1", port=port, dbname=DATABASE, user="postgres",
+                         password="synthetic-ci-bootstrap", connect_timeout=5) as owner:
+        owner.execute("CREATE ROLE dv_timeout_reader LOGIN PASSWORD 'synthetic-timeout-reader'")
+    app = create_app(Configuration(tmp_path, limits=Limits(connect_statement_ms=250)))
+
+    def blocked_catalog(_request, rows, _limits, _deadline):
+        # Exercise the real driver and server timeout through the catalog cursor.
+        list(rows("SELECT pg_catalog.pg_sleep(%s)", 2))
+        raise AssertionError("Server did not interrupt a statement over its budget")
+
+    monkeypatch.setattr(postgres_connector, "map_catalog", blocked_catalog)
+    request = {"host": "127.0.0.1", "port": port, "database": DATABASE, "user": "dv_timeout_reader",
+               "password": "synthetic-timeout-reader", "schema_name": "fixtures", "metadata_format": "canonical"}
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        started = monotonic()
+        response = client.post("/api/connect", json=request)
+        elapsed = monotonic() - started
+        assert response.status_code == 422
+        assert 0.15 <= elapsed < 1.8
+        assert client.get("/api/projects").json() == []
+        print(f"PostgreSQL catalog statement rejected after {elapsed:.3f}s with 250ms server timeout")

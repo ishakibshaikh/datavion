@@ -1,5 +1,6 @@
 """Live isolated MySQL canonical metadata and restricted-account regression."""
 
+import json
 import os
 import socket
 from concurrent.futures import ThreadPoolExecutor
@@ -71,8 +72,10 @@ def test_mysql_84_catalog(tmp_path):
         assert failed.status_code == 422 and "wrong-synthetic-password" not in failed.text
         remote = client.post("/api/connect", json={**request, "host": "db.fixture.invalid"})
         assert remote.status_code == 422 and "loopback" in remote.json()["detail"]
-    print(f"Five tracked requests: median {median(elapsed):.3f}s; {len(project['objects'])} objects; "
-          f"{status['catalog_rows']} rows; SQLite file {(tmp_path / 'projects.sqlite').stat().st_size} bytes")
+        assert client.delete("/api/import-jobs/" + key).json()["project_id"] == project["id"]
+        assert client.get("/api/projects/" + project["id"]).status_code == 200
+    print(f"Five MySQL canonical imports: median {median(elapsed):.3f}s; {len(project['objects'])} objects; "
+          f"{status['catalog_rows']} rows; {len(json.dumps(project).encode('utf-8'))} project JSON bytes")
 
     limited = create_app(Configuration(tmp_path / "limited", limits=Limits(objects=1)))
     with TestClient(limited, base_url="http://127.0.0.1") as client:
