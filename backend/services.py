@@ -96,8 +96,12 @@ class IngestionService:
 
     def connect(self, request: Connection) -> Project:
         try:
+            checkpoint(stage="preparing")
+            checkpoint(stage="extracting")
             statements, deadline = self.read_catalog(request, self.config)
             analysis = self.parser(statements, deadline=deadline, limits=self.config.limits)
+            checkpoint(stage="persisting", objects=len(analysis["objects"]),
+                       diagnostics=len(analysis.get("diagnostics", [])))
             return self.projects.save(request.database + "." + request.schema_name, analysis)
         except ApplicationError:
             raise

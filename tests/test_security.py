@@ -259,8 +259,9 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
             else:
                 self.result = []
 
-        def fetchall(self):
-            return self.result
+        def fetchmany(self, size):
+            result, self.result = self.result[:size], self.result[size:]
+            return result
 
     @contextlib.contextmanager
     def connect(**options):
@@ -271,7 +272,8 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
     monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(
         connect=connect, sql=SimpleNamespace(Identifier=identifier),
     ))
-    response = client.post("/api/connect", json={
+    job_id = client.post("/api/import-jobs").json()["id"]
+    response = client.post("/api/connect", params={"job_id": job_id}, json={
         "database": "fixture", "user": "tester", "password": "must-not-be-stored",
     })
     assert response.status_code == 200
@@ -280,6 +282,11 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
     assert project["objects"][0]["id"] == "public.fixture"
     assert all(query.endswith(" LIMIT %s") and 0 < params[-1] <= 10001 for query, params in executed)
     assert "must-not-be-stored" not in client.get("/api/projects/" + project["id"]).text
+    job = client.get("/api/import-jobs/" + job_id)
+    assert job.json()["state"] == "completed"
+    assert job.json()["catalog_rows"] == 2
+    assert job.json()["project_id"] == project["id"]
+    assert "must-not-be-stored" not in job.text
     set_limits(application, catalog_rows=1)
     response = client.post("/api/connect", json={"database": "fixture", "user": "tester", "password": "fixture"})
     assert response.status_code == 422 and "catalog row limit" in response.json()["detail"]

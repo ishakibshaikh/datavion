@@ -86,8 +86,13 @@ def delete(k: str, services: CurrentServices):
 
 
 @connection_routes.post("/api/connect")
-def connect(req: Connection, services: CurrentServices):
-    return services.ingestion.connect(req)
+def connect(req: Connection, services: CurrentServices, job_id: str | None = None):
+    if job_id is None:
+        return services.ingestion.connect(req)
+    with services.import_jobs.run(job_id) as job:
+        project = services.ingestion.connect(req)
+        services.import_jobs.complete(job, project["id"], bool(project.get("partial_analysis")))
+        return project
 
 
 @analysis_routes.get("/api/projects/{k}/impact")

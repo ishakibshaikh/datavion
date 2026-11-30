@@ -4,6 +4,7 @@ import time
 
 from .config import Configuration
 from .errors import LimitExceeded
+from .import_jobs import checkpoint
 from .models import Connection
 from .scanner import deadline_check
 from .security import postgres_target
@@ -26,22 +27,30 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
             raise LimitExceeded("PostgreSQL schema exceeds the processing budget.")
         statements.append(definition)
 
+    deadline_check(deadline)
     with psycopg.connect(
         host=req.host, hostaddr=address, port=req.port, dbname=req.database,
         user=req.user, password=req.password.get_secret_value(), sslmode=tls,
         connect_timeout=limits.connect_seconds,
         options=f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}",
     ) as connection:
+        deadline_check(deadline)
         with connection.cursor() as cursor:
             def rows(query, *params):
                 nonlocal row_count
                 deadline_check(deadline)
                 cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - row_count + 1))
-                result = cursor.fetchall()
-                row_count += len(result)
-                if row_count > limits.catalog_rows:
-                    raise LimitExceeded("PostgreSQL catalog row limit reached.")
-                return result
+                result = []
+                while True:
+                    deadline_check(deadline)
+                    batch = cursor.fetchmany(min(64, limits.catalog_rows - row_count + 1))
+                    if not batch:
+                        return result
+                    row_count += len(batch)
+                    if row_count > limits.catalog_rows:
+                        raise LimitExceeded("PostgreSQL catalog row limit reached.")
+                    checkpoint(catalog_rows=len(batch))
+                    result.extend(batch)
 
             def ident(value):
                 return sql.Identifier(value).as_string(connection)
