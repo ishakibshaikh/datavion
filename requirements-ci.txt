@@ -1,0 +1,4 @@
+# CI tooling only. Install this in a separate environment from the app.
+ruff==0.14.10
+bandit==1.8.6
+pip-audit==2.9.0

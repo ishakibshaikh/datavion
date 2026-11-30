@@ -1,0 +1,25 @@
+# Datavion roadmap
+
+Datavion helps organizations understand and modernize existing databases with evidence-backed intelligence. PostgreSQL and MySQL lead the compatibility work. Broader engine and format support depends on verified coverage, operational limits, and customer needs.
+
+| Version | Delivery scope | Exit evidence |
+| --- | --- | --- |
+| V1.0 | Existing local workspace for ingestion, metadata, explorer, dependencies, rule candidates, impact, documentation, diagnostics and optional AI. | Tagged baseline and [known limitations](PROJECT_STATUS.md). |
+| V1.1 | Engineering foundation, reproducible setup, issue containment, modular boundaries, automated regression coverage and CI. | Exact sequence below. |
+| V2.0 | Bounded ingestion, dialect-aware parsing, canonical metadata and coverage diagnostics for PostgreSQL and MySQL. Expand file, compressed file, backup and read-only live input support through a reviewed compatibility matrix. | Synthetic and representative schema fixtures exercise supported objects, rejected input, evidence, and resource budgets. Plan later SQL Server, Oracle, SQLite and MariaDB coverage. |
+| V3.0 | Knowledge graph, interactive explorer and dependency analysis, rules, domain and workflow discovery, glossary and object/column lineage. | Evidence and review states for derived results, graph provenance, cross-schema cases and scale benchmarks. |
+| V4.0 | Provider abstraction, embeddings, hybrid retrieval, citation validation and evidence-backed AI answers. Evaluate GraphRAG. | Offline evaluation covers citation accuracy, unsupported claims, abstention and isolation; external evaluations are explicitly enabled. |
+| V5.0 | Version comparison, explainable impact, what-if simulation, health and technical debt analysis, modernization recommendations, and reporting. | Versioned scenario fixtures demonstrate reproducible deltas, affected paths and reviewable recommendations. |
+| V6.0 | Authentication, authorization, tenant isolation, collaboration, administration, audit and retention. | Security tests verify scope enforcement across API, storage, jobs and AI; policies are exercised with separate tenants. |
+| V7.0 | Production deployment, scalability, observability, operational recovery, customer pilots and commercial readiness. Evaluate AWS. | Agreed reliability and performance budgets, recovery drills, security review and pilot sign-off. |
+
+## Exact V1.1 implementation order
+
+1. **DV-101 Baseline.** Restore clean-install verification, record runtime versions and commands, and reconcile README conflict markers and stale setup text.
+2. **DV-102 Regression safety net.** Freeze current API and persistence behavior with fixtures and add focused parser/UI regressions. Separate known-defect tests from compatibility assertions.
+3. **DV-103 Local trust boundaries.** Bound untrusted inputs and subprocess outputs, constrain connector access and external AI data, and prevent stale UI results from crossing projects. Land focused fixes with their regression tests.
+4. **DV-104 Module boundaries.** Extract configuration, domain analysis, persistence, retrieval and provider interfaces while preserving JSON, project data and UI identity.
+5. **DV-105 CI.** Gate PRs to `develop` on backend tests, frontend checks and build, and a synthetic browser smoke test. Keep dependency checks and the AI test policy explicit.
+6. **DV-106 Exit verification.** See the [1.1.0 candidate evidence](verification/DV-106.md) and [release notes](releases/V1.1.0.md). Merge and publication require explicit approval.
+
+See [backlog](BACKLOG.md) for dependencies, acceptance criteria, and the work deferred to later milestones.

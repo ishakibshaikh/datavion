@@ -1,0 +1,58 @@
+# Datavion security
+
+## Supported deployment
+
+Run Datavion as a single-user workspace on a trusted machine. Build the frontend, then start Uvicorn from the repository root with a loopback bind.
+
+```bat
+.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+```
+
+Open `http://127.0.0.1:8000` or `http://localhost:8000`. The application accepts those Host values and bracketed IPv6 loopback with optional ports. A browser Origin, when supplied, must match the Host, scheme and effective port. Requests marked cross-site are rejected. Origin-less loopback tools such as curl continue to work. There is no CORS opt-in. A Vite development UI must send requests through its existing same-origin proxy. Keep the server off public interfaces and reverse proxies. Local processes can still call the unauthenticated API.
+
+## Configuration and budgets
+
+Settings are process environment variables. Set them before startup and restart to apply changes. [The example](../.env.example) lists safe values and is not loaded automatically. Numeric configuration is validated at startup; invalid values prevent startup and identify the setting name. Choose smaller limits for hosts with less memory. The current implementation reports an import failure when a limit is reached and does not save partial results.
+
+| Setting suffix after `DATAVION_` | Default | Rationale |
+| --- | --- | --- |
+| `UPLOAD_BYTES` | 512 MiB | Retains the existing per-file ceiling. The multipart request envelope adds 64 KiB. Other request bodies are capped at 64 KiB. |
+| `EXPANDED_BYTES` | 512 MiB | Prevents compressed inputs from expanding beyond the absolute content budget. Prefer schema-only dumps. |
+| `STATEMENT_BYTES` | 24 MiB | Retains the previous statement ceiling and applies it to quoted statements and physical input lines. |
+| `METADATA_BYTES` | 64 MiB | Keeps retained SQL and attached ALTER statements below the full input allowance. |
+| `STATEMENTS`, `OBJECTS` | 20,000 statements, 10,000 objects | Accommodates thousands of schema definitions while bounding analysis. Edge and rule counts are each capped at ten times the object budget. |
+| `PARSE_SECONDS` | 30 seconds | Cooperative checks during reading and analysis, plus a SQLite query progress check. Native conversion has a separate budget. |
+| `ARCHIVE_SECONDS`, `ARCHIVE_BYTES` | 60 seconds, 64 MiB | Bounds the native process and its schema output before text analysis. |
+| `CONNECT_SECONDS`, `CONNECT_STATEMENT_MS`, `CATALOG_ROWS` | 8 seconds, 5,000 ms, 10,000 rows | Bounds connection establishment, each catalog query and total fetched catalog rows. Catalog extraction also uses the schema byte and processing budgets. |
+| `EVIDENCE_COUNT`, `EVIDENCE_CHARS` | 8 excerpts, 6,000 characters each | Preserves the existing retrieval envelope while limiting external disclosure. External IDs are capped at 256 characters. |
+| `AI_SECONDS`, `AI_ANSWER_CHARS` | 30 seconds, 12,000 characters | Bounds provider call time and accepted answer length. Provider requests disable retries and cap generated output at 1,800 tokens. |
+
+The server admits at most two concurrent import, sample, connect or ask requests per process. Uploads may temporarily occupy space in both the multipart spool and the isolated processing directory. An overloaded server returns HTTP 503 for those endpoints. An oversized request body or upload returns 413. Invalid formats and analysis budget failures return 422. Validation responses retain structured field errors with `loc`, `msg` and `type`, with submitted values and context removed.
+
+## File handling
+
+Use small, authorized schema-only SQL, SQL.GZ, and consistent SQLite backups. Upload names must be a plain basename. The server uses a fixed filename inside a private temporary directory, validates extensions and relevant signatures, reads UTF-8 SQL as data, and closes and cleans up its files. Gzip expansion is streamed and counted. Uploaded SQL is never executed. Unsupported SQL features remain subject to the heuristic-parser limitations in [project status](PROJECT_STATUS.md).
+
+SQLite opens with immutable read-only and query-only modes, disables trusted schema and extension loading where available, and collects definitions from `sqlite_master`. It does not import table rows. Supply a self-contained SQLite backup because a separate WAL is not read.
+
+Native PostgreSQL archive support is disabled by default. An administrator can set `DATAVION_PG_RESTORE` to the absolute path of a trusted `pg_restore` executable to enable custom and tar schema extraction. The application uses fixed arguments, no shell, no target database, a timeout and capped stdout. Stderr is discarded. This is process bounding without OS sandboxing. Enable it only for trusted archives on a trusted workstation. Use schema-only exports for unknown archives, SQL Server BAK, Oracle DMP, physical MySQL backups and PostgreSQL directory archives.
+
+## PostgreSQL destinations
+
+Default connector destinations are `localhost` (pinned to 127.0.0.1), `127.0.0.1`, and `::1`. Port must be 1–65535. Additional destinations require comma-separated administrator entries in `DATAVION_PG_DESTINATIONS` in the form `hostname=IP` or canonical `IP=IP`. The application passes a numeric `hostaddr` to libpq and does not resolve caller-supplied names. Unspecified, link-local, multicast, reserved and IPv4-mapped addresses are disallowed in configuration. Remote entries use certificate and hostname verification (`sslmode=verify-full`), using normal libpq CA configuration. Use a dedicated least-privilege account with only the required catalog visibility. Transactions default read-only. Datavion reads catalog definitions, never application table rows, and does not persist the connection password.
+
+## External AI and credentials
+
+Local evidence requires no keys. External requests require explicit opt-in and a configured provider. The selected project's question and filtered excerpts cross the service boundary. The filter removes common credential forms, configured provider key values, comments, quoted and numeric literals and dollar-quoted bodies. Timeouts, output limits, sanitized errors and provider prompts supplement that filter. Arbitrary secrets, business terminology and sensitive identifiers can survive filtering. Inspect content before opting in. Provider responses remain unverified. The provider receives no database, filesystem or execution tools.
+
+Store API keys in a trusted process environment. Keep SQLite workspaces, uploaded schema, generated Markdown and JSON exports in a private directory under your account. Workspace and exports can contain raw SQL because they support local inspection. Back up the workspace using your local operating procedures. Datavion does not encrypt these files or assign access rights to individual projects.
+
+## Repository security gates
+
+[Permanent security checks](CI_CD.md#audit-and-workflow-security) audit dependencies, scan Python and inspect the tracked tree. A failed or unavailable audit requires investigation. Findings below the blocking threshold remain visible for review.
+
+The [V1.1.0 security release audit](verification/DV-106.md#security-and-ci) records the applicable regression and scanner results. The local-only operating policy still applies.
+
+## Reporting
+
+Report suspected security issues privately to the repository owner through an available private security contact or GitHub private vulnerability reporting if enabled. Include affected commit, impact, and a minimal synthetic description. Leave passwords, API tokens, database content, and personal data out of shared reports.

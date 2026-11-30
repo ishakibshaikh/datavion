@@ -1,0 +1,161 @@
+name: Application CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANTHROPIC_API_KEY: ''
+  ANTHROPIC_MODEL: ''
+  OPENAI_API_KEY: ''
+  OPENAI_MODEL: ''
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install Python dependencies
+        run: |
+          python --version
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-test.txt
+          .venv/bin/python -m pip check
+      - name: Import the ASGI application in an isolated workspace
+        run: |
+          workspace="$(mktemp -d "$RUNNER_TEMP/datavion.XXXXXX")"
+          DATAVION_DATA="$workspace" .venv/bin/python -c 'from backend.main import app; assert app.title == "Datavion"'
+      - name: Run backend, parser, architecture, security and integration regressions
+        run: |
+          mkdir -p ci-reports
+          .venv/bin/python -m pytest tests --ignore=tests/browser -v -ra \
+            --junitxml=ci-reports/backend.xml --cov=backend \
+            --cov-report=term-missing --cov-report=xml:ci-reports/coverage.xml
+      - name: Summarize backend verification
+        if: ${{ !cancelled() && hashFiles('ci-reports/backend.xml') != '' && hashFiles('ci-reports/coverage.xml') != '' }}
+        run: .venv/bin/python scripts/ci_summary.py coverage ci-reports >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-reports
+          path: ci-reports/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  quality:
+    name: Python quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Install Ruff
+        run: |
+          python -m venv .venv-ci
+          .venv-ci/bin/python -m pip install "$(grep '^ruff==' requirements-ci.txt)"
+      - name: Enforce the Python lint baseline
+        run: .venv-ci/bin/python -m ruff check backend tests scripts
+      - name: Report Python formatting debt (advisory)
+        continue-on-error: true
+        run: .venv-ci/bin/python -m ruff format --check backend tests scripts
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies and build
+        run: |
+          node --version
+          npm --version
+          npm ci --no-audit
+          npm run build
+          test -s dist/index.html
+          compgen -G 'dist/assets/*.js'
+          compgen -G 'dist/assets/*.css'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  browser:
+    name: Browser tests
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: Install Python dependencies
+        run: |
+          python --version
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-test.txt
+          .venv/bin/python -m pip check
+      - name: Install Playwright Chromium
+        run: .venv/bin/python -m playwright install --with-deps chromium
+      - name: Run mocked frontend and real-backend browser tests
+        env:
+          DATAVION_BROWSER_ARTIFACT_DIR: ci-reports/browser-traces
+        run: |
+          mkdir -p ci-reports
+          .venv/bin/python -m pytest -v -ra tests/browser/test_frontend.py tests/browser/test_e2e.py \
+            --junitxml=ci-reports/browser.xml
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-reports
+          path: |
+            ci-reports/browser.xml
+            ci-reports/browser-traces/*.zip
+          if-no-files-found: ignore
+          retention-days: 7

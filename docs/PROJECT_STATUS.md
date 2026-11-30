@@ -1,0 +1,80 @@
+# Datavion project status
+
+## Assessment baseline
+
+Reviewed `develop` at `63bb4796b87c5b4012e69ae06d954dd1a91dd190` via the connected GitHub repository. At review, `main` and `develop` were identical and the annotated `v1.0.0` tag resolved to the same commit. The GitHub release-by-tag endpoint returned 404. The tracked tree contained two backend modules, one primary frontend entry point, one synthetic airline fixture and one test module. The reviewed snapshot had no CI workflow or check runs. The DV-101 verification below used a temporary workflow on the task branch.
+
+## Implementation verified in source
+
+| Capability | Evidence and limitations |
+| --- | --- |
+| Upload and sample | `/api/import` and `/api/sample` wire through format dispatch and SQLite persistence. SQL, SQL.GZ, SQLite and PostgreSQL archive paths exist. The archive path is disabled until a trusted absolute `pg_restore` path is configured. |
+| PostgreSQL live import | `/api/connect` uses Psycopg catalog queries, a read-only connection option and timeouts. It reads a selected schema and feeds reconstructed DDL to the same parser. No MySQL live connector exists. |
+| Inventory and explorer | Objects and columns are derived from DDL and displayed with SQL text. Quoted identifiers, complex DDL, overloads and unresolved references have limited coverage. |
+| Dependencies, rules and impact | Regex-derived object-level edges and rule candidates include short source snippets. Reverse dependency traversal provides transitive candidates and hop counts. |
+| Assistant | Local evidence retrieval and opt-in Anthropic/OpenAI request paths are implemented. Source scoping uses one project ID per backend request. Provider calls, citation correctness, and tenant isolation remain unverified. |
+| Documentation and diagnostics | Client-side Markdown/JSON export, warnings and project deletion are wired. Operational diagnostics and request tracing are limited. |
+
+These are source findings. Banking and airline manual checks and working Claude access were reported by the project owner. Only the synthetic airline fixture is present in the reviewed source, and DV-101 verified that fixture independently as recorded below.
+
+## Confirmed defects and risks from inspection
+
+- DV-101 resolved the README conflict markers and updated clean-install instructions to use the tracked `frontend/package-lock.json` with `npm ci`.
+- Unsupported `CREATE` forms, unhandled statements and unresolved dependencies can disappear without specific diagnostics. Identifier normalization lowercases quoted names and duplicate object keys overwrite previous definitions. Global pattern matching can mistake literals for dependencies.
+- The dependency resolver and edge deduplication scan growing collections. Impact scans every edge per reached object and shifts a list queue. No scale limits or benchmark results establish throughput on thousands of objects.
+- DV-103 bounds ingress, expanded input, parser work and native output. Enabled native conversion still runs under the user's account without OS isolation.
+- The API has no authentication or authorization. Loopback Host and Origin rules restrict browser access, and PostgreSQL targets are pinned. Trusted local processes can still list and modify projects, and analysis JSON stores SQL definitions in plaintext.
+- AI ranking selects candidates even at zero relevance. Opt-in calls forward filtered schema excerpts and questions. Prompt instructions provide limited protection, and output citations are not validated. Key-only health checks can advertise AI availability without the required model setting.
+- DV-103 resolved the DV-102 stale Ask response through request identity checks and clears the password field upon submitting a connection. Superseded writes can still finish on the server.
+
+## Quality baseline
+
+`tests/test_app.py` contains five tests covering synthetic sample/impact/local search/deletion, gzipped COPY handling, unsupported import, SQLite schema extraction, and a function dependency. Coverage gaps include frontend and browser tests, broader parser and API contracts, live connector and archive integration, resource and isolation checks, offline provider behavior, performance and AI accuracy.
+
+### DV-106 release candidate
+
+Version 1.1.0 is prepared for owner review as a local-only release. See [verification](verification/DV-106.md), [release notes](releases/V1.1.0.md), [database compatibility](compatibility/DATABASE_SUPPORT.md), and the [performance baseline](benchmarks/V1.1.0_BASELINE.md).
+
+### DV-105 permanent quality gates
+
+Application and security workflows run on pull requests and pushes to develop and main. See [CI policy](CI_CD.md) and the [verification record](verification/DV-105.md) for execution status. Repository branch protection requires separate owner configuration.
+
+### DV-104 backend modularization
+
+The FastAPI entry point now composes instance-scoped services. Routers, SQLite persistence, ingestion, scanner/parser, analysis, PostgreSQL catalog access and AI adapters have explicit boundaries. The existing SQLite schema, project JSON and public API are preserved. See [architecture](ARCHITECTURE.md) and [DV-104 verification](verification/DV-104.md) for the compatibility and regression results.
+
+### DV-103 local trust boundaries
+
+The local security checks passed on Ubuntu. The verification run recorded 67 backend passes, eight strict expected failures, seven browser passes and 93% backend statement coverage. The stale Ask expected failure now passes normally. See the [verification record](verification/DV-103.md), [security policy](SECURITY.md) and [threat model](THREAT_MODEL.md). Authentication and shared deployment remain future work.
+
+### DV-102 regression suites
+
+DV-102 verified API, parser, graph, storage, mocked AI, frontend and end-to-end browser checks on GitHub-hosted Ubuntu. The backend reported 28 passes, eight strict expected failures and 87% statement coverage. Both browser suites passed with one strict expected failure in the intercepted suite. TypeScript and the production build passed. See the [DV-102 verification record](verification/DV-102.md) for exact commands, results, known defects and Windows reproduction.
+
+### DV-101 expanded verification
+
+From the architecture-assessed `develop` snapshot, DV-101 passed the clean install, dependency consistency and import checks, all five existing tests, and the locked frontend build on Ubuntu with both supported Node versions. The API smoke now covers production asset retrieval, Swagger and OpenAPI, invalid requests, business rule evidence, two-project local retrieval, and saved-project recovery across an actual Uvicorn restart. Chromium also verified rule candidates and both documentation downloads. The [verification record](verification/DV-101.md) gives current results, exact commands and Windows CMD reproduction steps. Windows execution, external AI, live PostgreSQL and archive tooling are outside the executed matrix.
+
+### Earlier DV-101 runtime results
+
+The application and dependency files matched `develop` at `63bb4796` throughout verification. GitHub Actions ran on Ubuntu 26.04 with Python 3.12.16. The two frontend runs used Node.js 22.23.5 with npm 10.9.9 and Node.js 24.22.3 with npm 11.19.1. These are verified combinations. The PowerShell setup remains source-checked because the Windows execution helper failed before starting PowerShell or cmd (`helper_unknown_error: setup refresh had errors`).
+
+| Command | Observed result |
+| --- | --- |
+| `python --version`, `node --version`, `npm --version` | Reported the versions above. |
+| `python -m venv .venv`, `.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python -m pip freeze` | Clean isolated install succeeded on both jobs. |
+| `.venv/bin/python -m pytest -q` | Five passed, zero failed on each job. One warning from Starlette about the `httpx` TestClient integration. |
+| `npm ci`, `npm ls --depth=0` in `frontend/` | Clean locked install succeeded on both jobs. |
+| `npm run build` in `frontend/` | `tsc --noEmit` and `vite build` passed on both Node versions. Vite generated the production bundle. |
+| `.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000` | FastAPI served the compiled UI and API on loopback with a unique temporary `DATAVION_DATA` and provider keys unset. |
+| Inline `.venv/bin/python -` HTTP smoke script | Passed on both Node jobs. Sample import returned 14 objects. Project GET exposed flight SQL, columns and dependency evidence. Impact included tickets at one hop and baggage at two. Ask returned local evidence. Deletion returned success, a subsequent fetch returned 404, and the project list was empty. |
+
+The clean Python resolver selected FastAPI 0.165.0, Pydantic 2.14.4, Uvicorn 0.55.0, python-multipart 0.0.34, Psycopg 3.3.9, Anthropic 0.125.0, OpenAI 2.54.0, pytest 9.2.0, and HTTPX 0.29.0. These are observed versions. The Python requirements remain version ranges. The npm lock resolves React and React DOM 19.3.1, TypeScript 5.8.3, and Vite 6.4.6.
+
+[Linux clean-install and API logs](https://github.com/ishakibshaikh/datavion/actions/runs/46296291016). Live PostgreSQL, archive tooling and paid AI remain outside this synthetic baseline. No application, dependency, or test-suite changes were needed.
+
+### Earlier Chromium smoke
+
+On Node.js 24, `.venv/bin/python -m pip install playwright` installed Playwright 1.65.2 and `.venv/bin/python -m playwright install --with-deps chromium` installed Chromium 159.0.8154.6. The inline browser smoke passed sample import, inventory, flight explorer SQL, dependencies, two-hop impact, and local evidence. It downloaded and opened both Markdown and JSON, checked the sample content, deleted the project, and verified the project list was empty. The first browser run failed on an overly strict text selector even though the impact row was present. The corrected selector matched the rendered row and hop count. No application fix was needed. [Completed matrix and browser run](https://github.com/ishakibshaikh/datavion/actions/runs/46296543182).
+
+The [backlog](BACKLOG.md) tracks the remaining engineering work.

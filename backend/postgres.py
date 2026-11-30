@@ -1,0 +1,85 @@
+"""Read bounded catalog definitions from an approved PostgreSQL destination."""
+
+import time
+
+from .config import Configuration
+from .errors import LimitExceeded
+from .models import Connection
+from .scanner import deadline_check
+from .security import postgres_target
+
+
+def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], float]:
+    limits = config.limits
+    address, tls = postgres_target(req.host, config.postgres_destinations)
+    import psycopg
+    from psycopg import sql
+
+    deadline = time.monotonic() + limits.parse_seconds
+    statements = []
+    row_count = schema_bytes = 0
+
+    def add(definition):
+        nonlocal schema_bytes
+        schema_bytes += len(definition.encode("utf-8"))
+        if schema_bytes > limits.expanded_bytes or len(statements) >= limits.statements:
+            raise LimitExceeded("PostgreSQL schema exceeds the processing budget.")
+        statements.append(definition)
+
+    with psycopg.connect(
+        host=req.host, hostaddr=address, port=req.port, dbname=req.database,
+        user=req.user, password=req.password.get_secret_value(), sslmode=tls,
+        connect_timeout=limits.connect_seconds,
+        options=f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}",
+    ) as connection:
+        with connection.cursor() as cursor:
+            def rows(query, *params):
+                nonlocal row_count
+                deadline_check(deadline)
+                cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - row_count + 1))
+                result = cursor.fetchall()
+                row_count += len(result)
+                if row_count > limits.catalog_rows:
+                    raise LimitExceeded("PostgreSQL catalog row limit reached.")
+                return result
+
+            def ident(value):
+                return sql.Identifier(value).as_string(connection)
+
+            relations = rows(
+                "SELECT c.relname, c.relkind, CASE WHEN c.relkind IN ('v','m') "
+                "THEN pg_get_viewdef(c.oid,true) ELSE NULL END FROM pg_class c "
+                "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s "
+                "AND c.relkind IN ('r','p','v','m')", req.schema_name,
+            )
+            for name, kind, definition in relations:
+                full = ident(req.schema_name) + "." + ident(name)
+                if kind in ("v", "m"):
+                    add("CREATE " + ("MATERIALIZED " if kind == "m" else "") + "VIEW " + full + " AS " + definition)
+                    continue
+                columns = rows(
+                    "SELECT a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull "
+                    "FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid "
+                    "JOIN pg_namespace n ON n.oid=c.relnamespace "
+                    "WHERE n.nspname=%s AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",
+                    req.schema_name, name,
+                )
+                constraints = rows(
+                    "SELECT pg_get_constraintdef(co.oid) FROM pg_constraint co "
+                    "JOIN pg_class c ON c.oid=co.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
+                    "WHERE n.nspname=%s AND c.relname=%s", req.schema_name, name,
+                )
+                definitions = [ident(column) + " " + typ + (" NOT NULL" if required else "")
+                               for column, typ, required in columns]
+                definitions.extend(definition for (definition,) in constraints)
+                add("CREATE TABLE " + full + " (" + ", ".join(definitions) + ")")
+            for query in (
+                "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+                "WHERE n.nspname=%s AND p.prokind IN ('f','p')",
+                "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+                "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND NOT t.tgisinternal",
+                "SELECT indexdef FROM pg_indexes WHERE schemaname=%s",
+            ):
+                for (definition,) in rows(query, req.schema_name):
+                    add(definition)
+    return statements, deadline
