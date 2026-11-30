@@ -1,5 +1,6 @@
 """Live regression for PostgreSQL server cursors and restricted catalog access."""
 
+import gc
 import json
 import os
 import socket
@@ -267,8 +268,13 @@ def test_postgres_stalled_handshake_has_driver_timeout(tmp_path):
                 assert response.status_code == 422
                 assert 1.5 <= elapsed < 6 and READER_PASSWORD not in response.text
                 assert client.get("/api/projects").json() == []
+                # Psycopg can retain the failed handshake until cyclic garbage collection.
+                # Record response timeout separately from resource release.
+                released_on_return = closed.done()
+                gc.collect()
                 closed.result(timeout=6)
-                print(f"PostgreSQL stalled handshake closed after {elapsed:.3f}s")
+                print(f"PostgreSQL stalled handshake returned after {elapsed:.3f}s; "
+                      f"transport closed on return={released_on_return}, closed after collection=True")
 
 
 def test_postgres_live_catalog_cancellation_waits_for_query_boundary(tmp_path, monkeypatch):
@@ -290,6 +296,13 @@ def test_postgres_live_catalog_cancellation_waits_for_query_boundary(tmp_path, m
         started = monotonic()
         pending = pool.submit(client.post, "/api/connect", params={"job_id": job_id}, json=request)
         assert entered.wait(5)
+        with psycopg.connect(host="127.0.0.1", port=port, dbname=DATABASE, user="postgres",
+                             password="synthetic-ci-bootstrap", autocommit=True, connect_timeout=2) as monitor:
+            observed = monotonic() + 2
+            while monitor.execute("SELECT count(*) FROM pg_stat_activity "
+                                  "WHERE usename=%s AND wait_event='PgSleep'", (READER,)).fetchone()[0] == 0:
+                assert monotonic() < observed, "Catalogue query did not enter PostgreSQL PgSleep"
+                sleep(0.01)
         assert client.delete(job_path).json()["state"] == "cancelling"
         response = pending.result(timeout=6)
         elapsed = monotonic() - started
