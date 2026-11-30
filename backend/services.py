@@ -12,6 +12,7 @@ from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
+from .mysql import read_mysql_catalog
 from .models import AnalysisResult, Connection, ImpactResult, Project, ProjectSummary
 from .parser import Parser
 from .repository import ProjectRepository
@@ -98,15 +99,17 @@ class IngestionService:
         try:
             checkpoint(stage="preparing")
             checkpoint(stage="extracting")
-            catalog, deadline = self.read_catalog(request, self.config)
+            reader = read_mysql_catalog if request.engine == "mysql" else self.read_catalog
+            catalog, deadline = reader(request, self.config)
             analysis = self.parser(catalog, deadline=deadline, limits=self.config.limits) if isinstance(catalog, list) else catalog
             checkpoint(stage="persisting", objects=len(analysis["objects"]),
                        diagnostics=len(analysis.get("diagnostics", [])))
-            return self.projects.save(request.database + "." + request.schema_name, analysis)
+            name = request.database if request.engine == "mysql" else request.database + "." + request.schema_name
+            return self.projects.save(name, analysis)
         except ApplicationError:
             raise
         except Exception:
-            logger.warning("PostgreSQL connection or catalog extraction failed.")
+            logger.warning("Database connection or catalog extraction failed.")
             raise ImportRejected(
                 "Connection or metadata extraction failed. Check credentials, schema and permissions."
             ) from None

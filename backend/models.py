@@ -47,6 +47,8 @@ class AnalysisResult(TypedDict):
     rules: list[RuleCandidate]
     warnings: list[str]
     catalog_evidence: NotRequired[CatalogEvidence]
+    server_version: NotRequired[str]
+    mysql_identifier_case_mode: NotRequired[str]
     metadata_schema_version: NotRequired[int]
     dialect: NotRequired[str]
     partial_analysis: NotRequired[bool]
@@ -81,6 +83,7 @@ class AssistantResponse(TypedDict):
 
 
 class Connection(BaseModel):
+    engine: Literal["postgresql", "mysql"] = "postgresql"
     metadata_format: Literal["legacy", "canonical"] = "legacy"
     host: str = Field(default="localhost", min_length=1, max_length=253)
     port: int = Field(default=5432, ge=1, le=65535)
