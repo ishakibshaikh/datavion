@@ -21,3 +21,5 @@ P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2
 | DV-502 | P1 | Health, modernization and reports | DV-501, DV-401 | Rule diagnostics and recommendations cite source evidence; generated reports retain version and scope and export in documented formats. |
 | DV-601 | P0 | Auth, tenant isolation and collaboration | DV-105 | Verify authorization on every project path and job/retrieval boundary. Test cross-tenant denial, role grants, audits and retention. Gate shared deployment on this task. |
 | DV-701 | P1 | Deployment and pilots | DV-502, DV-601 | Agree and exercise SLOs, backups and recovery, incident procedures, load budgets, security controls and pilot sign-off before commercial release. |
+
+DV-202 remains open. See [the staged verification record](verification/DV-202.md) for the remaining connector, cancellation, browser and benchmark acceptance criteria.

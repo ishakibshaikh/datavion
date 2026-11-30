@@ -54,3 +54,5 @@ git switch -c feature/<topic>
 ```
 
 Substitute an actual topic for the placeholder. Use `bugfix/*` for fixes and `hotfix/*` for urgent production work. Make focused descriptive commits, check the diff for secrets and unrelated changes, and target normal integration PRs at `develop`. Keep `main` for stable releases. Follow [AGENTS.md](../AGENTS.md) for review and release rules.
+
+To observe a file import in the local UI, enable **Show progress and allow cancellation** before choosing the file. See [the import lifecycle](architecture/IMPORT_LIFECYCLE.md) for API requests and cancellation boundaries.

@@ -46,3 +46,5 @@ On Ubuntu, replace `.venv\Scripts\python.exe` with `.venv/bin/python` and instal
 A strict expected failure describes a desired behavior and cites an existing backlog entry. An unexpected pass fails the suite so the marker can be reviewed and removed. Runtime setup errors remain ordinary failures. Review the recorded gaps before approving the expected failures.
 
 Permanent CI runs the backend and browser commands in separate jobs. It installs Chromium explicitly and retains XML and failure-only browser traces. See the [CI guide](CI_CD.md). See the [DV-102 baseline](verification/DV-102.md) [DV-103 verification](verification/DV-103.md), and [DV-104 verification](verification/DV-104.md) for measured results and exclusions.
+
+Tracked upload regression tests in `tests/test_import_jobs.py` use a temporary SQLite repository and event barriers for cancellation and commit races. The browser suites include tracked import completion against the actual app and cancellation against intercepted job responses.

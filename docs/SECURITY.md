@@ -58,3 +58,5 @@ The explicit dialect path adds an 8 MiB decoded SQL cap and a 24,000-token state
 ## Reporting
 
 Report suspected security issues privately to the repository owner through an available private security contact or GitHub private vulnerability reporting if enabled. Include affected commit, impact, and a minimal synthetic description. Leave passwords, API tokens, database content, and personal data out of shared reports.
+
+Tracked file import keeps only bounded, in-process status and reuses the existing local request policy and concurrent request admission. See [resource budgets](architecture/RESOURCE_BUDGETS.md) for retention, disk limitations and the single-process operating model.
