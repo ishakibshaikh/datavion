@@ -255,3 +255,5 @@ jobs:
         env:
           DV_LIVE_BROWSER_PORT: ${{ job.services.mysql.ports[3306] }}
         run: python -m pytest -v tests/browser/test_connect_live.py -k mysql
+      - name: Verify isolated MySQL identifier case mode 1
+        run: bash integration/mysql_case_fixture.sh

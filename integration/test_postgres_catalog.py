@@ -2,7 +2,10 @@
 
 import json
 import os
+import socket
 import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from time import monotonic, sleep
 
 import psycopg
@@ -237,3 +240,61 @@ def test_postgres_catalog_uses_server_statement_timeout(tmp_path, monkeypatch):
         assert 0.15 <= elapsed < 1.8
         assert client.get("/api/projects").json() == []
         print(f"PostgreSQL catalog statement rejected after {elapsed:.3f}s with 250ms server timeout")
+
+
+def test_postgres_stalled_handshake_has_driver_timeout(tmp_path):
+    app = create_app(Configuration(tmp_path, limits=Limits(connect_seconds=2)))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(6)
+
+        def wait_for_transport_close():
+            with listener.accept()[0] as peer:
+                peer.settimeout(6)
+                while peer.recv(4096):
+                    pass
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            closed = pool.submit(wait_for_transport_close)
+            with TestClient(app, base_url="http://127.0.0.1") as client:
+                started = monotonic()
+                response = client.post("/api/connect", json={
+                    "host": "127.0.0.1", "port": listener.getsockname()[1], "database": DATABASE,
+                    "user": READER, "password": READER_PASSWORD,
+                })
+                elapsed = monotonic() - started
+                assert response.status_code == 422
+                assert 1.5 <= elapsed < 6 and READER_PASSWORD not in response.text
+                assert client.get("/api/projects").json() == []
+                closed.result(timeout=6)
+                print(f"PostgreSQL stalled handshake closed after {elapsed:.3f}s")
+
+
+def test_postgres_live_catalog_cancellation_waits_for_query_boundary(tmp_path, monkeypatch):
+    port = int(os.environ["DV_PG_TEST_PORT"])
+    app = create_app(Configuration(tmp_path, limits=Limits(connect_statement_ms=1200)))
+    entered = Event()
+
+    def delayed_catalog(_request, rows, _limits, _deadline):
+        entered.set()
+        list(rows("SELECT pg_catalog.pg_sleep(%s)", 4))
+        raise AssertionError("PostgreSQL catalog query continued beyond the timeout")
+
+    monkeypatch.setattr(postgres_connector, "map_catalog", delayed_catalog)
+    request = {"host": "127.0.0.1", "port": port, "database": DATABASE, "user": READER,
+               "password": READER_PASSWORD, "schema_name": "fixtures", "metadata_format": "canonical"}
+    with TestClient(app, base_url="http://127.0.0.1") as client, ThreadPoolExecutor(max_workers=1) as pool:
+        job_id = client.post("/api/import-jobs").json()["id"]
+        job_path = "/api/import-jobs/" + job_id
+        started = monotonic()
+        pending = pool.submit(client.post, "/api/connect", params={"job_id": job_id}, json=request)
+        assert entered.wait(5)
+        assert client.delete(job_path).json()["state"] == "cancelling"
+        response = pending.result(timeout=6)
+        elapsed = monotonic() - started
+        assert response.status_code == 409 and READER_PASSWORD not in response.text
+        assert 0 < elapsed < 5
+        assert client.get(job_path).json()["state"] == "cancelled"
+        assert client.get("/api/projects").json() == []
+        print(f"PostgreSQL live catalog cancellation and cleanup after {elapsed:.3f}s")
