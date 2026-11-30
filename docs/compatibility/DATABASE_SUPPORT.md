@@ -22,3 +22,5 @@ V2.0 development introduces selectable [PostgreSQL](POSTGRESQL.md) and [MySQL](M
 - The PostgreSQL live connector defaults to loopback and offers administrator-pinned remote targets. Metadata queries and destination enforcement were tested with mocks. A live server and TLS handshake were outside the release run. No other live connectors are implemented.
 
 Supported object types are best-effort tables and columns, views and materialized views, routines, triggers, indexes, sequences, and types from recognized DDL. Quoted case, full routine signatures, custom delimiters, unresolved targets, and self-reference evidence are known gaps. [Verification](../verification/DV-106.md) · [Local security policy](../SECURITY.md)
+
+DV-202B verified the legacy-output PostgreSQL loopback connector against PostgreSQL 16.13 with a restricted account, including table and view inventory and SQLite persistence. Remote TLS and canonical live catalog output remain unverified. Live MySQL remains unsupported. [Verification](../verification/DV-202B.md)

@@ -10,13 +10,13 @@ flowchart LR
     Parser --> SQLite["Application SQLite workspace"]
 ```
 
-An optional job ID reserved by POST /api/import-jobs attaches the existing connection endpoint to request-bound tracking. Catalog reads update catalog_rows after each accepted batch. SQL upload byte counters stay zero. The job waits for the driver to return from blocking I/O before acknowledging cancellation. The libpq timeout bounds connection establishment, and PostgreSQL statement_timeout bounds server statement execution. Synchronous client buffering remains subject to the query LIMIT, and fetchmany bounds Python-side batch size but does not impose a hard driver or wire memory limit. Client-side read timeout, catalog normalization, canonical evidence, and live TLS and restricted-role verification are outstanding.
+An optional job ID reserved by POST /api/import-jobs attaches the existing connection endpoint to request-bound tracking. Catalog reads update catalog_rows after each accepted batch. SQL upload byte counters stay zero. The job waits for the driver to return from blocking I/O before acknowledging cancellation. The libpq timeout bounds connection establishment, and PostgreSQL statement_timeout bounds server statement execution. The named server cursor bounds each FETCH result by row count. This does not impose a hard byte limit before driver decoding. Client-side read timeout, catalog normalization, canonical evidence, and live TLS verification remain outstanding.
 
 The future MySQL connector must pass equivalent destination and metadata security checks. Remote access requires a verified combination of approved address pinning and certificate hostname validation. SQL Server and Oracle can later supply catalog-specific readers without changing the import coordinator or SQLite workspace.
 
 ## Catalog budgets and MySQL driver review
 
-The default PostgreSQL connection timeout is 8 seconds and the server statement timeout is 5 seconds. The catalog row cap is 10,000. The reader fetches batches of at most 64 rows and rejects cumulative UTF-8 catalog text above DATAVION_METADATA_BYTES, which defaults to 64 MiB. This is an application acceptance budget, and libpq may already have buffered a result before the check.
+The default PostgreSQL connection timeout is 8 seconds and the server statement timeout is 5 seconds. The catalog row cap is 10,000. The reader fetches batches of at most 64 rows and rejects cumulative UTF-8 catalog text above DATAVION_METADATA_BYTES, which defaults to 64 MiB. This is an application acceptance budget, and a FETCH result may already be buffered before the check.
 
 PyMySQL is an MIT-licensed candidate with connection, read, and write timeout options. The inspected upstream implementation accepts a preconnected socket and uses the logical host for TLS identity. That suggests a way to separate the pinned TCP destination from the certificate name. Verify this on a pinned, audited release in isolated TLS tests before supporting remote access. Oracle's Connector/Python Community is GPLv2 and also provides separate timeout and identity options. No driver was added or runtime-tested here.
 
@@ -24,3 +24,11 @@ PyMySQL is an MIT-licensed candidate with connection, read, and write timeout op
 - [PyMySQL license](https://github.com/PyMySQL/PyMySQL/blob/main/LICENSE)
 - [Oracle Connector/Python options](https://dev.mysql.com/doc/connector-python/en/connector-python-connectargs.html)
 - [Oracle Connector/Python license](https://github.com/mysql/mysql-connector-python/blob/trunk/LICENSE.txt)
+
+## PostgreSQL streaming and isolated runtime verification
+
+The reader uses a named Psycopg server cursor for each catalog query. Closing one cursor before opening the next preserves cleanup and prevents a client-side fetch of the entire remote query result at execute time. Queries retain their parameterized LIMIT. Each fetch takes at most 64 rows, subject to the remaining budget. Accepted rows and reconstructed definitions still occupy bounded application memory. A single large field can still be materialized by the driver before text-byte validation.
+
+The permanent PostgreSQL live job provisions the version-pinned official PostgreSQL image on an isolated runner. Only trusted fixture setup uses the disposable bootstrap account. The actual app connection uses a login with schema USAGE, no SELECT or INSERT privilege on the fixture table, and no superuser, role creation or database creation capability.
+
+The integration case checks a quoted table with a primary and self-referencing foreign key in the fixture, a view, table and view inventory, tracked row progress, valid SQLite retrieval, and sanitized authentication failure. The checks assert inventory and access boundaries. Canonical identity, structured constraints and dependency evidence remain unverified in this flow.
