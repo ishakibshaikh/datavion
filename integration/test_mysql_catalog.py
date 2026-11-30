@@ -3,13 +3,16 @@
 import json
 import os
 import socket
+import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
-from statistics import median
 from threading import Event
 from time import monotonic
 
 import pymysql
+
+import backend.mysql as mysql_connector
+from integration.connector_metrics import ConnectorMetrics
 from fastapi.testclient import TestClient
 
 from backend.config import Configuration, Limits
@@ -20,7 +23,7 @@ READER = "dv_metadata_reader"
 PASSWORD = "synthetic-ci-reader"
 
 
-def test_mysql_84_catalog(tmp_path):
+def test_mysql_84_catalog(tmp_path, monkeypatch):
     port = int(os.environ["DV_MYSQL_TEST_PORT"])
     assert version("PyMySQL") == "1.2.4"
     with pymysql.connect(host="127.0.0.1", port=port, user=READER, password=PASSWORD,
@@ -37,20 +40,30 @@ def test_mysql_84_catalog(tmp_path):
     request = {"engine": "mysql", "host": "localhost", "port": port,
                "database": DATABASE, "user": READER, "password": PASSWORD}
     app = create_app(Configuration(tmp_path))
-    elapsed = []
+    path = tmp_path / "projects.sqlite"
     with TestClient(app, base_url="http://127.0.0.1") as client:
-        for _ in range(5):
-            key = client.post("/api/import-jobs").json()["id"]
-            start = monotonic()
-            response = client.post("/api/connect", params={"job_id": key}, json=request)
-            elapsed.append(monotonic() - start)
-            assert response.status_code == 200, response.text
-            assert PASSWORD not in response.text
-            project = response.json()
-            status = client.get("/api/import-jobs/" + key).json()
-            assert status["state"] == "completed_with_limitations" and status["catalog_rows"] > 10
-            assert status["project_id"] == project["id"]
-            assert client.get("/api/projects/" + project["id"]).json() == project
+        assert client.get("/api/projects").json() == []
+        before = path.stat().st_size
+        with monkeypatch.context() as patch:
+            metrics = ConnectorMetrics(patch, pymysql, mysql_connector, "map_mysql_catalog")
+            tracemalloc.start()
+            try:
+                for _ in range(5):
+                    key = client.post("/api/import-jobs").json()["id"]
+                    metrics.begin()
+                    response = client.post("/api/connect", params={"job_id": key}, json=request)
+                    metrics.end()
+                    assert response.status_code == 200, response.text
+                    assert PASSWORD not in response.text
+                    project = response.json()
+                    status = client.get("/api/import-jobs/" + key).json()
+                    assert status["state"] == "completed_with_limitations" and status["catalog_rows"] > 10
+                    assert status["project_id"] == project["id"]
+                    assert client.get("/api/projects/" + project["id"]).json() == project
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        metrics.report("MySQL", before, path.stat().st_size, peak)
         assert project["server_version"] == server and project["mysql_identifier_case_mode"] == "0"
         assert project["dialect"] == "mysql" and project["metadata_schema_version"] == 1
         objects = {obj["identity"]["name"]: obj for obj in project["objects"]}
@@ -98,7 +111,7 @@ def test_mysql_84_catalog(tmp_path):
         assert remote.status_code == 422 and "loopback" in remote.json()["detail"]
         assert client.delete("/api/import-jobs/" + key).json()["project_id"] == project["id"]
         assert client.get("/api/projects/" + project["id"]).status_code == 200
-    print(f"Five MySQL canonical imports: median {median(elapsed):.3f}s; {len(project['objects'])} objects; "
+    print(f"MySQL canonical project: {len(project['objects'])} objects; "
           f"{status['catalog_rows']} rows; {len(json.dumps(project).encode('utf-8'))} project JSON bytes")
 
     limited = create_app(Configuration(tmp_path / "limited", limits=Limits(objects=1)))

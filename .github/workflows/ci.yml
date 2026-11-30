@@ -161,6 +161,7 @@ jobs:
           retention-days: 7
 
   postgres-live:
+    needs: frontend
     name: PostgreSQL live catalog
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -196,8 +197,19 @@ jobs:
         env:
           DV_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python -m pytest -v -s integration/test_postgres_catalog.py
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Test browser against the live catalog
+        env:
+          DV_LIVE_BROWSER_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m pytest -v tests/browser/test_connect_live.py -k postgresql
 
   mysql-live:
+    needs: frontend
     name: MySQL live catalog
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -233,3 +245,13 @@ jobs:
         env:
           DV_MYSQL_TEST_PORT: ${{ job.services.mysql.ports[3306] }}
         run: python -m pytest -v -s integration/test_mysql_catalog.py
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Test browser against the live catalog
+        env:
+          DV_LIVE_BROWSER_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: python -m pytest -v tests/browser/test_connect_live.py -k mysql

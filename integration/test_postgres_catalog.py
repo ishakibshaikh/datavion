@@ -2,7 +2,7 @@
 
 import json
 import os
-from statistics import median
+import tracemalloc
 from time import monotonic, sleep
 
 import psycopg
@@ -12,13 +12,14 @@ from backend.config import Configuration, Limits
 from backend.main import create_app
 from backend.security import pg_destinations
 import backend.postgres as postgres_connector
+from integration.connector_metrics import ConnectorMetrics
 
 DATABASE = "datavion_fixture"
 READER = "dv_metadata_reader"
 READER_PASSWORD = "synthetic-ci-reader"
 
 
-def test_restricted_loopback_catalog_import(tmp_path):
+def test_restricted_loopback_catalog_import(tmp_path, monkeypatch):
     port = int(os.environ["DV_PG_TEST_PORT"])
     options = {"host": "127.0.0.1", "port": port, "dbname": DATABASE, "connect_timeout": 5}
     # Only trusted test setup uses the temporary bootstrap account.
@@ -135,17 +136,26 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert impact.status_code == 200
         assert any(row["object"] == by_name["summary"]["id"] for row in impact.json())
         assert client.get("/api/projects/" + result["id"]).json() == result
-        samples = []
-        for _ in range(5):
-            key = client.post("/api/import-jobs").json()["id"]
-            started = monotonic()
-            saved = client.post("/api/connect", params={"job_id": key}, json={**request, "metadata_format": "canonical"})
-            samples.append(monotonic() - started)
-            assert saved.status_code == 200
+        path = tmp_path / "projects.sqlite"
+        before = path.stat().st_size
+        with monkeypatch.context() as patch:
+            metrics = ConnectorMetrics(patch, psycopg, postgres_connector, "map_catalog")
+            tracemalloc.start()
+            try:
+                for _ in range(5):
+                    key = client.post("/api/import-jobs").json()["id"]
+                    metrics.begin()
+                    saved = client.post("/api/connect", params={"job_id": key}, json={**request, "metadata_format": "canonical"})
+                    metrics.end()
+                    assert saved.status_code == 200
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        metrics.report("PostgreSQL", before, path.stat().st_size, peak)
         terminal = client.get("/api/import-jobs/" + key).json()
         assert client.delete("/api/import-jobs/" + key).json()["project_id"] == terminal["project_id"]
         assert client.get("/api/projects/" + terminal["project_id"]).status_code == 200
-        print(f"Five PostgreSQL canonical imports: median {median(samples):.3f}s; "
+        print(f"PostgreSQL canonical project: "
               f"{len(result['objects'])} objects; {terminal['catalog_rows']} rows; "
               f"{len(json.dumps(result).encode('utf-8'))} project JSON bytes")
 
