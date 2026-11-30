@@ -30,6 +30,16 @@ def test_restricted_loopback_catalog_import(tmp_path):
         owner.execute('ALTER TABLE fixtures."Inventory" ADD COLUMN score int DEFAULT 7 CHECK (score > 0)')
         owner.execute('ALTER TABLE fixtures."Inventory" ADD COLUMN foreign_id int REFERENCES alternate.target(id)')
         owner.execute("CREATE SEQUENCE fixtures.serial_items")
+        owner.execute('CREATE MATERIALIZED VIEW fixtures.rollup AS SELECT id FROM fixtures."Inventory" WITH NO DATA')
+        owner.execute('CREATE INDEX inventory_score_idx ON fixtures."Inventory"(score)')
+        owner.execute('ALTER TABLE fixtures."Inventory" ADD CONSTRAINT unique_score UNIQUE (id,score)')
+        owner.execute('ALTER TABLE fixtures."Inventory" ADD COLUMN doubled int GENERATED ALWAYS AS (score*2) STORED')
+        owner.execute("CREATE FUNCTION fixtures.describe(integer) RETURNS integer LANGUAGE sql AS 'SELECT 1'")
+        owner.execute("CREATE FUNCTION fixtures.describe(text) RETURNS integer LANGUAGE sql AS 'SELECT 2'")
+        owner.execute("CREATE FUNCTION fixtures.keep_row() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'")
+        owner.execute("CREATE PROCEDURE fixtures.no_operation() LANGUAGE plpgsql AS 'BEGIN NULL; END'")
+        owner.execute('CREATE TRIGGER keep_inventory BEFORE INSERT ON fixtures."Inventory" '
+                      'FOR EACH ROW EXECUTE FUNCTION fixtures.keep_row()')
         owner.execute("CREATE ROLE dv_metadata_reader LOGIN PASSWORD 'synthetic-ci-reader'")
         owner.execute("GRANT USAGE ON SCHEMA fixtures TO dv_metadata_reader")
 
@@ -77,7 +87,15 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert result["catalog_evidence"]["catalog"] == "pg_namespace"
         assert result["partial_analysis"]
         by_name = {obj["identity"]["name"]: obj for obj in result["objects"]}
-        assert set(by_name) == {"Inventory", "summary", "serial_items"}
+        assert {"Inventory", "summary", "serial_items", "rollup", "inventory_score_idx",
+                "no_operation", "keep_inventory"} <= set(by_name)
+        overloads = [obj for obj in result["objects"] if obj["identity"]["name"] == "describe"]
+        assert {tuple(obj["identity"]["signature"]) for obj in overloads} == {("integer",), ("text",)}
+        assert len({obj["id"] for obj in overloads}) == 2
+        assert by_name["rollup"]["kind"] == "materialized_view"
+        assert by_name["inventory_score_idx"]["kind"] == "index"
+        assert by_name["no_operation"]["kind"] == "procedure"
+        assert by_name["keep_inventory"]["kind"] == "trigger"
         item = by_name["Inventory"]
         assert item["identity"] == {
             "dialect": "postgresql", "catalog": DATABASE, "namespace": "fixtures",
@@ -88,7 +106,7 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert by_name["serial_items"]["kind"] == "sequence"
         score = next(col for col in item["column_metadata"] if col["name"]["value"] == "score")
         assert score["default"] == "7" and score["nullable"] and score["type"] == "integer"
-        assert {constraint["kind"] for constraint in item["constraints"]} == {"primary_key", "foreign_key", "check"}
+        assert {constraint["kind"] for constraint in item["constraints"]} == {"primary_key", "foreign_key", "check", "unique"}
         foreign_keys = [constraint for constraint in item["constraints"] if constraint["kind"] == "foreign_key"]
         resolved = next(fk for fk in foreign_keys if fk["resolution"] == "resolved")
         unresolved = next(fk for fk in foreign_keys if fk["resolution"] == "unresolved")
@@ -97,6 +115,14 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert [part["value"] for part in unresolved["referenced_name"]] == ["alternate", "target"]
         assert "span" not in resolved["evidence"]
         assert resolved["evidence"]["catalog"] == "pg_constraint"
-        assert [(edge["source"], edge["target"]) for edge in result["edges"]] == [(item["id"], item["id"])]
-        assert result["edges"][0]["source_evidence"] == [resolved["evidence"]]
+        by_edge = {(edge["source"], edge["target"], edge["type"]): edge for edge in result["edges"]}
+        self_edge = by_edge[(item["id"], item["id"], "foreign_key")]
+        assert self_edge["source_evidence"] == [resolved["evidence"]]
+        assert (by_name["summary"]["id"], item["id"], "view_reads") in by_edge
+        assert (by_name["rollup"]["id"], item["id"], "view_reads") in by_edge
+        assert (by_name["inventory_score_idx"]["id"], item["id"], "index_on") in by_edge
+        assert (by_name["keep_inventory"]["id"], by_name["keep_row"]["id"], "trigger_executes") in by_edge
+        impact = client.get("/api/projects/" + result["id"] + "/impact", params={"object": item["id"]})
+        assert impact.status_code == 200
+        assert any(row["object"] == by_name["summary"]["id"] for row in impact.json())
         assert client.get("/api/projects/" + result["id"]).json() == result
