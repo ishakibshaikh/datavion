@@ -257,3 +257,7 @@ jobs:
         run: python -m pytest -v tests/browser/test_connect_live.py -k mysql
       - name: Verify isolated MySQL identifier case mode 1
         run: bash integration/mysql_case_fixture.sh
+      - name: Verify MySQL TCP connection timeout on isolated loopback
+        env:
+          DV_MYSQL_TEST_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: bash integration/mysql_connect_timeout.sh

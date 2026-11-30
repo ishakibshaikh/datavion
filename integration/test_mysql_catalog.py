@@ -7,7 +7,7 @@ import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from threading import Event
-from time import monotonic
+from time import monotonic, sleep
 
 import pymysql
 
@@ -158,3 +158,59 @@ def test_driver_handshake_read_timeout_and_cooperative_cancellation(tmp_path):
             assert client.get(job).json()["state"] == "cancelled"
             assert client.get("/api/projects").json() == []
             print(f"PyMySQL blocked handshake returned and closed after {elapsed:.3f}s")
+
+
+def test_mysql_live_catalog_cancellation_waits_for_query_boundary(tmp_path, monkeypatch):
+    port = int(os.environ["DV_MYSQL_TEST_PORT"])
+    app = create_app(Configuration(tmp_path, limits=Limits(connect_statement_ms=1200)))
+    entered = Event()
+
+    def delayed_catalog(_request, rows, _limits, _deadline):
+        entered.set()
+        list(rows("SELECT 1 WHERE SLEEP(%s) = 0", 4))
+        raise AssertionError("MySQL catalog query continued beyond the timeout")
+
+    monkeypatch.setattr(mysql_connector, "map_mysql_catalog", delayed_catalog)
+    request = {"engine": "mysql", "host": "127.0.0.1", "port": port, "database": DATABASE,
+               "user": READER, "password": PASSWORD}
+    with TestClient(app, base_url="http://127.0.0.1") as client, ThreadPoolExecutor(max_workers=1) as pool:
+        key = client.post("/api/import-jobs").json()["id"]
+        job = "/api/import-jobs/" + key
+        started = monotonic()
+        pending = pool.submit(client.post, "/api/connect", params={"job_id": key}, json=request)
+        assert entered.wait(5)
+        with pymysql.connect(host="127.0.0.1", port=port, user=READER, password=PASSWORD,
+                             connect_timeout=2, read_timeout=2, ssl_disabled=True) as monitor:
+            with monitor.cursor() as cursor:
+                deadline = monotonic() + 2
+                while True:
+                    cursor.execute("SHOW FULL PROCESSLIST")
+                    if any("SLEEP(" in (row[7] or "") for row in cursor.fetchall()):
+                        break
+                    assert monotonic() < deadline, "MySQL catalog statement never became active"
+                    sleep(0.01)
+        assert client.delete(job).json()["state"] == "cancelling"
+        response = pending.result(timeout=6)
+        elapsed = monotonic() - started
+        assert response.status_code == 409 and PASSWORD not in response.text
+        assert 0.7 <= elapsed < 5
+        assert client.get(job).json()["state"] == "cancelled"
+        assert client.get("/api/projects").json() == []
+        print(f"MySQL live catalog cancellation and cleanup after {elapsed:.3f}s")
+
+
+def test_mysql_driver_write_timeout_while_peer_stalls():
+    connection = pymysql.connections.Connection(defer_connect=True, write_timeout=0.25)
+    writer, reader = socket.socketpair()
+    with writer, reader:
+        writer.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+        connection._sock = writer
+        started = monotonic()
+        try:
+            connection._write_bytes(b"x" * (1 << 20))
+        except pymysql.OperationalError:
+            elapsed = monotonic() - started
+        else:
+            raise AssertionError("PyMySQL wrote through a stalled socket")
+        assert 0.15 <= elapsed < 2 and not connection.open
+        print(f"PyMySQL stalled socket write failed and closed after {elapsed:.3f}s")
