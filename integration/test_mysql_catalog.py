@@ -1,8 +1,11 @@
 """Live isolated MySQL canonical metadata and restricted-account regression."""
 
 import os
+import socket
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from statistics import median
+from threading import Event
 from time import monotonic
 
 import pymysql
@@ -76,3 +79,42 @@ def test_mysql_84_catalog(tmp_path):
         failed = client.post("/api/connect", json=request)
         assert failed.status_code == 422 and "object limit" in failed.json()["detail"]
         assert client.get("/api/projects").json() == []
+
+
+def test_driver_handshake_read_timeout_and_cooperative_cancellation(tmp_path):
+    accepted = Event()
+    app = create_app(Configuration(tmp_path, limits=Limits(connect_seconds=2)))
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(5)
+        port = listener.getsockname()[1]
+
+        def wait_for_timeout():
+            with listener.accept()[0] as peer:
+                accepted.set()
+                peer.settimeout(5)
+                # Keep the connection stalled until the driver's handshake read times out.
+                return peer.recv(1)
+
+        with TestClient(app, base_url="http://127.0.0.1") as client, ThreadPoolExecutor(max_workers=2) as workers:
+            peer = workers.submit(wait_for_timeout)
+            key = client.post("/api/import-jobs").json()["id"]
+            job = "/api/import-jobs/" + key
+            start = monotonic()
+            request = workers.submit(client.post, "/api/connect", params={"job_id": key}, json={
+                "engine": "mysql", "host": "127.0.0.1", "port": port, "database": DATABASE,
+                "user": READER, "password": PASSWORD,
+            })
+            assert accepted.wait(5)
+            assert client.delete(job).json()["state"] == "cancelling"
+            assert not request.done()
+            response = request.result(timeout=5)
+            elapsed = monotonic() - start
+            assert response.status_code == 409 and PASSWORD not in response.text
+            assert 1.5 <= elapsed <= 5
+            assert peer.result(timeout=5) == b""
+            assert client.get(job).json()["state"] == "cancelled"
+            assert client.get("/api/projects").json() == []
+            print(f"PyMySQL blocked handshake returned and closed after {elapsed:.3f}s")

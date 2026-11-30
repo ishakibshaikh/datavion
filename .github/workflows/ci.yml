@@ -188,7 +188,11 @@ jobs:
           cache-dependency-path: 'requirements*.txt'
       - name: Install test dependencies
         run: python -m pip install -r requirements-test.txt
-      - name: Verify restricted PostgreSQL loopback connection
+      - name: Prepare isolated PostgreSQL TLS fixture
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash integration/postgres_tls_fixture.sh
+      - name: Verify restricted PostgreSQL loopback and pinned TLS connections
         env:
           DV_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python -m pytest -v -s integration/test_postgres_catalog.py

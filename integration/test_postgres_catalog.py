@@ -1,13 +1,14 @@
 """Live regression for PostgreSQL server cursors and restricted catalog access."""
 
 import os
-from time import monotonic
+from time import monotonic, sleep
 
 import psycopg
 from fastapi.testclient import TestClient
 
 from backend.config import Configuration, Limits
 from backend.main import create_app
+from backend.security import pg_destinations
 
 DATABASE = "datavion_fixture"
 READER = "dv_metadata_reader"
@@ -134,3 +135,49 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert limited.status_code == 422
         assert "object limit" in limited.json()["detail"]
         assert client.get("/api/projects").json() == []
+
+
+def test_verified_tls_pinned_to_approved_address(tmp_path, monkeypatch):
+    port = int(os.environ["DV_PG_TEST_PORT"])
+    address = os.environ["DV_PG_TLS_ADDRESS"]
+    good_host, wrong_host = "catalog.fixture.invalid", "wrong.fixture.invalid"
+    ca = os.environ["DV_PG_TLS_CERT"]
+    with psycopg.connect(host="127.0.0.1", port=port, dbname=DATABASE, user="postgres",
+                         password="synthetic-ci-bootstrap", connect_timeout=5) as owner:
+        owner.execute("CREATE SCHEMA tls_fixture")
+        owner.execute("CREATE TABLE tls_fixture.catalog_only(id int)")
+        owner.execute("CREATE ROLE dv_tls_reader LOGIN PASSWORD 'synthetic-tls-reader'")
+        owner.execute("GRANT USAGE ON SCHEMA tls_fixture TO dv_tls_reader")
+
+    deadline = monotonic() + 15
+    while True:
+        try:
+            with psycopg.connect(host=good_host, hostaddr=address, dbname=DATABASE, user="dv_tls_reader",
+                                 password="synthetic-tls-reader", sslmode="verify-full", sslrootcert=ca,
+                                 connect_timeout=2) as reader:
+                assert reader.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()").fetchone() == (True,)
+            break
+        except psycopg.OperationalError:
+            if monotonic() >= deadline:
+                raise
+            sleep(0.25)
+
+    monkeypatch.setenv("PGSSLROOTCERT", ca)
+    destinations = pg_destinations(f"{good_host}={address},{wrong_host}={address}")
+    app = create_app(Configuration(tmp_path, postgres_destinations=destinations))
+    request = {"host": good_host, "database": DATABASE, "user": "dv_tls_reader",
+               "password": "synthetic-tls-reader", "schema_name": "tls_fixture", "metadata_format": "canonical"}
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        accepted = client.post("/api/connect", json=request)
+        assert accepted.status_code == 200, accepted.text
+        assert accepted.json()["objects"][0]["identity"]["name"] == "catalog_only"
+        mismatch = client.post("/api/connect", json={**request, "host": wrong_host})
+        assert mismatch.status_code == 422
+        prohibited = client.post("/api/connect", json={**request, "host": "unapproved.fixture.invalid"})
+        assert prohibited.status_code == 422
+        monkeypatch.setenv("PGSSLROOTCERT", os.environ["DV_PG_TLS_UNTRUSTED"])
+        untrusted = client.post("/api/connect", json=request)
+        assert untrusted.status_code == 422
+        assert all(request["password"] not in reply.text for reply in (mismatch, prohibited, untrusted))
+        assert len(client.get("/api/projects").json()) == 1
+    print("PostgreSQL verify-full accepted the trusted pinned destination and rejected mismatch and untrusted CA.")

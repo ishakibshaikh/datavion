@@ -107,8 +107,10 @@ class IngestionService:
             name = request.database if request.engine == "mysql" else request.database + "." + request.schema_name
             return self.projects.save(name, analysis)
         except ApplicationError:
+            checkpoint()
             raise
         except Exception:
+            checkpoint()
             logger.warning("Database connection or catalog extraction failed.")
             raise ImportRejected(
                 "Connection or metadata extraction failed. Check credentials, schema and permissions."

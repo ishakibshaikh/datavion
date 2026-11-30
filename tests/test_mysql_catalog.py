@@ -69,3 +69,51 @@ def test_mysql_rejects_nonapproved_addresses_before_connect(tmp_path, monkeypatc
     request = REQUEST.model_copy(update={"host": host})
     with pytest.raises(ImportRejected, match="loopback"):
         read_mysql_catalog(request, Configuration(tmp_path))
+
+
+@pytest.mark.parametrize(("limits", "expected"), [
+    (Limits(), None),
+    (Limits(catalog_rows=1), "catalog row limit"),
+    (Limits(metadata_bytes=1), "catalog metadata byte limit"),
+])
+def test_mysql_driver_uses_pinned_options_and_closes(tmp_path, monkeypatch, limits, expected):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    calls = []
+    closed = []
+
+    class Cursor:
+        def execute(self, statement, params=()):
+            calls.append(statement)
+            if statement.startswith("SET SESSION"):
+                return
+            assert statement.endswith(" LIMIT %s")
+            self.result = rows(statement.removesuffix(" LIMIT %s"), *params[:-1])
+
+        def fetchone(self):
+            return next(self.result, None)
+
+        def close(self):
+            pass
+
+    def connect(**options):
+        assert options["host"] == "127.0.0.1" and options["port"] == 3306
+        assert options["read_timeout"] == options["write_timeout"] == options["connect_timeout"] == 8
+        assert options["local_infile"] is False
+        return SimpleNamespace(
+            cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
+            close=lambda: closed.append(True),
+        )
+
+    monkeypatch.setattr("pymysql.connect", connect)
+    config = Configuration(tmp_path, limits=limits)
+    if expected:
+        with pytest.raises(LimitExceeded, match=expected):
+            read_mysql_catalog(REQUEST, config)
+    else:
+        result, _deadline = read_mysql_catalog(REQUEST, config)
+        assert result["objects"]
+    assert calls[0] == "SET SESSION TRANSACTION READ ONLY"
+    assert calls[1] == "SET SESSION MAX_EXECUTION_TIME = %s"
+    assert closed == [True]
