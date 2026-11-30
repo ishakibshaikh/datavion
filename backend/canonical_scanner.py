@@ -201,6 +201,8 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             end = close + len(dollar[0]) if close >= 0 else None
             kind = "body"
         elif char in "'\"\x60":
+            if char == "\x60" and dialect != "mysql":
+                issue = "unexpected_dialect_identifier"
             escapes = dialect == "mysql" and char != "\x60" or (
                 char == "'" and tokens and tokens[-1].keyword == "E" and tokens[-1].end == i + offset
             )

@@ -224,6 +224,14 @@ class CanonicalParser:
         if kind in ROUTINES | {"table"} and after == end:
             self.diagnostic("unsupported_construct", "Parenthesized definitions are required.", statement)
             return
+        view_query = None
+        if kind in {"view", "materialized view"}:
+            _, query_start = group(tokens, end)
+            query_start = next((i + 1 for i in range(query_start, len(tokens)) if word(tokens, i) == "AS"), None)
+            if query_start is None or not word(tokens, query_start):
+                self.diagnostic("malformed_statement", "View definition has no supported query marker.", statement)
+                return
+            view_query = tokens[query_start:]
         routine = self.parameters(parameters, statement) if kind in ROUTINES else []
         if routine is None:
             return
@@ -276,9 +284,18 @@ class CanonicalParser:
                 columns, _ = group(tokens, opening)
                 obj.attributes["expressions"] = [self.excerpt(part) for part in comma_groups(columns)]
             else:
+                clause = tokens[end:target_end]
+                timings = {"BEFORE", "AFTER", "INSTEAD"}
+                events = {"INSERT", "UPDATE", "DELETE", "TRUNCATE"}
+                obj.attributes["timing"] = next((token.keyword for token in clause if token.keyword in timings), None)
+                obj.attributes["events"] = [token.keyword for token in clause if token.keyword in events]
+                obj.attributes["body_evidence"] = self.evidence(statement, tokens[target_end:])
                 self.query_refs(obj, statement, tokens[target_end:])
-        elif kind in {"view", "materialized view"}:
-            self.query_refs(obj, statement, tokens[end:])
+        elif view_query is not None:
+            if word(view_query, 0) not in {"SELECT", "WITH", "VALUES"}:
+                self.diagnostic("unsupported_query_source", "View query form was retained without graph extraction.", statement)
+            else:
+                self.query_refs(obj, statement, view_query)
 
     def attachment(self, tokens, start):
         for i in range(start, len(tokens)):

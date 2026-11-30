@@ -181,3 +181,9 @@ def test_cte_alias_never_binds_a_project_object():
                    "WITH shadow AS (SELECT 1) SELECT * FROM shadow;")
     assert not result["edges"]
     assert any(d["code"] == "unsupported_cte" for d in result["diagnostics"])
+
+
+def test_malformed_views_and_wrong_quote_dialect_do_not_create_objects():
+    result = parse('CREATE VIEW empty; CREATE TABLE `wrong`(id int); CREATE TABLE good(id int);')
+    assert [item["name"] for item in result["objects"]] == ["good"]
+    assert [item["code"] for item in result["diagnostics"]] == ["malformed_statement", "malformed_statement"]
