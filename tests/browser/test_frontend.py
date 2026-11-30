@@ -268,3 +268,25 @@ def test_tracked_connection_form(page, engine, port, outcome):
         requests[0].fulfill(status=422, json={"detail": "Connection or metadata extraction failed."})
         expect(page.get_by_text("Connection or metadata extraction failed.", exact=False)).to_be_visible()
     expect(button).to_be_enabled()
+
+
+def test_delayed_connection_keeps_current_project(page):
+    selected = project("active", "Selected project")
+    imported = project("catalog", "Catalog project")
+    pending = []
+    job = {"id": "job", "state": "extracting", "catalog_rows": 1, "bytes_processed": 0, "bytes_received": 0}
+    page.route("**/api/projects", lambda route: route.fulfill(json=listing(selected)))
+    page.route("**/api/projects/active", lambda route: route.fulfill(json=selected))
+    page.route("**/api/import-jobs", lambda route: route.fulfill(status=201, json=job))
+    page.route("**/api/import-jobs/job", lambda route: route.fulfill(json=job))
+    page.route("**/api/connect?job_id=job", lambda route: pending.append(route))
+    page.goto("/")
+    page.get_by_label("Password").fill("synthetic-password")
+    with page.expect_request("**/api/connect?job_id=job"):
+        page.get_by_role("button", name="Connect and analyze").click()
+    picker = page.get_by_role("combobox", name="Project")
+    picker.select_option("active")
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    pending[0].fulfill(json=imported)
+    expect(picker.locator("option:checked")).to_have_text("Selected project")
+    expect(picker.locator('option[value="catalog"]')).to_have_text("Catalog project")
