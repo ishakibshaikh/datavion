@@ -1,0 +1,47 @@
+name: DV-201 parser evaluation
+on:
+  push:
+    branches: [feature/dv-201-canonical-metadata-dialect-parsing]
+    paths: ['.github/workflows/dv-201-evaluation.yml']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt sqlglot==28.10.1 pglast==7.10
+          .venv/bin/python - <<'PY'
+          import io, time, tracemalloc
+          from collections import Counter
+          from pathlib import Path
+          import pglast, sqlglot
+          from backend.scanner import statements
+
+          for path, dialect in [('tests/fixtures/banking.sql', 'postgres'), ('tests/fixtures/ecommerce.sql', 'mysql')]:
+              text = Path(path).read_text(encoding='utf-8')
+              framed = list(statements(io.StringIO(text)))
+              for name, parse in [('sqlglot', lambda s: sqlglot.parse_one(s, read=dialect)),
+                                  ('pglast', lambda s: pglast.parse_sql(s)[0].stmt)]:
+                  if name == 'pglast' and dialect == 'mysql':
+                      continue
+                  result = Counter()
+                  tracemalloc.start()
+                  start = time.perf_counter()
+                  for sql in framed:
+                      try:
+                          result[type(parse(sql)).__name__] += 1
+                      except Exception as error:
+                          result[type(error).__name__] += 1
+                  print(path, name, len(framed), dict(result), round((time.perf_counter()-start)*1000, 2),
+                        tracemalloc.get_traced_memory()[1])
+                  tracemalloc.stop()
+          PY
