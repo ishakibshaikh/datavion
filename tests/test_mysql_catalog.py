@@ -5,7 +5,7 @@ import pytest
 from backend.config import Configuration, Limits
 from backend.errors import ImportRejected, LimitExceeded
 from backend.models import Connection
-from backend.mysql import COLUMNS, INDEXES, KEYS, ROUTINES, TABLES, TRIGGERS, VIEWS, map_mysql_catalog, read_mysql_catalog
+from backend.mysql import COLUMNS, INDEXES, KEYS, PARAMETERS, ROUTINES, TABLES, TRIGGERS, VIEWS, map_mysql_catalog, read_mysql_catalog
 
 REQUEST = Connection(engine="mysql", database="fixture", user="reader", password="synthetic")
 DATA = {
@@ -19,7 +19,8 @@ DATA = {
     INDEXES: [("Item", "key1", "id", 0)],
     VIEWS: [("Overview", "select id from fixture.Item")],
     ROUTINES: [("f", "FUNCTION", None)],
-    TRIGGERS: [("t", "Item", "SET NEW.id = NEW.id")],
+    PARAMETERS: [("f", "FUNCTION", 0, None, None, "int"), ("f", "FUNCTION", 1, "IN", "value", "int")],
+    TRIGGERS: [("t", "Item", "SET NEW.id = NEW.id", "BEFORE", "INSERT")],
 }
 
 
@@ -40,6 +41,9 @@ def test_mysql_metadata_and_catalog_evidence():
     assert table["column_metadata"][1]["generated"]["expression"] == "id * 2"
     assert objects["key1"]["attributes"]["unique"]
     assert objects["f"]["sql"] == ""
+    assert objects["f"]["attributes"]["parameters"][0]["name"] == "value"
+    assert not objects["f"]["attributes"]["definition_available"]
+    assert objects["t"]["attributes"] == {"timing": "BEFORE", "event": "INSERT"}
     assert objects["Overview"]["sql"].startswith("select")
     constraints = {item["name"]["value"]: item for item in table["constraints"]}
     assert constraints["self_fk"]["referenced_object"] == table["id"]
@@ -102,7 +106,7 @@ def test_mysql_driver_uses_pinned_options_and_closes(tmp_path, monkeypatch, limi
         assert options["read_timeout"] == options["write_timeout"] == options["connect_timeout"] == 8
         assert options["local_infile"] is False
         return SimpleNamespace(
-            cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
+            open=True, cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
             close=lambda: closed.append(True),
         )
 

@@ -43,8 +43,14 @@ ROUTINES = """
 SELECT ROUTINE_NAME,ROUTINE_TYPE,ROUTINE_DEFINITION FROM information_schema.ROUTINES
 WHERE BINARY ROUTINE_SCHEMA=BINARY %s ORDER BY ROUTINE_NAME,ROUTINE_TYPE
 """
+PARAMETERS = """
+SELECT SPECIFIC_NAME,ROUTINE_TYPE,ORDINAL_POSITION,PARAMETER_MODE,PARAMETER_NAME,DTD_IDENTIFIER
+FROM information_schema.PARAMETERS WHERE BINARY SPECIFIC_SCHEMA=BINARY %s
+ORDER BY SPECIFIC_NAME,ROUTINE_TYPE,ORDINAL_POSITION
+"""
 TRIGGERS = """
-SELECT TRIGGER_NAME,EVENT_OBJECT_TABLE,ACTION_STATEMENT FROM information_schema.TRIGGERS
+SELECT TRIGGER_NAME,EVENT_OBJECT_TABLE,ACTION_STATEMENT,ACTION_TIMING,EVENT_MANIPULATION
+FROM information_schema.TRIGGERS
 WHERE BINARY TRIGGER_SCHEMA=BINARY %s ORDER BY TRIGGER_NAME
 """
 KEY_KINDS = {"PRIMARY KEY": "primary_key", "FOREIGN KEY": "foreign_key", "UNIQUE": "unique", "CHECK": "check"}
@@ -170,10 +176,37 @@ def map_mysql_catalog(request, rows, limits, deadline) -> AnalysisResult:
             indexes[(table, name)] = obj
             edge(obj, tables[table], "index_on", "STATISTICS", "TABLE_NAME")
         obj["attributes"]["columns"].append(column)
+    signatures = {}
+    returns = {}
+    for name, kind, ordinal, mode, parameter, type_name in rows(PARAMETERS, namespace):
+        key = (name, kind)
+        fact = evidence(None, "PARAMETERS", str(ordinal))
+        if ordinal == 0 and kind == "FUNCTION":
+            returns[key] = {"type": type_name, "evidence": fact}
+        else:
+            signatures.setdefault(key, []).append({"position": ordinal, "mode": mode, "name": parameter,
+                                                   "type": type_name, "evidence": fact})
+    missing = 0
     for name, kind, definition in rows(ROUTINES, namespace):
-        create(name, kind.lower(), "ROUTINES", definition)
-    for name, table, definition in rows(TRIGGERS, namespace):
+        obj = create(name, kind.lower(), "ROUTINES", definition)
+        key = (name, kind)
+        parameters = signatures.get(key, [])
+        for parameter in parameters:
+            parameter["evidence"]["object"] = obj["id"]
+        returned = returns.get(key)
+        if returned:
+            returned["evidence"]["object"] = obj["id"]
+        obj["attributes"].update({"parameters": parameters, "return_type": returned,
+                                  "definition_available": definition is not None})
+        # MySQL overloads are not supported, so parameters describe the signature
+        # without making the identity depend on catalog visibility.
+        if definition is None:
+            missing += 1
+    if missing:
+        warnings.append(f"{missing} visible routine definition(s) were unavailable to this account.")
+    for name, table, definition, timing, event in rows(TRIGGERS, namespace):
         trigger = create(name, "trigger", "TRIGGERS", definition)
+        trigger["attributes"].update({"timing": timing, "event": event})
         if table in tables:
             edge(trigger, tables[table], "trigger_on", "TRIGGERS", "EVENT_OBJECT_TABLE")
     result: AnalysisResult = {"objects": objects, "rules": rules, "edges": edges, "warnings": warnings,
@@ -209,6 +242,7 @@ def read_mysql_catalog(request: Connection, config: Configuration) -> tuple[Anal
         ssl_disabled=True, autocommit=True, charset="utf8mb4",
     )
     count = size = 0
+    active_cursor = None
     try:
         deadline_check(deadline)
         with connection.cursor() as settings:
@@ -216,15 +250,17 @@ def read_mysql_catalog(request: Connection, config: Configuration) -> tuple[Anal
             settings.execute("SET SESSION MAX_EXECUTION_TIME = %s", (limits.connect_statement_ms,))
 
         def rows(query, *params):
-            nonlocal count, size
+            nonlocal count, size, active_cursor
             deadline_check(deadline)
             cursor = connection.cursor(pymysql.cursors.SSCursor)
+            active_cursor = cursor
             cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - count + 1))
             while True:
                 deadline_check(deadline)
                 row = cursor.fetchone()
                 if row is None:
                     cursor.close()
+                    active_cursor = None
                     return
                 count += 1
                 if count > limits.catalog_rows:
@@ -237,5 +273,12 @@ def read_mysql_catalog(request: Connection, config: Configuration) -> tuple[Anal
 
         return map_mysql_catalog(request, rows, limits, deadline), deadline
     finally:
-        # Close the transport first on a rejected or cancelled unbuffered result.
-        connection.close()
+        try:
+            if connection.open:
+                connection.close()
+        finally:
+            if active_cursor is not None:
+                # PyMySQL SSCursor.close drains unread rows. Its connection guard
+                # also prevents the destructor from doing that on a closed transport.
+                active_cursor.connection = None
+                active_cursor.close()

@@ -37,3 +37,12 @@ CREATE TABLE CatalogItem20 (id INTEGER PRIMARY KEY, item_id INTEGER REFERENCES I
 CREATE TABLE CatalogItem21 (id INTEGER PRIMARY KEY, item_id INTEGER REFERENCES Inventory (id));
 CREATE TABLE CatalogItem22 (id INTEGER PRIMARY KEY, item_id INTEGER REFERENCES Inventory (id));
 CREATE TABLE CatalogItem23 (id INTEGER PRIMARY KEY, item_id INTEGER REFERENCES Inventory (id));
+
+CREATE PROCEDURE DescribeInventory(IN requested_id INT, OUT note VARCHAR(20)) SET note = 'synthetic';
+CREATE FUNCTION ScorePlus(base_value INT, increment_by INT) RETURNS INT DETERMINISTIC NO SQL
+RETURN base_value + increment_by;
+CREATE TRIGGER NormalizeScore BEFORE INSERT ON Inventory FOR EACH ROW SET NEW.score = ABS(NEW.score);
+GRANT EXECUTE ON PROCEDURE datavion_fixture.DescribeInventory TO 'dv_metadata_reader'@'%';
+CREATE USER 'dv_routine_reader'@'%' IDENTIFIED BY 'synthetic-ci-routine';
+GRANT REFERENCES, TRIGGER ON datavion_fixture.* TO 'dv_routine_reader'@'%';
+GRANT SHOW_ROUTINE ON *.* TO 'dv_routine_reader'@'%';

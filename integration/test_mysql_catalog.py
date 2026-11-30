@@ -58,6 +58,30 @@ def test_mysql_84_catalog(tmp_path):
         assert table["identity"]["namespace"] == DATABASE
         assert table["display_name"] == "`datavion_fixture`.`Inventory`"
         assert objects["Summary"]["kind"] == "view"
+        partial = objects["DescribeInventory"]
+        assert partial["kind"] == "procedure" and not partial["attributes"]["definition_available"]
+        assert "NormalizeScore" not in objects
+        assert any("routine definition(s) were unavailable" in item["message"] for item in project["diagnostics"])
+        visible = client.post("/api/connect", json={
+            **request, "user": "dv_routine_reader", "password": "synthetic-ci-routine",
+        })
+        assert visible.status_code == 200, visible.text
+        catalog = visible.json()
+        definitions = {obj["identity"]["name"]: obj for obj in catalog["objects"]}
+        procedure = definitions["DescribeInventory"]
+        function = definitions["ScorePlus"]
+        trigger = definitions["NormalizeScore"]
+        assert procedure["id"] == partial["id"]
+        assert procedure["kind"] == "procedure" and procedure["attributes"]["definition_available"]
+        assert [(p["position"], p["mode"], p["name"], p["type"])
+                for p in procedure["attributes"]["parameters"]] == [
+            (1, "IN", "requested_id", "int"), (2, "OUT", "note", "varchar(20)"),
+        ]
+        assert function["kind"] == "function" and function["attributes"]["return_type"]["type"] == "int"
+        assert [p["name"] for p in function["attributes"]["parameters"]] == ["base_value", "increment_by"]
+        assert trigger["attributes"] == {"timing": "BEFORE", "event": "INSERT"}
+        assert any(e["source"] == trigger["id"] and e["target"] == definitions["Inventory"]["id"]
+                   and e["type"] == "trigger_on" for e in catalog["edges"])
         assert objects["score_idx"]["attributes"]["columns"] == ["score"]
         cols = {col["name"]["value"]: col for col in table["column_metadata"]}
         assert cols["score"]["type"] == "int" and not cols["score"]["nullable"] and cols["score"]["default"] == "7"
