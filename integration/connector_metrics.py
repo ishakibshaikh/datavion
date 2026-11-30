@@ -1,5 +1,6 @@
 """Measure real connector phases in isolated integration fixtures."""
 
+import resource
 from statistics import median
 from time import perf_counter
 
@@ -62,4 +63,5 @@ class ConnectorMetrics:
         timing = ", ".join(f"{key}={median(sample[key] for sample in self.samples)*1000:.1f} ms"
                            for key in self.samples[0])
         print(f"{engine} phase medians (five tracked requests): {timing}; "
-              f"Python allocation peak={peak} bytes; SQLite {db_before} -> {db_after} bytes")
+              f"Python allocation peak={peak} bytes; process RSS high-water="
+              f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} KiB; SQLite {db_before} -> {db_after} bytes")

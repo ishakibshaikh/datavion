@@ -121,3 +121,49 @@ def test_mysql_driver_uses_pinned_options_and_closes(tmp_path, monkeypatch, limi
     assert calls[0] == "SET SESSION TRANSACTION READ ONLY"
     assert calls[1] == "SET SESSION MAX_EXECUTION_TIME = %s"
     assert closed == [True]
+
+
+@pytest.mark.parametrize("failure", ["query", "read", "cancel"])
+def test_abort_never_drains_an_unbuffered_result(tmp_path, monkeypatch, failure):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from backend.errors import ImportCancelled
+    from backend.import_jobs import ImportJobs
+
+    calls = []
+    pending = SimpleNamespace(unbuffered_active=True, connection=object())
+
+    class Cursor:
+        connection = object()
+
+        def execute(self, query, params=()):
+            if query.startswith("SET SESSION"):
+                return
+            if failure == "query":
+                raise RuntimeError("query failed")
+
+        def fetchone(self):
+            if failure == "read":
+                raise TimeoutError("read stalled")
+            jobs.cancel(key)
+            return ("8.4.13", 0)
+
+        def close(self):
+            assert self.connection is None and not pending.unbuffered_active and pending.connection is None
+            calls.append("cursor")
+
+    connection = SimpleNamespace(open=True, _result=pending,
+                                 cursor=lambda *args: Cursor() if args else nullcontext(Cursor()),
+                                 close=lambda: calls.append("transport"))
+    monkeypatch.setattr("pymysql.connect", lambda **_options: connection)
+    jobs = ImportJobs(capacity=1, retention=30)
+    key = jobs.reserve()["id"]
+    expected = {"query": RuntimeError, "read": TimeoutError, "cancel": ImportCancelled}[failure]
+    with pytest.raises(expected), jobs.run(key):
+        from backend.import_jobs import checkpoint
+
+        checkpoint(stage="preparing")
+        checkpoint(stage="extracting")
+        read_mysql_catalog(REQUEST, Configuration(tmp_path))
+    assert calls == ["transport", "cursor"]
