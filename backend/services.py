@@ -48,7 +48,7 @@ class ProjectService:
         return impact(analysis, object_id)
 
 
-CatalogReader = Callable[[Connection, Configuration], tuple[list[str], float]]
+CatalogReader = Callable[[Connection, Configuration], tuple[list[str] | AnalysisResult, float]]
 
 
 class IngestionService:
@@ -98,8 +98,8 @@ class IngestionService:
         try:
             checkpoint(stage="preparing")
             checkpoint(stage="extracting")
-            statements, deadline = self.read_catalog(request, self.config)
-            analysis = self.parser(statements, deadline=deadline, limits=self.config.limits)
+            catalog, deadline = self.read_catalog(request, self.config)
+            analysis = self.parser(catalog, deadline=deadline, limits=self.config.limits) if isinstance(catalog, list) else catalog
             checkpoint(stage="persisting", objects=len(analysis["objects"]),
                        diagnostics=len(analysis.get("diagnostics", [])))
             return self.projects.save(request.database + "." + request.schema_name, analysis)

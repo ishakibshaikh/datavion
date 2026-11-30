@@ -5,12 +5,13 @@ import time
 from .config import Configuration
 from .errors import LimitExceeded
 from .import_jobs import checkpoint
-from .models import Connection
+from .models import AnalysisResult, Connection
+from .postgres_canonical import map_catalog
 from .scanner import deadline_check
 from .security import postgres_target
 
 
-def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], float]:
+def read_catalog(req: Connection, config: Configuration) -> tuple[list[str] | AnalysisResult, float]:
     limits = config.limits
     address, tls = postgres_target(req.host, config.postgres_destinations)
     import psycopg
@@ -32,7 +33,8 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
         host=req.host, hostaddr=address, port=req.port, dbname=req.database,
         user=req.user, password=req.password.get_secret_value(), sslmode=tls,
         connect_timeout=limits.connect_seconds,
-        options=f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}",
+        options=(f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}"
+                 + (" -c search_path=pg_catalog" if req.metadata_format == "canonical" else "")),
     ) as connection:
         deadline_check(deadline)
         def rows(query, *params):
@@ -51,12 +53,15 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
                         raise LimitExceeded("PostgreSQL catalog row limit reached.")
                     for row in batch:
                         for value in row:
-                            if isinstance(value, str):
-                                received_bytes += len(value.encode("utf-8"))
+                            values = value if isinstance(value, list) else (value,)
+                            received_bytes += sum(len(item.encode("utf-8")) for item in values if isinstance(item, str))
                         if received_bytes > limits.metadata_bytes:
                             raise LimitExceeded("PostgreSQL catalog metadata byte limit reached.")
                     checkpoint(catalog_rows=len(batch))
                     result.extend(batch)
+
+        if req.metadata_format == "canonical":
+            return map_catalog(req, rows, limits, deadline), deadline
 
         def ident(value):
             return sql.Identifier(value).as_string(connection)

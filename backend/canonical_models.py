@@ -27,7 +27,7 @@ class Diagnostic(TypedDict):
     severity: str
     dialect: Dialect
     message: str
-    span: Span
+    span: NotRequired[Span]
     incomplete: bool
 
 
@@ -53,6 +53,16 @@ class Evidence(TypedDict):
     excerpt: NotRequired[str]
 
 
+class CatalogEvidence(TypedDict):
+    level: str
+    engine: Dialect
+    database: str
+    namespace: str
+    catalog: str
+    attribute: str
+    object: str | None
+
+
 class ColumnMetadata(TypedDict):
     name: Identifier
     type: str
@@ -61,14 +71,14 @@ class ColumnMetadata(TypedDict):
     default: str | None
     generated: dict | None
     auto_increment: bool
-    evidence: Evidence
+    evidence: Evidence | CatalogEvidence
 
 
 class Constraint(TypedDict):
     kind: str
     name: Identifier | None
     columns: list[Identifier]
-    evidence: Evidence
+    evidence: Evidence | CatalogEvidence
     expression: NotRequired[str]
     referenced_name: NotRequired[list[Identifier]]
     referenced_columns: NotRequired[list[Identifier]]

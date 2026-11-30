@@ -25,6 +25,11 @@ def test_restricted_loopback_catalog_import(tmp_path):
         owner.execute("CREATE SCHEMA fixtures")
         owner.execute('CREATE TABLE fixtures."Inventory" (id int PRIMARY KEY, parent int REFERENCES fixtures."Inventory"(id))')
         owner.execute('CREATE VIEW fixtures.summary AS SELECT id FROM fixtures."Inventory"')
+        owner.execute("CREATE SCHEMA alternate")
+        owner.execute("CREATE TABLE alternate.target (id int PRIMARY KEY)")
+        owner.execute('ALTER TABLE fixtures."Inventory" ADD COLUMN score int DEFAULT 7 CHECK (score > 0)')
+        owner.execute('ALTER TABLE fixtures."Inventory" ADD COLUMN foreign_id int REFERENCES alternate.target(id)')
+        owner.execute("CREATE SEQUENCE fixtures.serial_items")
         owner.execute("CREATE ROLE dv_metadata_reader LOGIN PASSWORD 'synthetic-ci-reader'")
         owner.execute("GRANT USAGE ON SCHEMA fixtures TO dv_metadata_reader")
 
@@ -64,3 +69,34 @@ def test_restricted_loopback_catalog_import(tmp_path):
         assert failure.status_code == 422
         assert bad["password"] not in failure.text
         assert len(client.get("/api/projects").json()) == 1
+
+        canonical = client.post("/api/connect", json={**request, "metadata_format": "canonical"})
+        assert canonical.status_code == 200, canonical.text
+        result = canonical.json()
+        assert result["dialect"] == "postgresql" and result["metadata_schema_version"] == 1
+        assert result["catalog_evidence"]["catalog"] == "pg_namespace"
+        assert result["partial_analysis"]
+        by_name = {obj["identity"]["name"]: obj for obj in result["objects"]}
+        assert set(by_name) == {"Inventory", "summary", "serial_items"}
+        item = by_name["Inventory"]
+        assert item["identity"] == {
+            "dialect": "postgresql", "catalog": DATABASE, "namespace": "fixtures",
+            "kind": "table", "name": "Inventory", "signature": [],
+        }
+        assert item["display_name"] == '"fixtures"."Inventory"'
+        assert by_name["summary"]["kind"] == "view"
+        assert by_name["serial_items"]["kind"] == "sequence"
+        score = next(col for col in item["column_metadata"] if col["name"]["value"] == "score")
+        assert score["default"] == "7" and score["nullable"] and score["type"] == "integer"
+        assert {constraint["kind"] for constraint in item["constraints"]} == {"primary_key", "foreign_key", "check"}
+        foreign_keys = [constraint for constraint in item["constraints"] if constraint["kind"] == "foreign_key"]
+        resolved = next(fk for fk in foreign_keys if fk["resolution"] == "resolved")
+        unresolved = next(fk for fk in foreign_keys if fk["resolution"] == "unresolved")
+        assert resolved["referenced_object"] == item["id"]
+        assert unresolved["referenced_object"] is None
+        assert [part["value"] for part in unresolved["referenced_name"]] == ["alternate", "target"]
+        assert "span" not in resolved["evidence"]
+        assert resolved["evidence"]["catalog"] == "pg_constraint"
+        assert [(edge["source"], edge["target"]) for edge in result["edges"]] == [(item["id"], item["id"])]
+        assert result["edges"][0]["source_evidence"] == [resolved["evidence"]]
+        assert client.get("/api/projects/" + result["id"]).json() == result
