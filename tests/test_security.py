@@ -317,3 +317,31 @@ def test_import_deadline_is_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(scanner, "time", clock)
     with pytest.raises(LimitExceeded, match="time limit"):
         engine.read_file(path, path.name)
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_postgres_handshake_handle_is_owned_on_failure(monkeypatch, connected):
+    import psycopg
+    from psycopg import pq
+
+    from backend.errors import ImportRejected
+    from backend.postgres import open_connection
+
+    closed = []
+    handle = SimpleNamespace(status=pq.ConnStatus.OK if connected else pq.ConnStatus.BAD,
+                             nonblocking=0, finish=lambda: closed.append(True))
+
+    def connect(conninfo):
+        assert b"hostaddr=127.0.0.1" in conninfo and b"connect_timeout=2" in conninfo
+        return handle
+
+    monkeypatch.setattr(pq, "PGconn", SimpleNamespace(connect=connect))
+    monkeypatch.setattr(psycopg, "Connection", lambda transport: transport)
+    options = {"host": "localhost", "hostaddr": "127.0.0.1", "connect_timeout": 2}
+    if connected:
+        assert open_connection(**options) is handle
+        assert handle.nonblocking == 1 and closed == []
+    else:
+        with pytest.raises(ImportRejected):
+            open_connection(**options)
+        assert closed == [True]

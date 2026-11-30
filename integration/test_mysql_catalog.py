@@ -205,6 +205,7 @@ def test_mysql_driver_write_timeout_while_peer_stalls():
     with writer, reader:
         writer.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
         connection._sock = writer
+        connection._current_timeout = None
         started = monotonic()
         try:
             connection._write_bytes(b"x" * (1 << 20))
