@@ -7,3 +7,5 @@ Nested comments and COPY data framing are tested. Unknown/unsupported syntax gen
 Live loopback import on PostgreSQL 16.13 was verified with a restricted login. Add metadata_format canonical to POST /api/connect to import structured catalog metadata. It imports a single selected schema and marks foreign keys to out-of-scope objects unresolved. Routine bodies remain display text. See [live verification](../verification/DV-202B.md) and [catalog evidence](../architecture/CATALOG_EVIDENCE.md).
 
 The local Import database form defaults to PostgreSQL port 5432. Use a restricted role, database and schema name. For an administrator-approved remote database, configure the existing approved hostname-to-IP mapping and libpq CA configuration. The isolated PostgreSQL 16.13 test verifies pinned remote-mode TLS with hostname and trust checking. See [verification](../verification/DV-202B.md).
+
+The isolated browser smoke uses the production build against PostgreSQL 16.13. Real driver handshake and server statement deadlines are verified separately. Cancellation remains cooperative while the driver is blocked.

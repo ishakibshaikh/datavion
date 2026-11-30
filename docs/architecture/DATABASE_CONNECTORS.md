@@ -54,3 +54,11 @@ flowchart LR
     MY --> Metadata
     Metadata --> Save["Atomic SQLite project commit"]
 ```
+
+## MySQL catalog fidelity and cleanup
+
+Routine parameter positions, modes, names and types come from information_schema.PARAMETERS. Function returns use ordinal zero. MySQL routine IDs remain stable across differences in catalog visibility. A visible routine with a hidden definition has definition_available false and produces a partial-catalog diagnostic. Trigger metadata includes event, timing and a catalog-supported table edge.
+
+On normal exhaustion the reader closes its unbuffered cursor. On a rejected or cancelled query it closes the transport first, detaches PyMySQL 1.2.4's pending result without draining it, and closes the cursor. The pinned-driver integration fails on any unraisable cleanup warning. Changing the driver version requires re-verifying this path.
+
+The PostgreSQL connector owns the libpq handshake handle and explicitly releases it on failure. After a successful connect it uses a nonblocking libpq transport under Psycopg. GSS encryption negotiation is disabled for this connector so approved remote connections use the verified certificate path. A statement cancellation request is cooperative and may complete only after the current statement returns or reaches its time limit.

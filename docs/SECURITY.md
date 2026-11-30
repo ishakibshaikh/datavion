@@ -62,3 +62,7 @@ Report suspected security issues privately to the repository owner through an av
 Tracked file import keeps only bounded, in-process status and reuses the existing local request policy and concurrent request admission. See [resource budgets](architecture/RESOURCE_BUDGETS.md) for retention, disk limitations and the single-process operating model.
 
 MySQL 8.4 uses the same approved loopback host spellings and maps localhost to a pinned numeric IPv4 address. It deliberately uses local TCP without TLS and rejects remote targets before invoking the driver. For approved remote PostgreSQL TLS, the isolated fixture checks trusted CA acceptance, wrong-hostname rejection and untrusted CA rejection. Browser requests carry no trust paths, DSNs or arbitrary driver options. See [connector verification](verification/DV-202B.md).
+
+The MySQL import account should have the least privileges necessary for its catalog scope. Additional routine or trigger visibility can require elevated catalog privileges. Use a restricted account and expect explicit partial coverage where objects are invisible. Remote MySQL TLS is deferred. No browser setting relaxes destination or certificate policy.
+
+Failed PostgreSQL handshakes explicitly release their libpq handle. Supported remote PostgreSQL connections use certificate validation rather than GSS encryption. Routine/trigger setup, certificates and network-stall tests use disposable CI services.
