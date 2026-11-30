@@ -4,7 +4,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from .canonical_models import Diagnostic, Identifier, Identity, identifier, object_id
+from .canonical_models import ColumnMetadata, Constraint, Diagnostic, Evidence, Identifier, Identity, identifier, object_id
 from .canonical_scanner import Dialect, Source, Statement, Token, scan
 from .config import Limits
 from .errors import LimitExceeded
@@ -33,6 +33,8 @@ def symbol(tokens, i, value):
 def name_at(tokens, i, dialect):
     parts = []
     while i < len(tokens) and tokens[i].kind in {"word", "quoted"}:
+        if len(parts) == 3:
+            return [], i
         parts.append(identifier(tokens[i], dialect))
         i += 1
         if not symbol(tokens, i, "."):
@@ -75,8 +77,8 @@ class Entry:
     identity: Identity
     identifiers: list[Identifier]
     statement: Statement
-    columns: list[dict] = field(default_factory=list)
-    constraints: list[dict] = field(default_factory=list)
+    columns: list[ColumnMetadata] = field(default_factory=list)
+    constraints: list[Constraint] = field(default_factory=list)
     attributes: dict = field(default_factory=dict)
 
 
@@ -86,9 +88,9 @@ class Reference:
     parts: list[Identifier]
     kinds: set[str]
     relation: str
-    evidence: dict
+    evidence: Evidence
     context: tuple[str | None, ...]
-    constraint: dict | None = None
+    constraint: Constraint | None = None
 
 
 class CanonicalParser:
@@ -116,7 +118,7 @@ class CanonicalParser:
         self.consume(256)
         if len(self.diagnostics) >= self.limits.statements:
             raise LimitExceeded("Canonical diagnostic count limit reached.")
-        self.diagnostics.append({"code": code, "severity": "warning", "dialect": self.dialect,
+        self.diagnostics.append({"code": code, "severity": "error" if code == "malformed_statement" else "warning", "dialect": self.dialect,
                                  "message": message, "span": span or self.source.span(statement),
                                  "incomplete": True})
 
@@ -161,7 +163,7 @@ class CanonicalParser:
             parts = tokens[3:]
             if parts and all(t.kind in {"quoted", "word"} or t.text == "," for t in parts):
                 values = tuple(identifier(t, self.dialect)["value"] for t in parts if t.text != ",")
-                if "$user" not in values:
+                if values and "$user" not in values:
                     self.path = values
                     return
             self.path = (None,)
@@ -198,13 +200,15 @@ class CanonicalParser:
             index += 3
         parts, end = name_at(tokens, index, self.dialect)
         if kind in {"SCHEMA", "DATABASE"} and (kind == "SCHEMA" or self.dialect == "mysql"):
-            if len(parts) == 1:
+            if len(parts) == 1 and parts[0]["value"].upper() != "AUTHORIZATION":
                 name = parts[0]["value"]
                 if name in self.namespaces:
                     self.diagnostic("duplicate_identity", "Namespace already declared.", statement)
                 else:
                     self.consume(256 + len(name.encode("utf-8")))
                     self.namespaces[name] = {"name": parts[0], "evidence": self.evidence(statement)}
+                if end < len(tokens) and not symbol(tokens, end, ";"):
+                    self.diagnostic("partial_extraction", "Namespace suffix was retained without interpretation.", statement)
                 return
         if kind not in KINDS or self.dialect == "mysql" and kind in {"MATERIALIZED VIEW", "SEQUENCE"}:
             self.diagnostic("unsupported_construct", "CREATE construct is outside the supported subset.", statement)
@@ -213,6 +217,9 @@ class CanonicalParser:
             self.diagnostic("malformed_statement", "Missing or invalid object name.", statement)
             return
         kind = kind.lower()
+        if self.dialect == "postgresql" and kind in {"index", "trigger"} and len(parts) != 1:
+            self.diagnostic("malformed_statement", "PostgreSQL index and trigger names must be unqualified.", statement)
+            return
         parameters, after = group(tokens, end)
         if kind in ROUTINES | {"table"} and after == end:
             self.diagnostic("unsupported_construct", "Parenthesized definitions are required.", statement)
@@ -223,8 +230,11 @@ class CanonicalParser:
         namespace = parts[-2]["value"] if len(parts) > 1 else self.path[0]
         catalog = parts[-3]["value"] if len(parts) > 2 else None
         attachment, target_end = self.attachment(tokens, end) if kind in {"index", "trigger"} else ([], end)
-        if namespace is None and len(attachment) > 1:
+        if len(attachment) > 1 and (namespace is None or self.dialect == "postgresql"):
             namespace = attachment[-2]["value"]
+        elif attachment and self.dialect == "postgresql" and len(self.path) > 1:
+            namespace = None
+            self.diagnostic("unknown_schema_context", "Attachment namespace depends on search-path resolution.", statement)
         signature = [p["identity_type"] for p in routine if p["mode"] != "OUT"] if self.dialect == "postgresql" else []
         if kind == "trigger" and attachment:
             signature = [p["value"] for p in attachment]
@@ -529,12 +539,21 @@ class CanonicalParser:
             # CTE visibility and nested shadowing need a query grammar.
             self.diagnostic("unsupported_cte", "References in CTE statements are left unresolved.", statement)
             return
+        query_levels = [False]
         for i in range(len(tokens)):
             deadline_check(self.deadline)
             keyword = word(tokens, i)
             previous = word(tokens, i - 1) if i else ""
+            if symbol(tokens, i, "("):
+                query_levels.append(False)
+            elif symbol(tokens, i, ")") and len(query_levels) > 1:
+                query_levels.pop()
+            elif symbol(tokens, i, ";"):
+                query_levels[-1] = False
+            elif keyword in {"SELECT", "PERFORM"}:
+                query_levels[-1] = True
             kinds = RELATIONS
-            if keyword in {"FROM", "JOIN"}:
+            if keyword in {"FROM", "JOIN"} and (query_levels[-1] or previous == "DELETE"):
                 relation = "write" if previous == "DELETE" else "read"
             elif keyword == "UPDATE" and (i == 0 or previous in {"BEGIN", "THEN", "ELSE"}
                                           or symbol(tokens, i - 1, ";")):
@@ -556,10 +575,16 @@ class CanonicalParser:
                 continue
             else:
                 continue
-            parts, end = name_at(tokens, i + 1, self.dialect)
+            start = i + 1
+            if relation == "read" and word(tokens, start) == "ONLY":
+                start += 1
+            parts, end = name_at(tokens, start, self.dialect)
             if parts:
                 if relation == "read" and symbol(tokens, end, "("):
+                    self.diagnostic("unsupported_query_source", "Table-valued callable was not resolved.", statement)
                     continue
+                if relation == "read" and symbol(tokens, end, ","):
+                    self.diagnostic("partial_extraction", "Comma-joined sources after the first were not resolved.", statement)
                 self.reference(obj, parts, kinds, relation, statement, tokens[i:end])
 
     def reference(self, owner, parts, kinds, relation, statement, tokens, *, context=None, constraint=None):
@@ -639,13 +664,17 @@ class CanonicalParser:
                   "namespaces": list(self.namespaces.values()), "diagnostics": self.diagnostics,
                   "references": references,
                   "mysql_identifier_case_mode": "unknown" if self.dialect == "mysql" else None}
-        total = 0
-        for index, chunk in enumerate(json.JSONEncoder().iterencode(result)):
-            if index % 1024 == 0:
+        # Measure records separately to avoid allocating the complete serialized project.
+        # Default JSON encoding is ASCII, so len() measures the encoded byte count.
+        total = 2
+        for name, value in result.items():
+            total += len(json.dumps(name)) + 4
+            records = value if isinstance(value, list) else (value,)
+            for record in records:
                 deadline_check(self.deadline)
-            total += len(chunk.encode("utf-8"))
-            if total > self.limits.metadata_bytes:
-                raise LimitExceeded("Canonical metadata exceeds the serialized byte limit.")
+                total += len(json.dumps(record)) + 2
+                if total > self.limits.metadata_bytes:
+                    raise LimitExceeded("Canonical metadata exceeds the serialized byte limit.")
         return result
 
 

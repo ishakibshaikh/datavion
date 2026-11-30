@@ -148,3 +148,36 @@ def test_explicit_gzip_import_and_storage_coexist_with_legacy(client):
     assert impacted == [{"object": first["id"], "distance": 1}]
     assert client.delete(base).status_code == 200
     assert client.get(f"/api/projects/{legacy['id']}").json() == legacy
+
+
+def test_query_expression_from_does_not_bind_an_object():
+    result = parse("CREATE TABLE year_source(id int); CREATE TABLE actual(id int); "
+                   "CREATE VIEW v AS SELECT EXTRACT(YEAR FROM year_source) FROM actual;")
+    assert len(result["edges"]) == 1
+    edge = result["edges"][0]
+    assert edge["target"] == next(o["id"] for o in result["objects"] if o["name"] == "actual")
+
+
+def test_unknown_mysql_executable_comment_is_diagnosed_without_binding():
+    result = parse("/*!40101 CREATE TABLE hidden(id int) */; CREATE TABLE shown(id int);", "mysql")
+    assert [o["name"] for o in result["objects"]] == ["shown"]
+    assert result["diagnostics"][0]["code"] == "unsupported_executable_comment"
+
+
+def test_cycle_and_duplicate_reference_evidence():
+    from backend.analysis import impact
+
+    data = parse("CREATE TABLE a(id int REFERENCES b(id)); CREATE TABLE b(id int REFERENCES a(id)); "
+                 "ALTER TABLE a ADD CONSTRAINT extra FOREIGN KEY(id) REFERENCES b(id);")
+    left, right = [o["id"] for o in data["objects"]]
+    edge = next(e for e in data["edges"] if e["source"] == left and e["target"] == right)
+    assert len(data["edges"]) == 2
+    assert len({item["span"]["statement"] for item in edge["source_evidence"]}) == 2
+    assert impact(data, left) == [{"object": right, "distance": 1}]
+
+
+def test_cte_alias_never_binds_a_project_object():
+    result = parse("CREATE TABLE shadow(id int); CREATE VIEW v AS "
+                   "WITH shadow AS (SELECT 1) SELECT * FROM shadow;")
+    assert not result["edges"]
+    assert any(d["code"] == "unsupported_cte" for d in result["diagnostics"])

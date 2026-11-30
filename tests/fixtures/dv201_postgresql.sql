@@ -15,7 +15,7 @@ CREATE SEQUENCE a.numbers;
 CREATE TABLE a.entry (id integer DEFAULT nextval('a.numbers'), region text);
 ALTER TABLE a.entry ADD CONSTRAINT entry_fk FOREIGN KEY (id, region)
   REFERENCES a."Account"(id, region) ON UPDATE RESTRICT;
-CREATE INDEX a.entry_idx ON a.entry(id);
+CREATE INDEX entry_idx ON a.entry(id);
 CREATE VIEW a.entry_view AS SELECT * FROM a.entry;
 CREATE MATERIALIZED VIEW a.entry_rollup AS SELECT * FROM a.entry_view;
 CREATE FUNCTION a.lookup(IN value integer) RETURNS integer AS $body$

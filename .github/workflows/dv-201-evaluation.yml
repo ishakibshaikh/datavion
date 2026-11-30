@@ -48,9 +48,10 @@ jobs:
       - name: Measure canonical scan, parse, persistence and impact
         run: |
           .venv/bin/python - <<'PY'
-          import gzip, io, json, statistics, time
+          import gzip, io, json, re, resource, statistics, time
           from pathlib import Path
           from tempfile import TemporaryDirectory
+          from unittest.mock import patch
           from backend.canonical import CanonicalParser, parse_canonical
           from backend.canonical_scanner import scan
           from backend.config import Limits
@@ -58,16 +59,25 @@ jobs:
           from backend.scanner import statements
           from scripts.release_baseline import synthetic_client, synthetic_sql, timed
 
-          for count in [10, 100, 500]:
-              sql = synthetic_sql(count)
+          for dialect, count in [("postgresql", n) for n in (10, 100, 500)] + [("mysql", n) for n in (10, 100, 500)]:
+              sql = re.sub(r"CREATE INDEX bench\.", "CREATE INDEX ", synthetic_sql(count))
+              if dialect == "mysql":
+                  sql = "USE bench;\n" + sql
               rows = []
               limits = Limits()
               for _ in range(5):
-                  _, scan_ms = timed(lambda: list(scan(sql, "postgresql", limits, None)))
+                  _, scan_ms = timed(lambda: list(scan(sql, dialect, limits, None)))
                   _, legacy_ms = timed(lambda: analyze(statements(io.StringIO(sql))))
-                  result, parse_ms = timed(lambda: parse_canonical(sql, "postgresql", limits))
+                  projection = []
+                  original = CanonicalParser.results
+                  def measure(instance):
+                      result, duration = timed(lambda: original(instance))
+                      projection.append(duration)
+                      return result
+                  with patch.object(CanonicalParser, "results", measure):
+                      result, parse_ms = timed(lambda: parse_canonical(sql, dialect, limits))
                   with TemporaryDirectory() as temp, synthetic_client(Path(temp)) as client:
-                      response, http_ms = timed(lambda: client.post("/api/import?dialect=postgresql",
+                      response, http_ms = timed(lambda: client.post("/api/import", params={"dialect": dialect},
                                                 files={"file": ("fixture.sql.gz", gzip.compress(sql.encode()))}))
                       response.raise_for_status()
                       project = response.json()
@@ -77,11 +87,13 @@ jobs:
                       impact.raise_for_status()
                       assert project["metadata_schema_version"] == 1
                       stored = (Path(temp) / "projects.sqlite").stat().st_size
-                  rows.append([scan_ms, legacy_ms, parse_ms, http_ms, impact_ms])
-              fields = ["scan_ms", "legacy_parse_ms", "canonical_parse_ms", "import_ms", "impact_ms"]
+                  rows.append([scan_ms, legacy_ms, parse_ms, projection[0], http_ms, impact_ms])
+              fields = ["scan_ms", "legacy_parse_ms", "canonical_parse_ms", "resolve_projection_ms", "import_ms", "impact_ms"]
               print("CANONICAL_BENCHMARK", json.dumps({
-                  "tables": count, "objects": len(result["objects"]), "edges": len(result["edges"]),
+                  "dialect": dialect, "tables": count, "objects": len(result["objects"]), "edges": len(result["edges"]),
                   "diagnostics": len(result["diagnostics"]), "sqlite_bytes": stored,
+                  "process_rss_high_water_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                  "import_range_ms": [round(min(x[4] for x in rows), 3), round(max(x[4] for x in rows), 3)],
                   "median": dict(zip(fields, [round(statistics.median(x), 3) for x in zip(*rows)])),
               }, sort_keys=True))
           result = parse_canonical(Path("tests/fixtures/dv201_mysql.sql").read_text(), "mysql", Limits())
