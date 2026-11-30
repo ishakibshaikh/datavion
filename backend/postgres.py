@@ -22,6 +22,7 @@ def open_connection(**options):
     try:
         if handle.status != ConnStatus.OK:
             raise ImportRejected("Connection or metadata extraction failed. Check credentials, schema and permissions.")
+        handle.nonblocking = 1
         return PsycopgConnection(handle)
     except BaseException:
         handle.finish()
