@@ -7,3 +7,5 @@ The single-process local server shares the existing two-request admission limit 
 Existing limits remain unchanged, including 512 MiB maximum default uploaded and expanded bytes, 8 MiB decoded canonical source, 24,000 tokens per canonical statement and the existing statement, object, metadata and time budgets. Multipart spooling and private upload staging can coexist. The request cap bounds admitted copies but provides no disk quota or hard process memory isolation.
 
 These are the verified DV-202A operating limits. Repeatable workload measurements and any proposed budget changes belong to DV-202C.
+
+Canonical PostgreSQL consumes named cursor batches of at most 64 rows. It retains the output project rather than retaining each query result as a list. It enforces the configured row count, catalog text bytes, object count, and serialized metadata bytes, with deadline checks between fetches and during mapping. A single large field can reach driver memory before the byte check. No hard memory or wall-clock bound for blocking I/O was established.

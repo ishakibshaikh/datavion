@@ -1,6 +1,6 @@
 # Database connectors
 
-The current PostgreSQL connector uses Psycopg, the administrator destination allowlist, a pinned numeric address, and libpq certificate and hostname verification for approved remote destinations. It uses default read-only transactions, fixed parameterized system-catalog queries, and context-managed connections and cursors. It reconstructs DDL for the legacy parser. It does not yet produce canonical catalog evidence.
+The current PostgreSQL connector uses Psycopg, the administrator destination allowlist, a pinned numeric address, and libpq certificate and hostname verification for approved remote destinations. It uses default read-only transactions, fixed parameterized system-catalog queries, and context-managed connections and cursors. By default it reconstructs DDL for the legacy parser. Clients can add metadata_format canonical to map the catalog directly and obtain catalog evidence.
 
 ```mermaid
 flowchart LR
@@ -32,3 +32,9 @@ The reader uses a named Psycopg server cursor for each catalog query. Closing on
 The permanent PostgreSQL live job provisions the version-pinned official PostgreSQL image on an isolated runner. Only trusted fixture setup uses the disposable bootstrap account. The actual app connection uses a login with schema USAGE, no SELECT or INSERT privilege on the fixture table, and no superuser, role creation or database creation capability.
 
 The integration case checks a quoted table with a primary and self-referencing foreign key in the fixture, a view, table and view inventory, tracked row progress, valid SQLite retrieval, and sanitized authentication failure. The checks assert inventory and access boundaries. Canonical identity, structured constraints and dependency evidence remain unverified in this flow.
+
+## Canonical PostgreSQL mode
+
+The mapper consumes named cursor batches incrementally rather than building a list for each canonical query. It retains the project metadata and applies the object, raw catalog row/text, and final serialized metadata limits. Supported relations include ordinary and partitioned tables, views, materialized views, sequences and indexes, plus routines and non-internal triggers. Column defaults, identity flags, generated expressions, key order, and foreign key actions come from system catalogs. Edges cover in-scope foreign keys, indexed relations, view rewrite dependencies, trigger tables and trigger functions. Routine body dependencies, partition hierarchy and cross-scope targets are flagged as incomplete. Catalog DDL definitions appear as text and are never executed.
+
+Existing PostgreSQL requests stay on legacy mode unless clients select the new metadata format. Job reservations and SQLite storage use the same contracts in both paths.
