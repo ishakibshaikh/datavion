@@ -10,6 +10,7 @@ from .analysis import impact
 from .canonical_scanner import Dialect
 from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
+from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
 from .models import AnalysisResult, Connection, ImpactResult, Project, ProjectSummary
 from .parser import Parser
@@ -67,6 +68,7 @@ class IngestionService:
             raise ImportRejected("Unsafe database filename.")
         if not name.lower().endswith(SUPPORTED_SUFFIXES):
             raise ImportRejected("Unsupported format. Export schema-only SQL from the original database engine.")
+        checkpoint(stage="preparing")
         try:
             with tempfile.TemporaryDirectory(prefix="datavion-") as workspace:
                 path = Path(workspace) / "upload"
@@ -76,8 +78,12 @@ class IngestionService:
                         size += len(chunk)
                         if size > self.config.limits.upload_bytes:
                             raise UploadTooLarge("File exceeds the upload byte limit.")
+                        checkpoint(received=size)
                         output.write(chunk)
+                checkpoint(stage="extracting")
                 analysis = self.read(path, name, dialect) if dialect else self.read(path, name)
+            checkpoint(stage="persisting", objects=len(analysis["objects"]),
+                       diagnostics=len(analysis.get("diagnostics", [])))
             return self.projects.save(name, analysis)
         except ApplicationError:
             raise

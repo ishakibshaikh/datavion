@@ -12,6 +12,7 @@ from .assistant import AssistantService
 from .config import Configuration, ProviderSettings
 from .errors import ApplicationError
 from .http_policy import LocalRequests, application_error, http_error, validation_error
+from .import_jobs import ImportJobs
 from .parser import Parser, analyze
 from .postgres import read_catalog
 from .providers import ProviderAdapters
@@ -35,6 +36,7 @@ def create_app(
     app.state.services = Services(
         projects, IngestionService(projects, config, parser, catalog_reader),
         AssistantService(projects, config, provider_settings, providers or ProviderAdapters()),
+        ImportJobs(config.limits.import_job_capacity, config.limits.import_job_retention),
     )
     app.add_middleware(LocalRequests, config=config)
     app.add_exception_handler(ApplicationError, application_error)

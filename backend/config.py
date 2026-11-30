@@ -25,6 +25,8 @@ class Limits(BaseModel):
     connect_seconds: int = Field(8, ge=2, le=15)
     connect_statement_ms: int = Field(5_000, ge=100, le=15_000)
     catalog_rows: int = Field(10_000, ge=1, le=20_000)
+    import_job_capacity: int = Field(16, ge=1, le=64)
+    import_job_retention: int = Field(300, ge=1, le=3600)
     evidence_count: int = Field(8, ge=1, le=8)
     evidence_chars: int = Field(6_000, ge=1, le=6_000)
     ai_seconds: int = Field(30, ge=1, le=60)

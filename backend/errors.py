@@ -31,3 +31,19 @@ class AssistantNotConfigured(ApplicationError):
 
 class ProviderFailed(ApplicationError):
     pass
+
+
+class ImportCancelled(ApplicationError):
+    pass
+
+
+class ImportJobNotFound(ApplicationError):
+    pass
+
+
+class ImportJobConflict(ApplicationError):
+    pass
+
+
+class ImportJobBusy(ApplicationError):
+    pass

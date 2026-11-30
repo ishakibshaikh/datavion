@@ -7,9 +7,11 @@ from typing import BinaryIO
 
 from .config import Limits, load_limits
 from .errors import ImportRejected, LimitExceeded
+from .import_jobs import checkpoint
 
 
 def deadline_check(deadline: float | None) -> None:
+    checkpoint()
     if deadline is not None and time.monotonic() >= deadline:
         raise LimitExceeded("Database processing time limit reached.")
 
@@ -23,6 +25,7 @@ def bounded_lines(source: BinaryIO, deadline: float, limits: Limits) -> Iterator
         if not line:
             return
         consumed += len(line)
+        checkpoint(processed=len(line))
         if consumed > limits.expanded_bytes:
             raise LimitExceeded("Expanded database content exceeds the byte limit.")
         if len(line) > limits.statement_bytes:

@@ -179,3 +179,14 @@ def test_explicit_postgresql_keeps_display_names_and_diagnostics(page):
     page.get_by_role("button", name="Diagnostics").click()
     expect(page.get_by_text("postgresql metadata v1 · Partial analysis")).to_be_visible()
     expect(page.get_by_text("unsupported_construct", exact=False)).to_be_visible()
+
+
+def test_tracked_upload_completes_and_navigates(page):
+    page.goto("/")
+    page.get_by_role("checkbox", name="Show progress and allow cancellation").check()
+    page.get_by_label("Database file").set_input_files({
+        "name": "tracked.sql", "mimeType": "text/plain",
+        "buffer": b"CREATE TABLE stock(id int);",
+    })
+    expect(page.get_by_role("combobox", name="Project").locator("option:checked")).to_have_text("tracked.sql")
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
