@@ -159,3 +159,36 @@ jobs:
             ci-reports/browser-traces/*.zip
           if-no-files-found: ignore
           retention-days: 7
+
+  postgres-live:
+    name: PostgreSQL live catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16.13-bookworm
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-bootstrap
+          POSTGRES_DB: datavion_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d datavion_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Verify restricted PostgreSQL loopback connection
+        env:
+          DV_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m pytest -v -s integration/test_postgres_catalog.py

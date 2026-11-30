@@ -35,10 +35,10 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
         options=f"-c default_transaction_read_only=on -c statement_timeout={limits.connect_statement_ms}",
     ) as connection:
         deadline_check(deadline)
-        with connection.cursor() as cursor:
-            def rows(query, *params):
-                nonlocal row_count, received_bytes
-                deadline_check(deadline)
+        def rows(query, *params):
+            nonlocal row_count, received_bytes
+            deadline_check(deadline)
+            with connection.cursor(name="datavion_catalog") as cursor:
                 cursor.execute(query + " LIMIT %s", (*params, limits.catalog_rows - row_count + 1))
                 result = []
                 while True:
@@ -58,43 +58,43 @@ def read_catalog(req: Connection, config: Configuration) -> tuple[list[str], flo
                     checkpoint(catalog_rows=len(batch))
                     result.extend(batch)
 
-            def ident(value):
-                return sql.Identifier(value).as_string(connection)
+        def ident(value):
+            return sql.Identifier(value).as_string(connection)
 
-            relations = rows(
-                "SELECT c.relname, c.relkind, CASE WHEN c.relkind IN ('v','m') "
-                "THEN pg_get_viewdef(c.oid,true) ELSE NULL END FROM pg_class c "
-                "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s "
-                "AND c.relkind IN ('r','p','v','m')", req.schema_name,
+        relations = rows(
+            "SELECT c.relname, c.relkind, CASE WHEN c.relkind IN ('v','m') "
+            "THEN pg_get_viewdef(c.oid,true) ELSE NULL END FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s "
+            "AND c.relkind IN ('r','p','v','m')", req.schema_name,
+        )
+        for name, kind, definition in relations:
+            full = ident(req.schema_name) + "." + ident(name)
+            if kind in ("v", "m"):
+                add("CREATE " + ("MATERIALIZED " if kind == "m" else "") + "VIEW " + full + " AS " + definition)
+                continue
+            columns = rows(
+                "SELECT a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull "
+                "FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid "
+                "JOIN pg_namespace n ON n.oid=c.relnamespace "
+                "WHERE n.nspname=%s AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",
+                req.schema_name, name,
             )
-            for name, kind, definition in relations:
-                full = ident(req.schema_name) + "." + ident(name)
-                if kind in ("v", "m"):
-                    add("CREATE " + ("MATERIALIZED " if kind == "m" else "") + "VIEW " + full + " AS " + definition)
-                    continue
-                columns = rows(
-                    "SELECT a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull "
-                    "FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid "
-                    "JOIN pg_namespace n ON n.oid=c.relnamespace "
-                    "WHERE n.nspname=%s AND c.relname=%s AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",
-                    req.schema_name, name,
-                )
-                constraints = rows(
-                    "SELECT pg_get_constraintdef(co.oid) FROM pg_constraint co "
-                    "JOIN pg_class c ON c.oid=co.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
-                    "WHERE n.nspname=%s AND c.relname=%s", req.schema_name, name,
-                )
-                definitions = [ident(column) + " " + typ + (" NOT NULL" if required else "")
-                               for column, typ, required in columns]
-                definitions.extend(definition for (definition,) in constraints)
-                add("CREATE TABLE " + full + " (" + ", ".join(definitions) + ")")
-            for query in (
-                "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
-                "WHERE n.nspname=%s AND p.prokind IN ('f','p')",
-                "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
-                "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND NOT t.tgisinternal",
-                "SELECT indexdef FROM pg_indexes WHERE schemaname=%s",
-            ):
-                for (definition,) in rows(query, req.schema_name):
-                    add(definition)
+            constraints = rows(
+                "SELECT pg_get_constraintdef(co.oid) FROM pg_constraint co "
+                "JOIN pg_class c ON c.oid=co.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
+                "WHERE n.nspname=%s AND c.relname=%s", req.schema_name, name,
+            )
+            definitions = [ident(column) + " " + typ + (" NOT NULL" if required else "")
+                           for column, typ, required in columns]
+            definitions.extend(definition for (definition,) in constraints)
+            add("CREATE TABLE " + full + " (" + ", ".join(definitions) + ")")
+        for query in (
+            "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+            "WHERE n.nspname=%s AND p.prokind IN ('f','p')",
+            "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s AND NOT t.tgisinternal",
+            "SELECT indexdef FROM pg_indexes WHERE schemaname=%s",
+        ):
+            for (definition,) in rows(query, req.schema_name):
+                add(definition)
     return statements, deadline

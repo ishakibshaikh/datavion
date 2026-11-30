@@ -266,7 +266,11 @@ def test_pg_metadata_success_is_bounded_and_never_persists_password(client, appl
     @contextlib.contextmanager
     def connect(**options):
         assert options["hostaddr"] == "127.0.0.1"
-        yield SimpleNamespace(cursor=lambda: contextlib.nullcontext(Cursor()))
+        def cursor(*, name):
+            assert name == "datavion_catalog"
+            return contextlib.nullcontext(Cursor())
+
+        yield SimpleNamespace(cursor=cursor)
 
     identifier = lambda value: SimpleNamespace(as_string=lambda _: f'"{value}"')
     monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(
