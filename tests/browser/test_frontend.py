@@ -162,3 +162,29 @@ def test_delayed_impact_cannot_repopulate_after_deletion(page):
     wait_for_render(page)
     assert page.get_by_text("stale-bank-impact", exact=True).count() == 0
     assert page.get_by_role("status").count() == 0
+
+
+def test_tracked_upload_can_be_cancelled(page):
+    uploads = []
+    current = {"id": "job", "state": "queued", "bytes_processed": 0, "bytes_received": 0, "objects": 0}
+
+    def status(route):
+        if route.request.method == "DELETE":
+            current["state"] = "cancelled"
+            uploads[0].fulfill(status=409, json={"detail": "Import was cancelled."})
+        route.fulfill(json=current)
+
+    page.route("**/api/projects", lambda route: route.fulfill(json=[]))
+    page.route("**/api/import-jobs", lambda route: route.fulfill(status=201, json=current))
+    page.route("**/api/import-jobs/job", status)
+    page.route("**/api/import?job_id=job", lambda route: uploads.append(route))
+    page.goto("/")
+    page.get_by_role("checkbox", name="Show progress and allow cancellation").check()
+    with page.expect_request("**/api/import?job_id=job"):
+        page.get_by_label("Database file").set_input_files({
+            "name": "tracked.sql", "mimeType": "text/plain",
+            "buffer": b"CREATE TABLE stock(id int);",
+        })
+    page.get_by_role("button", name="Cancel import").click()
+    expect(page.get_by_text("Import cancelled.", exact=True)).to_be_visible()
+    expect(page.get_by_label("Database file")).to_be_enabled()

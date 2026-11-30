@@ -22,3 +22,5 @@ flowchart LR
 Canonical acquisition reads at most 64 KiB per call and checks the parse deadline between calls. It retains the complete UTF-8 decoded source under the existing 8 MiB ceiling for canonical parsing and source spans. Legacy SQL uses bounded lines and statement buffers. The existing admission and persistence behavior remains in effect.
 
 A future file source can register a signature-validation and extraction function without changing the HTTP handler. Live connection adapters need separate typed inputs and must enforce destination, TLS, read-only and metadata budgets before they share lifecycle orchestration. Archive conversion stays disabled by default while operating-system isolation remains unresolved.
+
+File uploads can be tracked through the additive [import lifecycle API](IMPORT_LIFECYCLE.md). The original synchronous upload and parser adapters remain available.

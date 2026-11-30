@@ -14,7 +14,8 @@ from starlette.responses import JSONResponse
 from . import security
 from .config import Configuration
 from .errors import (
-    ApplicationError, AssistantNotConfigured, ImportRejected, ObjectNotFound,
+    ApplicationError, AssistantNotConfigured, ImportCancelled, ImportJobBusy, ImportJobConflict,
+    ImportJobNotFound, ImportRejected, ObjectNotFound,
     ProjectNotFound, ProviderFailed, UploadTooLarge,
 )
 
@@ -95,6 +96,7 @@ async def validation_error(request: Request, error: RequestValidationError):
 def application_error(request: Request, error: ApplicationError) -> JSONResponse:
     statuses = (
         (ProjectNotFound, 404), (ObjectNotFound, 404), (ImportRejected, 422),
+        (ImportJobNotFound, 404), (ImportJobConflict, 409), (ImportCancelled, 409), (ImportJobBusy, 503),
         (UploadTooLarge, 413), (AssistantNotConfigured, 400), (ProviderFailed, 502),
     )
     for error_type, status in statuses:

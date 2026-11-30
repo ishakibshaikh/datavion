@@ -13,6 +13,7 @@ from .canonical import parse_canonical
 from .canonical_scanner import SOURCE_BYTES, Dialect
 from .config import Configuration
 from .errors import ImportRejected, LimitExceeded
+from .import_jobs import checkpoint
 from .models import AnalysisResult
 from .parser import Parser, analyze
 from .scanner import bounded_lines, deadline_check, statements
@@ -54,6 +55,7 @@ def _sql(upload: FileSource, config: Configuration, parser: Parser, *, compresse
                     if not chunk:
                         break
                     data.extend(chunk)
+                    checkpoint(processed=len(chunk))
                 deadline_check(deadline)
                 if len(data) > cap:
                     raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")

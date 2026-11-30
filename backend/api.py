@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
+from .import_jobs import ImportJobs
 from .models import Connection, Question
 from .services import IngestionService, ProjectService
 
@@ -16,6 +17,7 @@ class Services:
     projects: ProjectService
     ingestion: IngestionService
     assistant: AssistantService
+    import_jobs: ImportJobs
 
 
 def get_services(request: Request) -> Services:
@@ -42,9 +44,30 @@ def projects(services: CurrentServices):
     return services.projects.list_projects()
 
 
+@import_routes.post("/api/import-jobs", status_code=201)
+def reserve_import(services: CurrentServices):
+    return services.import_jobs.reserve()
+
+
+@import_routes.get("/api/import-jobs/{job_id}")
+def import_status(job_id: str, services: CurrentServices):
+    return services.import_jobs.status(job_id)
+
+
+@import_routes.delete("/api/import-jobs/{job_id}")
+def cancel_import(job_id: str, services: CurrentServices):
+    return services.import_jobs.cancel(job_id)
+
+
 @import_routes.post("/api/import")
-def upload(services: CurrentServices, file: UploadFile = File(...), dialect: Dialect | None = None):
-    return services.ingestion.upload(file.file, file.filename or "", dialect)
+def upload(services: CurrentServices, file: UploadFile = File(...), dialect: Dialect | None = None,
+           job_id: str | None = None):
+    if job_id is None:
+        return services.ingestion.upload(file.file, file.filename or "", dialect)
+    with services.import_jobs.run(job_id) as job:
+        project = services.ingestion.upload(file.file, file.filename or "", dialect)
+        services.import_jobs.complete(job, project["id"], bool(project.get("partial_analysis")))
+        return project
 
 
 @import_routes.post("/api/sample")
