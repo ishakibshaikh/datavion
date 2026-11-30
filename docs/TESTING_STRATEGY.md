@@ -48,3 +48,5 @@ A strict expected failure describes a desired behavior and cites an existing bac
 Permanent CI runs the backend and browser commands in separate jobs. It installs Chromium explicitly and retains XML and failure-only browser traces. See the [CI guide](CI_CD.md). See the [DV-102 baseline](verification/DV-102.md) [DV-103 verification](verification/DV-103.md), and [DV-104 verification](verification/DV-104.md) for measured results and exclusions.
 
 Tracked upload regression tests in `tests/test_import_jobs.py` use a temporary SQLite repository and event barriers for cancellation and commit races. The browser suites include tracked import completion against the actual app and cancellation against intercepted job responses.
+
+Application CI includes isolated PostgreSQL and MySQL service jobs. Only trusted test setup creates fixture schema and credentials. The real connector uses restricted accounts. PostgreSQL TLS certificates are generated per runner. The MySQL timeout case uses a local stalled server socket to exercise the real driver timeout and cleanup.

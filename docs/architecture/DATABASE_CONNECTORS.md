@@ -38,3 +38,19 @@ The integration case checks a quoted table with a primary and self-referencing f
 The mapper consumes named cursor batches incrementally rather than building a list for each canonical query. It retains the project metadata and applies the object, raw catalog row/text, and final serialized metadata limits. Supported relations include ordinary and partitioned tables, views, materialized views, sequences and indexes, plus routines and non-internal triggers. Column defaults, identity flags, generated expressions, key order, and foreign key actions come from system catalogs. Edges cover in-scope foreign keys, indexed relations, view rewrite dependencies, trigger tables and trigger functions. Routine body dependencies, partition hierarchy and cross-scope targets are flagged as incomplete. Catalog DDL definitions appear as text and are never executed.
 
 Existing PostgreSQL requests stay on legacy mode unless clients select the new metadata format. Job reservations and SQLite storage use the same contracts in both paths.
+
+## MySQL 8.4 loopback
+
+Requests with engine mysql use PyMySQL 1.2.4 (MIT), pinned with its RSA extra for MySQL authentication on a local TCP connection. Old requests default to PostgreSQL. MySQL uses the database field as the selected namespace, defaults to port 3306 when the port is omitted, and returns canonical version 1 metadata. The host is allowlisted as a loopback name or address, and localhost maps to 127.0.0.1 before the driver is called. Remote destinations and MySQL TLS are unavailable. Local MySQL transport is explicitly plaintext. PostgreSQL remote destinations remain administrator-approved and require libpq verify-full.
+
+The adapter reads fixed parameterized information_schema queries with an unbuffered SSCursor, starts sessions in read-only mode, and sets MySQL MAX_EXECUTION_TIME. Catalog rows and UTF-8 text are counted during consumption. The project result is also checked against the object, dependency and serialized metadata budgets. A malformed, failed or cancelled import closes its connection and cannot persist incomplete metadata. Catalog progress reports accepted rows. Blocking calls can delay cancellation until the configured socket timeout. A per-operation timeout is not a hard end-to-end deadline.
+
+```mermaid
+flowchart LR
+    Request["POST /api/connect"] --> Engine["Engine dispatch"]
+    Engine --> PG["Psycopg and pg_catalog"]
+    Engine --> MY["PyMySQL and information_schema"]
+    PG --> Metadata["Versioned metadata or legacy PostgreSQL output"]
+    MY --> Metadata
+    Metadata --> Save["Atomic SQLite project commit"]
+```

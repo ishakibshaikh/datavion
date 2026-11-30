@@ -9,3 +9,5 @@ Existing limits remain unchanged, including 512 MiB maximum default uploaded and
 These are the verified DV-202A operating limits. Repeatable workload measurements and any proposed budget changes belong to DV-202C.
 
 Canonical PostgreSQL consumes named cursor batches of at most 64 rows. It retains the output project rather than retaining each query result as a list. It enforces the configured row count, catalog text bytes, object count, and serialized metadata bytes, with deadline checks between fetches and during mapping. A single large field can reach driver memory before the byte check. No hard memory or wall-clock bound for blocking I/O was established.
+
+MySQL uses an unbuffered cursor. The default connection, read and write timeout is 8 seconds, capped by the configured processing timeout at connection setup. MAX_EXECUTION_TIME defaults to 5 seconds for supported read statements. Existing catalog row, object and metadata limits apply. One received field may be allocated before validation. Deadlines are checked between operations. These controls do not establish a hard memory or total wall-clock bound.

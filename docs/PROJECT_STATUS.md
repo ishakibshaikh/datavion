@@ -85,4 +85,4 @@ The [backlog](BACKLOG.md) tracks the remaining engineering work.
 
 DV-202A passed verification for bounded file dispatch and request-bound tracked uploads in PR #11 targeting `develop`. DV-202 remains open. Live catalog work is DV-202B, streaming and workload measurements are DV-202C, and native process isolation is DV-202S. See [the verification record](verification/DV-202.md).
 
-DV-202B draft PR #12 adds and verifies direct PostgreSQL canonical catalog mapping on PostgreSQL 16.13. MySQL, live TLS, and frontend connector workflows remain open. [Verification](verification/DV-202B.md)
+DV-202B draft PR #12 adds and verifies direct PostgreSQL canonical catalog mapping on PostgreSQL 16.13. MySQL 8.4.13 loopback, PostgreSQL pinned TLS, and tracked connector forms are verified in the draft. Remaining acceptance gates are recorded in the verification report. [Verification](verification/DV-202B.md)
