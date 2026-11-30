@@ -2,7 +2,7 @@ name: DV-201 parser evaluation
 on:
   push:
     branches: [feature/dv-201-canonical-metadata-dialect-parsing]
-    paths: ['.github/workflows/dv-201-evaluation.yml']
+    paths: ['.github/workflows/dv-201-evaluation.yml', 'backend/canonical*.py']
 permissions:
   contents: read
 jobs:
