@@ -69,6 +69,13 @@ class ImportJobs:
             now = monotonic()
             self._prune(now)
             if len(self.records) >= self.capacity:
+                oldest = min(
+                    (record for record in self.records.values() if record.state in TERMINAL),
+                    key=lambda record: record.updated, default=None,
+                )
+                if oldest is not None:
+                    del self.records[oldest.id]
+            if len(self.records) >= self.capacity:
                 raise ImportJobBusy("Import status capacity reached. Try again later.")
             job = ImportJob(uuid4().hex, now)
             self.records[job.id] = job
@@ -115,6 +122,8 @@ class ImportJobs:
 
     def complete(self, job: ImportJob, project_id: str, partial: bool) -> None:
         with self.lock:
+            if job.state != "persisting" or self.records.get(job.id) is not job:
+                raise ImportJobConflict("Import job is not ready to complete.")
             job.state = "completed_with_limitations" if partial else "completed"
             job.project_id = project_id
             job.updated = monotonic()
@@ -136,6 +145,9 @@ def checkpoint(
         if job.state == "cancelling":
             raise ImportCancelled("Import was cancelled.")
         if stage is not None:
+            next_stage = {"validating": "preparing", "preparing": "extracting", "extracting": "persisting"}
+            if next_stage.get(job.state) != stage:
+                raise ImportJobConflict("Invalid import job stage transition.")
             job.state = stage
         if received is not None:
             job.bytes_received = received

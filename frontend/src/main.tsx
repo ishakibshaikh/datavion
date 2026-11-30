@@ -17,6 +17,8 @@ const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
 const [importActive, setImportActive] = useState(false);
 const [importMessage, setImportMessage] = useState('');
 const uploadRunning = useRef(false);
+const trackedJob = useRef<string | null>(null);
+const statusRevision = useRef(0);
 const showId = (id: string) => p?.objects.find(item => item.id === id)?.display_name ?? id;
 type Current = () => boolean;
 
@@ -90,11 +92,13 @@ function importProject(path: string, request: RequestInit, tracked = false) {
       try {
         const reserved = await api<ImportStatus>('/import-jobs', {method: 'POST'});
         const jobPath = '/import-jobs/' + encodeURIComponent(reserved.id);
+        trackedJob.current = reserved.id;
         setImportStatus(reserved);
         const poll = async () => {
           try {
+            const revision = statusRevision.current;
             const status = await api<ImportStatus>(jobPath);
-            if (polling) setImportStatus(status);
+            if (polling && revision === statusRevision.current) setImportStatus(status);
           } catch {
             // The upload response remains authoritative, even if one poll fails.
           }
@@ -121,13 +125,16 @@ function importProject(path: string, request: RequestInit, tracked = false) {
           if (status?.state === 'queued') {
             await api(jobPath, {method: 'DELETE'}).catch(() => null);
           }
-          setImportMessage(status?.state === 'cancelled' ? 'Import cancelled.' : String(error));
+          if (status?.state === 'cancelled' || current()) {
+            setImportMessage(status?.state === 'cancelled' ? 'Import cancelled.' : String(error));
+          }
         }
       } catch (error) {
-        setImportMessage(String(error));
+        if (current()) setImportMessage(String(error));
       } finally {
         polling = false;
         clearTimeout(timer);
+        trackedJob.current = null;
         uploadRunning.current = false;
         setImportActive(false);
         setImportStatus(null);
@@ -145,11 +152,15 @@ function importProject(path: string, request: RequestInit, tracked = false) {
 }
 async function cancelUpload() {
   if (!importStatus || !importActive) return;
+  const jobId = importStatus.id;
   try {
-    const status = await api<ImportStatus>('/import-jobs/' + encodeURIComponent(importStatus.id), {method: 'DELETE'});
-    if (uploadRunning.current) setImportStatus(status);
+    const status = await api<ImportStatus>('/import-jobs/' + encodeURIComponent(jobId), {method: 'DELETE'});
+    if (trackedJob.current === jobId) {
+      statusRevision.current++;
+      setImportStatus(status);
+    }
   } catch (error) {
-    if (uploadRunning.current) setImportMessage(String(error));
+    if (trackedJob.current === jobId) setImportMessage(String(error));
   }
 }
 const obj=p?.objects.find(o=>o.id===selected);const related=p?.edges.filter(e=>e.source===selected||e.target===selected)||[];function download(name:string,text:string){const u=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}const docs=p?`# ${p.name}\n\n`+p.objects.map(o=>`## ${o.display_name??o.id} (${o.kind})\n\n\`\`\`sql\n${o.sql}\n\`\`\``).join('\n\n')+'\n\n## Dependencies\n'+p.edges.map(e=>`- ${showId(e.source)} → ${showId(e.target)}: ${e.type}`).join('\n'):'';

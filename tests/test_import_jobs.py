@@ -3,6 +3,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
+import pytest
+
+from backend.errors import ImportJobConflict, ImportJobNotFound
 from backend.import_jobs import ImportJobs, checkpoint
 
 SQL = {"file": ("fixture.sql", b"CREATE TABLE inventory(id int);")}
@@ -134,3 +137,36 @@ def test_commit_failure_rolls_back_and_keeps_existing_project(client, applicatio
     assert "synthetic commit failure" not in response.text
     assert client.get("/api/import-jobs/" + job_id).json()["state"] == "failed"
     assert [item["id"] for item in client.get("/api/projects").json()] == [existing]
+
+
+def test_terminal_status_does_not_block_next_reservation():
+    jobs = ImportJobs(capacity=1, retention=300)
+    first = jobs.reserve()["id"]
+    jobs.cancel(first)
+    assert jobs.reserve()["id"] != first
+    with pytest.raises(ImportJobNotFound):
+        jobs.status(first)
+
+
+def test_terminal_status_cannot_be_overwritten():
+    jobs = ImportJobs(capacity=1, retention=300)
+    key = jobs.reserve()["id"]
+    with jobs.run(key) as job:
+        checkpoint(stage="preparing")
+        checkpoint(stage="extracting")
+        checkpoint(stage="persisting")
+        jobs.complete(job, "committed", False)
+        with pytest.raises(ImportJobConflict):
+            jobs.complete(job, "wrong", False)
+    assert jobs.status(key)["project_id"] == "committed"
+
+
+def test_parser_limit_leaves_tracked_upload_failed(client):
+    key = client.post("/api/import-jobs").json()["id"]
+    payload = b"CREATE TABLE example(column_name text DEFAULT '" + b"a" * (8 << 20) + b"');"
+    result = client.post("/api/import", params={"job_id": key, "dialect": "postgresql"},
+                         files={"file": ("large.sql", payload)})
+    assert result.status_code == 422
+    assert "decoded source byte limit" in result.json()["detail"]
+    assert client.get("/api/import-jobs/" + key).json()["state"] == "failed"
+    assert client.get("/api/projects").json() == []
