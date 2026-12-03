@@ -18,6 +18,8 @@ from backend.archive_sandbox import ARCHIVE_ENV, isolated_archive_command
 from backend.errors import ImportRejected, LimitExceeded
 from backend.config import Limits
 from backend.config import Configuration
+from backend.main import create_app
+from fastapi.testclient import TestClient
 
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux archive isolation only")
@@ -107,3 +109,23 @@ def test_real_pg_restore_rejects_malformed_binary_archive(tmp_path):
     malformed.write_bytes(b"PGDMP" + b"malformed-native-archive")
     with pytest.raises(ImportRejected, match="Archive could not be read"):
         archive_schema(malformed, io.BytesIO(), config)
+
+
+@pytest.mark.parametrize(("env_name", "filename"), [
+    ("DV_NATIVE_ARCHIVE_FIXTURE", "synthetic.dump"),
+    ("DV_NATIVE_ARCHIVE_TAR_FIXTURE", "synthetic.tar"),
+])
+def test_real_native_archive_upload_api_persists_only_schema(tmp_path, env_name, filename):
+    _, config = configured(tmp_path)
+    archive = os.getenv(env_name)
+    if not archive:
+        pytest.skip("Native archive fixture not configured")
+    with TestClient(create_app(config), base_url="http://127.0.0.1") as client:
+        response = client.post("/api/import", files={
+            "file": (filename, Path(archive).read_bytes()),
+        })
+        assert response.status_code == 200, response.text[:500]
+        project = response.json()
+        assert any("dv_archive_fixture" in obj.get("name", "") for obj in project["objects"])
+        assert "never-copy-this-synthetic-data-row" not in response.text
+        assert client.get("/api/projects/" + project["id"]).json() == project
