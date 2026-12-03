@@ -108,7 +108,8 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                 raise ImportRejected("SQL must be plain text.")
             digest.update(text.encode("utf-8"))
             complete = raw.endswith(b"\n")
-            if not continued and not complete and not in_copy and insert is None and text[:6].upper() == "INSERT":
+            candidate = not complete or not text.rstrip().endswith(";")
+            if not continued and candidate and not in_copy and insert is None and text[:6].upper() == "INSERT":
                 header = INSERT_HEADER.match(text)
                 if header and top_level_insert(retained.getvalue(), header[0], dialect, limits, deadline):
                     insert = InsertValues(mysql=dialect == "mysql")
