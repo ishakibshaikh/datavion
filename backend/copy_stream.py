@@ -10,17 +10,19 @@ from io import StringIO
 from typing import BinaryIO
 
 from .canonical import parse_canonical
-from .canonical_scanner import SOURCE_BYTES, Dialect, scan
+from .canonical_scanner import SOURCE_BYTES, Dialect
 from .config import Limits
 from .errors import ImportRejected, LimitExceeded
 from .import_jobs import checkpoint
 from .insert_stream import InsertValues
 from .scanner import deadline_check
+from .sql_boundaries import SqlBoundaries
 
 CHUNK = 64 << 10
 NAME = r"[a-zA-Z_][a-zA-Z_0-9$]*"
+PG_NAME = rf"(?:{NAME}|\"(?:\"\"|[^\"\r\n])+\")"
 COPY_HEADER = re.compile(
-    rf"COPY[ \t]+{NAME}(?:\.{NAME})?(?:[ \t]*\([ \t]*{NAME}(?:[ \t]*,[ \t]*{NAME})*[ \t]*\))?"
+    rf"[ \t]*COPY[ \t]+{PG_NAME}(?:[ \t]*\.[ \t]*{PG_NAME})?(?:[ \t]*\([ \t]*{PG_NAME}(?:[ \t]*,[ \t]*{PG_NAME})*[ \t]*\))?"
     r"[ \t]+FROM[ \t]+STDIN[ \t]*;[ \t]*\r?\n", re.I | re.ASCII,
 )
 
@@ -30,33 +32,11 @@ INSERT_HEADER = re.compile(
 )
 
 
-def top_level_insert(prefix: str, header: str, dialect: Dialect, limits: Limits, deadline: float) -> bool:
-    probe = header + "(1); SELECT 0;"
-    previous, last = None, None
-    for statement in scan(prefix + probe, dialect, limits, deadline):
-        previous, last = last, statement
-    return (previous is not None and last is not None and previous.start == len(prefix)
-            and previous.issue is None and last.tokens[0].keyword == "SELECT"
-            and last.start == len(prefix) + len(header) + len("(1); "))
-
-
 @dataclass(frozen=True)
 class Gap:
     offset: int
     characters: int
     lines: int
-
-
-def top_level_copy(prefix: str, header: str, limits: Limits, deadline: float) -> bool:
-    # The shape check limits this optimization to default text COPY. The
-    # canonical lexer, which sees the entire retained prefix, proves scope.
-    if COPY_HEADER.fullmatch(header) is None:
-        return False
-    last = None
-    for statement in scan(prefix + header, "postgresql", limits, deadline):
-        last = statement
-    # Earlier discarded blocks retain their exact header and end marker.
-    return last is not None and last.start == len(prefix) and last.issue == "unterminated_copy"
 
 
 def restore_evidence(value, gaps: list[Gap], offsets: list[int], document_id: str, deadline: float) -> None:
@@ -84,6 +64,7 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
     decoder = getincrementaldecoder("utf-8-sig")()
     digest = sha256()
     retained = StringIO()
+    boundaries = SqlBoundaries(dialect, deadline)
     gaps: list[Gap] = []
     expanded = retained_bytes = retained_chars = 0
     data_chars = data_lines = 0
@@ -109,12 +90,14 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                 raise ImportRejected("SQL must be plain text.")
             digest.update(text.encode("utf-8"))
             complete = raw.endswith(b"\n")
+            copy_marker = False
             candidate = not complete or not text.rstrip().endswith(";")
             if not continued and candidate and not in_copy and insert is None and text[:6].upper() == "INSERT":
                 header = INSERT_HEADER.match(text)
-                if header and top_level_insert(retained.getvalue(), header[0], dialect, limits, deadline):
+                if header and boundaries.accepts_data_header:
                     insert = InsertValues(mysql=dialect == "mysql")
                     retained.write(header[0])
+                    boundaries.feed(header[0])
                     retained_chars += len(header[0])
                     retained_bytes += len(header[0].encode("utf-8"))
                     text = text[header.end():]
@@ -135,13 +118,13 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                     raise ImportRejected("A streamed INSERT must end on its own line.")
                 prior = gaps[-1] if gaps else Gap(0, 0, 0)
                 gaps.append(Gap(retained_chars, data_chars + prior.characters, data_lines + prior.lines))
-                retained_bytes += len(text.encode("utf-8")) - len(raw)
                 insert = None
             if in_copy:
                 if not continued and raw in (b"\\.\n", b"\\.\r\n", b"\\."):
                     prior = gaps[-1] if gaps else Gap(0, 0, 0)
                     gaps.append(Gap(retained_chars, data_chars + prior.characters, data_lines + prior.lines))
                     in_copy = False
+                    copy_marker = True
                 else:
                     # Escaped physical line endings require a different COPY
                     # framing policy and are deliberately rejected.
@@ -159,17 +142,18 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                     if complete:
                         trailing_escapes = 0
                     continue
-            elif dialect == "postgresql" and not continued and complete and text[:5].upper() == "COPY " and top_level_copy(
-                retained.getvalue(), text, limits, deadline,
-            ):
+            elif (dialect == "postgresql" and not continued and complete and boundaries.accepts_data_header
+                  and COPY_HEADER.fullmatch(text)):
                 in_copy = True
                 data_chars = data_lines = 0
                 previous_cr = False
-            retained_bytes += len(raw)
+            retained_bytes += len(text.encode("utf-8"))
             if retained_bytes > min(SOURCE_BYTES, limits.expanded_bytes):
                 raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
             retained_chars += len(text)
             retained.write(text)
+            if not copy_marker:
+                boundaries.feed(text)
             continued = not complete
     except UnicodeError:
         raise ImportRejected("SQL must be UTF-8 text.") from None

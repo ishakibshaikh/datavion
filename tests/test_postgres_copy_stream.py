@@ -106,3 +106,20 @@ def test_cancel_during_copy_aborts_before_persistence_and_removes_staging(client
     assert not staged[0].exists()
     assert client.get(uri).json()["state"] == "cancelled"
     assert client.get("/api/projects").json() == []
+
+
+def test_quoted_qualified_copy_upload(client):
+    header = ('CREATE SCHEMA "Mixed";\r\nCREATE TABLE "Mixed"."Stock" ("Key" text);\r\n'
+              'COPY "Mixed"."Stock" ("Key") FROM stdin;\r\n').encode()
+    row = ("é" + "x" * 4094 + "\r\n").encode()
+    footer = b'\\.\r\nALTER TABLE "Mixed"."Stock" ADD CHECK ("Key" <> \'\');\r\n'
+    raw = header + row * 2300 + footer
+    assert len(raw) > 8 << 20
+    response = client.post("/api/import", params={"dialect": "postgresql"},
+                           files={"file": ("qualified.sql.gz", gzip.compress(raw))})
+    assert response.status_code == 200, response.text[:1000]
+    result = response.json()
+    assert result["source_document"]["id"] == sha256(raw).hexdigest()
+    span = result["objects"][0]["constraints"][0]["evidence"]["span"]
+    assert span["start_offset"] == raw.decode().index("CHECK")
+    assert span["start_line"] == 2305
