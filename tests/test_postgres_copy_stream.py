@@ -139,6 +139,24 @@ def test_unsupported_copy_csv_cannot_swallow_following_sql():
         read_postgres_copy_stream(BytesIO(sql.encode()), Limits(), None)
 
 
+@pytest.mark.parametrize("header", [
+    "CREATE TABLE t(i text); COPY t FROM STDIN;",
+    "/* preceding comment */ COPY t FROM STDIN;",
+    "COPY t FROM /* embedded comment */ STDIN;",
+])
+def test_unrecognized_copy_header_cannot_expose_rows_as_schema(header):
+    sql = f"{header}\nCREATE TABLE row_content(i int);\n\\.\n"
+    with pytest.raises(ImportRejected, match="Unsupported PostgreSQL COPY FROM STDIN"):
+        read_postgres_copy_stream(BytesIO(sql.encode()), Limits(), None)
+
+
+def test_copy_from_named_file_keeps_canonical_diagnostic():
+    sql = "COPY t FROM 'name FROM STDIN.txt';\nCREATE TABLE t(i text);\n"
+    assert read_postgres_copy_stream(BytesIO(sql.encode()), Limits(), None) == parse_canonical(
+        sql, "postgresql", Limits(),
+    )
+
+
 def test_copy_expanded_and_retained_limits_use_distinct_byte_counts(monkeypatch):
     retained = HEADER + FOOTER
     raw = HEADER + "é\r\n".encode() * 20 + FOOTER

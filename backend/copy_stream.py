@@ -72,6 +72,19 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
     previous_cr = False
     insert = None
     copy_header = ""
+
+    def frame(text: str, *, final: bool = False):
+        for statement, source in windows.feed(text, final=final):
+            tokens = statement.tokens
+            if dialect == "postgresql" and not in_copy and tokens and tokens[0].keyword == "COPY":
+                depth = 0
+                for current, following in zip(tokens, tokens[1:]):
+                    if current.kind == "punctuation":
+                        depth += (current.text == "(") - (current.text == ")")
+                    if depth == 0 and current.keyword == "FROM" and following.keyword == "STDIN":
+                        raise ImportRejected("Unsupported PostgreSQL COPY FROM STDIN format.")
+            yield statement, source
+
     def retained_windows():
         nonlocal expanded, retained_bytes, retained_chars, data_chars, data_lines
         nonlocal in_copy, continued, trailing_escapes, previous_cr, insert, copy_header
@@ -104,14 +117,12 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                         copy_header = text
                         continue
                     copy_header = ""
-                    if not COPY_HEADER.fullmatch(text) and re.search(r"\bFROM\s+STDIN\b", text, re.I):
-                        raise ImportRejected("Unsupported PostgreSQL COPY FROM STDIN format.")
                 candidate = not complete or not text.rstrip().endswith(";")
                 if not continued and candidate and not in_copy and insert is None and text[:6].upper() == "INSERT":
                     header = INSERT_HEADER.match(text)
                     if header and boundaries.accepts_data_header:
                         insert = InsertValues(mysql=dialect == "mysql")
-                        yield from windows.feed(header[0])
+                        yield from frame(header[0])
                         retained_chars += len(header[0])
                         retained_bytes += len(header[0].encode("utf-8"))
                         text = text[header.end():]
@@ -167,7 +178,7 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                 retained_chars += len(text)
                 if copy_marker:
                     text = text.replace("\\.", "  ", 1)
-                yield from windows.feed(text)
+                yield from frame(text)
                 continued = not complete
         except UnicodeError:
             raise ImportRejected("SQL must be UTF-8 text.") from None
@@ -178,7 +189,7 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
             raise ImportRejected("Unterminated PostgreSQL COPY data block.")
         if insert is not None:
             raise ImportRejected("Unterminated streamed INSERT VALUES statement.")
-        yield from windows.feed("", final=True)
+        yield from frame("", final=True)
 
     result = CanonicalParser(None, dialect, limits, deadline).read_windows(retained_windows())
     document_id = digest.hexdigest()
