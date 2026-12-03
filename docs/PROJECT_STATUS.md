@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-202S (2026-12-03)
+
+- **Task / branch / PR:** DV-202S, `feature/dv-202s-native-archive-isolation`, [draft PR #15](https://github.com/ishakibshaikh/datavion/pull/15). Started from the `develop` state including merged protocol PR #14 (`b08a62866ba47bef1accf78c5ea65d7e29cd5a50`).
+- **Executable work:** Candidate Linux bubblewrap command planner, mandatory sandbox gate before `pg_restore`, explicit `DATAVION_BWRAP` configuration, sanitized subprocess environment, synthetically bounded resource flags and associated mocked security regressions. **No native archive support is enabled by default.**
+- **Verification:** tests are submitted for the existing GitHub Actions pipeline; the code does **not** yet have validated Linux filesystem/network isolation, real-tool archive compatibility or adversarial descendant cleanup. See [DV-202S acceptance](verification/DV-202S.md).
+- **Outstanding gate:** execute and validate actual `bwrap` and `pg_restore` in a disposable sandbox; test namespace denial, CPU/memory enforcement, cancellation and cleanup. Fix the implementation and run full CI/security/browser/live databases. Do not claim DV-202S complete or merge the draft PR before evidence is collected.
+- **Next action:** inspect PR #15 CI results, fix any test/build failures, then implement disposable real-tool integration and isolation denial tests. No owner decision is needed for routine feature-branch engineering; any enabling-by-default decision is owner-gated.
+
 ## Current execution checkpoint — 2026-12-03
 
 **Latest repository-verified completed work:** DV-202C was merged as [PR #13](https://github.com/ishakibshaikh/datavion/pull/13) into `develop` at merge commit `51e4c1c4f1b7cb1acc9a2121b473265d4552bc56`. The reviewed PR HEAD `96f3eb3b2bf65a9edc7edc5b714ae8d7115a8628` passed [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47149846525) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47149846551): 216 backend tests, 94% statement coverage, one strict DV-401 xfail, 21 browser regressions, two live browser cases, 5 live PostgreSQL and 6 live MySQL tests, plus lint/build/audits. Supported plain/gzip COPY workloads at 8/32/128 MiB passed for synthetic fixtures. The retained schema ceiling is still 8 MiB; these results do not establish support for arbitrary 128 MiB SQL exports. See [DV-202C verification](verification/DV-202C.md).
