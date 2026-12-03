@@ -15,7 +15,7 @@ from .errors import ImportRejected, LimitExceeded
 from .import_jobs import checkpoint
 from .scanner import deadline_check
 
-Dialect = Literal["postgresql", "mysql"]
+Dialect = Literal["postgresql", "mysql", "mariadb"]
 SOURCE_BYTES = 8 << 20
 TOKEN_LIMIT = 24_000
 PENDING_DOCUMENT_ID = "0" * 64
@@ -225,7 +225,7 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
         deadline_check(deadline)
         if start is not None and i - start > limits.statement_bytes:
             raise LimitExceeded("SQL statement exceeds the byte limit.")
-        if directives and dialect == "mysql" and not tokens and (i == 0 or text[i - 1] in "\r\n"):
+        if directives and dialect in {"mysql", "mariadb"} and not tokens and (i == 0 or text[i - 1] in "\r\n"):
             directive = DIRECTIVE.match(text, i)
             if directive:
                 value = directive[1].strip()
@@ -259,7 +259,7 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             i = end
             continue
         if (text.startswith("--", i) and (dialect == "postgresql" or i + 2 == len(text) or text[i + 2].isspace())
-                or dialect == "mysql" and char == "#"):
+                or dialect in {"mysql", "mariadb"} and char == "#"):
             line = LINE.search(text, i)
             i = line.end() if line else len(text)
             continue
@@ -268,7 +268,7 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             if end is None:
                 yield frame(len(text), "unterminated_comment")
                 return
-            if dialect == "mysql" and text.startswith("/*!", i):
+            if dialect in {"mysql", "mariadb"} and (text.startswith("/*!", i) or dialect == "mariadb" and text.startswith("/*M!", i)):
                 if not tokens:
                     yield frame(end, "executable_comment")
                 else:
@@ -283,9 +283,9 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             end = close + len(dollar[0]) if close >= 0 else None
             kind = "body"
         elif char in "'\"\x60":
-            if char == "\x60" and dialect != "mysql":
+            if char == "\x60" and dialect not in {"mysql", "mariadb"}:
                 issue = "unexpected_dialect_identifier"
-            escapes = dialect == "mysql" and char != "\x60" or (
+            escapes = dialect in {"mysql", "mariadb"} and char != "\x60" or (
                 char == "'" and tokens and tokens[-1].keyword == "E" and tokens[-1].end == i + offset
             )
             end = quoted_end(text, i, char, bool(escapes), deadline)

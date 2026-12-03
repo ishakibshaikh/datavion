@@ -77,7 +77,7 @@ class SqlBoundaries:
                         size = 2
                     else:
                         self.quote = ""
-            elif self.dialect == "mysql" and self.line_start and not self.started and (directive := DIRECTIVE.match(text, i)):
+            elif self.dialect in {"mysql", "mariadb"} and self.line_start and not self.started and (directive := DIRECTIVE.match(text, i)):
                 value = directive[1].strip()
                 if re.fullmatch(r"[;/$!~@%^|&*+=:<>?.-]{1,12}", value):
                     self.delimiter = value
@@ -90,16 +90,16 @@ class SqlBoundaries:
                 size = len(self.delimiter)
                 boundaries.append(Boundary(self.position + i + size, self.delimiter))
             elif (text.startswith("--", i) and (self.dialect == "postgresql" or i + 2 == len(text)
-                  or text[i + 2].isspace())) or (self.dialect == "mysql" and char == "#"):
+                  or text[i + 2].isspace())) or (self.dialect in {"mysql", "mariadb"} and char == "#"):
                 self.line_comment = True
             elif text.startswith("/*", i):
                 self.comment = 1
-                self.executable = self.dialect == "mysql" and not self.started and text.startswith("/*!", i)
+                self.executable = self.dialect in {"mysql", "mariadb"} and not self.started and (text.startswith("/*!", i) or self.dialect == "mariadb" and text.startswith("/*M!", i))
                 size = 2
             elif char in "'\"\x60":
                 self.started = True
                 self.quote = char
-                self.escape = (self.dialect == "mysql" and char != "\x60") or (
+                self.escape = (self.dialect in {"mysql", "mariadb"} and char != "\x60") or (
                     char == "'" and self.previous in {"e", "E"}
                     and not (self.before_previous.isalnum() or self.before_previous in {"_", "$"})
                 )

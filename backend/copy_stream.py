@@ -121,7 +121,7 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
                 if not continued and candidate and not in_copy and insert is None and text[:6].upper() == "INSERT":
                     header = INSERT_HEADER.match(text)
                     if header and boundaries.accepts_data_header:
-                        insert = InsertValues(mysql=dialect == "mysql")
+                        insert = InsertValues(mysql=dialect in {"mysql", "mariadb"})
                         yield from frame(header[0])
                         retained_chars += len(header[0])
                         retained_bytes += len(header[0].encode("utf-8"))

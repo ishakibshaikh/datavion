@@ -1,5 +1,12 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-203 (2026-12-03)
+
+- **Merged baseline:** DV-202S [PR #15](https://github.com/ishakibshaikh/datavion/pull/15) merged into `develop` as `71ece793794ade45086deee224b4a43e9b8f2c4c`. Native archive conversion is still disabled by default; Linux-only verified scope remains unchanged.
+- **Assignment:** DV-203, branch `feature/dv-203-mariadb-schema-dumps`, first increment: explicit MariaDB schema-only SQL dump dialect. A draft PR will track implementation and acceptance. This is not a MariaDB live connector or broad multi-engine certification.
+- **Work / verification:** add dialect-aware MySQL-family schema parsing, preserve MariaDB metadata identity, reject/diagnose executable comments, add synthetic SQL/gzip/API/delimiter/foreign-key tests, and run required CI/security/browser/live connector checks. Results pending until GitHub Actions finishes.
+- **Next action:** resolve any fixture/parser/CI failures, document precisely supported and rejected MariaDB syntax, then present tested PR for owner review. **No merge or production enablement without approval.**
+
 ## Active engineering checkpoint — DV-202S (2026-12-03)
 
 - **Task / PR:** [DV-202S draft PR #15](https://github.com/ishakibshaikh/datavion/pull/15), branch `feature/dv-202s-native-archive-isolation`; not merged into `develop`.
