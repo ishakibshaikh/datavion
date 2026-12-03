@@ -33,7 +33,7 @@ def test_large_insert_values_upload(client, dialect, compressed):
 
 @pytest.mark.parametrize("chunk_size", [1, 2, 3, 5])
 def test_insert_quoted_values_across_boundaries(chunk_size):
-    values = r"""('food; \'still data', "more ""data"""),(-1.2e-2,NULL);"""
+    values = r'''('food; \'still data', "more ""data"""),(-1.2e-2,NULL);'''
     state = InsertValues(mysql=True)
     for offset in range(0, len(values), chunk_size):
         end = state.feed(values[offset:offset + chunk_size])

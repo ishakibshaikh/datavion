@@ -1,11 +1,15 @@
 """Recorded COPY data is skipped before canonical parsing and never persisted."""
 
 import gzip
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from time import monotonic
 from hashlib import sha256
 from io import BytesIO
 
 import pytest
 
+from backend import copy_stream
 from backend.canonical import parse_canonical
 from backend.config import Limits
 from backend.copy_stream import read_postgres_copy_stream
@@ -59,3 +63,46 @@ def test_copy_limits_and_missing_terminator():
         read_postgres_copy_stream(BytesIO(raw), Limits(expanded_bytes=1024), None)
     with pytest.raises(ImportRejected, match="Unterminated"):
         read_postgres_copy_stream(BytesIO(raw), Limits(), None)
+
+
+def test_cancel_during_copy_aborts_before_persistence_and_removes_staging(client, application, monkeypatch):
+    entered, release = Event(), Event()
+    service = application.state.services.ingestion
+    original_read = service.read
+    original_checkpoint = copy_stream.checkpoint
+    staged = []
+    decoded_bytes = 0
+
+    def observe_read(path, *args, **kwargs):
+        staged.append(path)
+        return original_read(path, *args, **kwargs)
+
+    def pause_during_copy(*, processed):
+        nonlocal decoded_bytes
+        original_checkpoint(processed=processed)
+        decoded_bytes += processed
+        if decoded_bytes >= 1 << 20 and not entered.is_set():
+            entered.set()
+            assert release.wait(5)
+
+    monkeypatch.setattr(service, "read", observe_read)
+    monkeypatch.setattr(copy_stream, "checkpoint", pause_during_copy)
+    key = client.post("/api/import-jobs").json()["id"]
+    uri = "/api/import-jobs/" + key
+    body = HEADER + (b"x" * 4095 + b"\n") * 2304 + FOOTER
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.post, "/api/import", params={"dialect": "postgresql", "job_id": key},
+                              files={"file": ("fixture.sql.gz", gzip.compress(body))})
+        try:
+            assert entered.wait(5)
+            assert staged[0].exists()
+            assert client.get(uri).json()["bytes_processed"] >= 1 << 20
+            started = monotonic()
+            assert client.delete(uri).json()["state"] == "cancelling"
+        finally:
+            release.set()
+        assert pending.result(timeout=5).status_code == 409
+        print(f"Tracked COPY cancellation and cleanup: {monotonic() - started:.4f} seconds")
+    assert not staged[0].exists()
+    assert client.get(uri).json()["state"] == "cancelled"
+    assert client.get("/api/projects").json() == []

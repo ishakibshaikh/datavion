@@ -190,3 +190,21 @@ def test_tracked_upload_completes_and_navigates(page):
     })
     expect(page.get_by_role("combobox", name="Project").locator("option:checked")).to_have_text("tracked.sql")
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+
+
+def test_tracked_postgresql_copy_upload_above_eight_mib(page):
+    page.goto("/")
+    page.get_by_label("SQL dialect").select_option("postgresql")
+    page.get_by_role("checkbox", name="Show progress and allow cancellation").check()
+    row = b"x" * 4095 + b"\n"
+    data = b"CREATE TABLE inventory(id text);\nCOPY inventory FROM stdin;\n" + row * 2304
+    data += b"\\.\nALTER TABLE inventory ADD CONSTRAINT nonempty CHECK (id <> '');\n"
+    with page.expect_response("**/api/import?*") as uploaded:
+        page.get_by_label("Database file").set_input_files({
+            "name": "streamed.sql.gz", "mimeType": "application/gzip", "buffer": gzip.compress(data),
+        })
+    assert uploaded.value.status == 200
+    project = uploaded.value.json()
+    assert project["objects"][0]["constraints"][0]["evidence"]["span"]["start_line"] == 2308
+    expect(page.get_by_role("combobox", name="Project").locator("option:checked")).to_have_text("streamed.sql.gz")
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
