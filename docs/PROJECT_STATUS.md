@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-202S (2026-12-03)
+
+- **Task / PR:** [DV-202S draft PR #15](https://github.com/ishakibshaikh/datavion/pull/15), branch `feature/dv-202s-native-archive-isolation`; not merged into `develop`.
+- **Last executable commit:** `ef3bdf7a8e41d519547f42c026aedb60b8cfd6a2`. A subsequent documentation-only checkpoint commit may advance branch HEAD.
+- **Acceptance evidence:** [Application CI 47164506497](https://github.com/ishakibshaikh/datavion/actions/runs/47164506497) and [Security 47164506584](https://github.com/ishakibshaikh/datavion/actions/runs/47164506584), both successful on the executable commit. 229 backend tests (94% coverage, strict DV-401 xfail), 21 browser regressions, 5 PostgreSQL live catalog, 10 real Linux sandbox, 4 MySQL live catalog and two real live-browser cases plus case/timeout exercises.
+- **Fix validated:** native archive HTTP cancellation now kills the complete private process group and bounds stdout-reader cleanup. Controlled real bubblewrap/pg_restore custom/tar schema-only upload, isolation, output, time, memory and descendant-cleanup tests passed in CI.
+- **Remaining limits:** native import disabled by default; Linux host and archive/tool compatibility outside verified CI runner not certified; Windows/macOS unsupported; CPU/FD/PID/disk adversarial enforcement and public/multi-tenant deployment not certified. No secret/customer archives were tested.
+- **Next action:** inspect successful mandatory checks on final documentation-only HEAD, confirm the PR readiness state, then request owner review/merge approval. **Do not merge automatically, enable native conversion by default, or begin DV-203.** See [DV-202S verification](verification/DV-202S.md).
+
 ## Current execution checkpoint — 2026-12-03
 
 **Latest repository-verified completed work:** DV-202C was merged as [PR #13](https://github.com/ishakibshaikh/datavion/pull/13) into `develop` at merge commit `51e4c1c4f1b7cb1acc9a2121b473265d4552bc56`. The reviewed PR HEAD `96f3eb3b2bf65a9edc7edc5b714ae8d7115a8628` passed [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47149846525) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47149846551): 216 backend tests, 94% statement coverage, one strict DV-401 xfail, 21 browser regressions, two live browser cases, 5 live PostgreSQL and 6 live MySQL tests, plus lint/build/audits. Supported plain/gzip COPY workloads at 8/32/128 MiB passed for synthetic fixtures. The retained schema ceiling is still 8 MiB; these results do not establish support for arbitrary 128 MiB SQL exports. See [DV-202C verification](verification/DV-202C.md).

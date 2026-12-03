@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .security import archive_executable, pg_destinations
+from .security import archive_executable, archive_sandbox_executable, pg_destinations
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,6 +67,7 @@ class Configuration:
     data_directory: Path
     limits: Limits = field(default_factory=Limits)
     archive_tool: Path | None = None
+    archive_sandbox: Path | None = None
     postgres_destinations: dict[str, str] = field(default_factory=dict)
     frontend_directory: Path = ROOT / "frontend" / "dist"
     airline_sample: Path = ROOT / "samples" / "airline.sql"
@@ -77,5 +78,6 @@ class Configuration:
             data_directory=Path(os.getenv("DATAVION_DATA", str(ROOT / "data"))),
             limits=load_limits(),
             archive_tool=archive_executable(os.getenv("DATAVION_PG_RESTORE", "")),
+            archive_sandbox=archive_sandbox_executable(os.getenv("DATAVION_BWRAP", "")),
             postgres_destinations=pg_destinations(os.getenv("DATAVION_PG_DESTINATIONS", "")),
         )

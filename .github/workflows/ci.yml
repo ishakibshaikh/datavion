@@ -183,7 +183,7 @@ jobs:
     needs: frontend
     name: PostgreSQL live catalog
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16.13-bookworm
@@ -216,12 +216,40 @@ jobs:
         env:
           DV_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python -m pytest -v -s integration/test_postgres_catalog.py
+      - name: Install native archive sandbox dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap postgresql-client
+          test -x /usr/bin/bwrap
+          restore_binary="$(find /usr/lib/postgresql -path '*/bin/pg_restore' -type f | sort -V | tail -n 1)"
+          test -n "$restore_binary" && test -x "$restore_binary"
+          "$restore_binary" --version
+          echo "DV_NATIVE_ARCHIVE_TOOL=$restore_binary" >> "$GITHUB_ENV"
+          test -x /usr/bin/prlimit
+      - name: Generate an isolated synthetic PostgreSQL custom archive
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" psql -U postgres -d datavion_fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE public.dv_archive_fixture (id integer PRIMARY KEY, note text); INSERT INTO public.dv_archive_fixture VALUES (1, 'never-copy-this-synthetic-data-row');"
+          docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" pg_dump -Fc -U postgres -d datavion_fixture > "$RUNNER_TEMP/dv202s-fixture.dump"
+          docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" pg_dump -Ft -U postgres -d datavion_fixture > "$RUNNER_TEMP/dv202s-fixture.tar"
+          test -s "$RUNNER_TEMP/dv202s-fixture.dump"
+          test -s "$RUNNER_TEMP/dv202s-fixture.tar"
+      - name: Prove real native schema extraction and namespace denials
+        env:
+          DV_NATIVE_ARCHIVE_FIXTURE: ${{ runner.temp }}/dv202s-fixture.dump
+          DV_NATIVE_ARCHIVE_TAR_FIXTURE: ${{ runner.temp }}/dv202s-fixture.tar
+          DV_NATIVE_ARCHIVE_SANDBOX: /usr/bin/bwrap
+        run: python -m pytest -v -s integration/test_archive_sandbox_live.py
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: frontend-dist
           path: frontend/dist
       - name: Install Playwright Chromium
-        run: python -m playwright install --with-deps chromium
+        # The regular browser job runs the full OS-dependency installer. Avoid a
+        # second apt dist-upgrade here: it exhausted the previous 8-minute
+        # PostgreSQL job timeout before the live browser test could start.
+        run: python -m playwright install chromium
       - name: Test browser against the live catalog
         env:
           DV_LIVE_BROWSER_PORT: ${{ job.services.postgres.ports[5432] }}

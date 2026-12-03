@@ -55,6 +55,16 @@ def archive_executable(value):
     return path
 
 
+def archive_sandbox_executable(value):
+    """Require an explicit absolute bubblewrap location; do not search PATH."""
+    if not value:
+        return None
+    path = Path(value)
+    if not path.is_absolute() or path.name != "bwrap":
+        raise RuntimeError("DATAVION_BWRAP must be an absolute bwrap executable path")
+    return path
+
+
 def local_authority(value):
     match = re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?", value or "", re.IGNORECASE)
     if not match:
