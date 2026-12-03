@@ -110,7 +110,7 @@ class SqlBoundaries:
                 self.comment = 1
                 self.executable = self.dialect in {"mysql", "mariadb"} and not self.started and (text.startswith("/*!", i) or self.dialect == "mariadb" and text.startswith("/*M!", i))
                 size = 2
-            elif char in "'\"\x60":
+            elif char in "'\"\x60" or self.dialect == "sqlserver" and char == "[":
                 self.started = True
                 self.quote = "]" if char == "[" else char
                 self.escape = (self.dialect in {"mysql", "mariadb"} and char != "\x60") or (
