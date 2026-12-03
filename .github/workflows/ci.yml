@@ -338,7 +338,7 @@ jobs:
           name: frontend-dist
           path: frontend/dist
       - name: Install Playwright Chromium
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install chromium
       - name: Test browser against the live catalog
         env:
           DV_LIVE_BROWSER_PORT: ${{ job.services.mysql.ports[3306] }}
