@@ -1,5 +1,16 @@
 # Datavion project status
 
+## Current execution checkpoint — 2026-12-03
+
+**Latest repository-verified completed work:** DV-202C was merged as [PR #13](https://github.com/ishakibshaikh/datavion/pull/13) into `develop` at merge commit `51e4c1c4f1b7cb1acc9a2121b473265d4552bc56`. The reviewed PR HEAD `96f3eb3b2bf65a9edc7edc5b714ae8d7115a8628` passed [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47149846525) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47149846551): 216 backend tests, 94% statement coverage, one strict DV-401 xfail, 21 browser regressions, two live browser cases, 5 live PostgreSQL and 6 live MySQL tests, plus lint/build/audits. Supported plain/gzip COPY workloads at 8/32/128 MiB passed for synthetic fixtures. The retained schema ceiling is still 8 MiB; these results do not establish support for arbitrary 128 MiB SQL exports. See [DV-202C verification](verification/DV-202C.md).
+
+**Protocol work in progress:** a separate `docs/autonomous-development-protocol` feature branch introduces [supervised development procedures](AUTONOMOUS_DEVELOPMENT.md). Owner merge approval is required. This documentation change does not implement DV-202S and does not start an unattended agent.
+
+**Next engineering assignment:** DV-202S — native PostgreSQL archive process isolation. The current `backend/archive.py` launches a bounded `pg_restore` subprocess but does **not** establish operating-system sandbox isolation. Native archive conversion remains disabled by default. Next engineering action, after protocol approval: inspect native archive configuration and threat model, design platform-aware isolation and synthetic proof cases, and begin a separate draft `feature/dv-202s-native-archive-isolation` PR. Do not enable archives by default until isolation and owner approval are satisfied.
+
+**Known external/enterprise gaps:** remote MySQL TLS and MySQL case mode 2 remain outside verified DV-202B scope; public/shared deployment must await DV-601 auth/tenant work and DV-701 security/operations acceptance. The historical assessment below captures earlier snapshots and is **not** the latest live state.
+
+
 ## Assessment baseline
 
 Reviewed `develop` at `63bb4796b87c5b4012e69ae06d954dd1a91dd190` via the connected GitHub repository. At review, `main` and `develop` were identical and the annotated `v1.0.0` tag resolved to the same commit. The GitHub release-by-tag endpoint returned 404. The tracked tree contained two backend modules, one primary frontend entry point, one synthetic airline fixture and one test module. The reviewed snapshot had no CI workflow or check runs. The DV-101 verification below used a temporary workflow on the task branch.

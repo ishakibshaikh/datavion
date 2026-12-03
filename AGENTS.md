@@ -20,3 +20,7 @@ Datavion is an AI database intelligence platform for understanding and modernizi
 ## Git
 
 Base normal work on `develop` and use `feature/*` or `bugfix/*` branches. Reserve `hotfix/*` for urgent production fixes. Use focused descriptive commits. Keep `main` for stable releases. Direct edits or pushes to `main`, force-pushes, history rewrites, and deletion of existing branches or tags are prohibited. Obtain explicit approval before merging PRs or publishing releases.
+
+## Supervised autonomous delivery
+
+For a long-running or multi-milestone assignment, follow [the autonomous development protocol](docs/AUTONOMOUS_DEVELOPMENT.md). Begin each active session by verifying the latest `develop`, open PRs and CI rather than relying solely on historical status text. Resume the existing PR before creating a new one; implement and verify acceptance criteria, maintain durable checkpoint documentation, and only request the owner's attention for defined approval gates or true blockers. The protocol does not start a background process. Preserve the explicit Git/security approval limits above.

@@ -25,8 +25,12 @@ P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2
 | DV-601 | P0 | Auth, tenant isolation and collaboration | DV-105 | Verify authorization on every project path and job/retrieval boundary. Test cross-tenant denial, role grants, audits and retention. Gate shared deployment on this task. |
 | DV-701 | P1 | Deployment and pilots | DV-502, DV-601 | Agree and exercise SLOs, backups and recovery, incident procedures, load budgets, security controls and pilot sign-off before commercial release. |
 
-DV-202 remains open until the approved sub-assignments meet their verification criteria. See [the verification record](verification/DV-202.md).
+## Current V2.0 execution status (2026-12-03)
 
-DV-202B stays open until the remaining connection-mode, timeout, live browser, and performance acceptance gaps are resolved or explicitly accepted. The synthetic live catalog tests and exact supported server versions are documented in [DV-202B verification](verification/DV-202B.md).
+- DV-201 and DV-202A: merged and verified for their documented scopes; see their verification records.
+- DV-202B: approved **local-only** connector scope merged in [PR #12](https://github.com/ishakibshaikh/datavion/pull/12). PostgreSQL pinned TLS and supported loopback MySQL cases were verified. Remote MySQL TLS and MySQL case mode 2 remain explicitly deferred, **not** certified.
+- DV-202C: merged in [PR #13](https://github.com/ishakibshaikh/datavion/pull/13) as commit `51e4c1c4f1b7cb1acc9a2121b473265d4552bc56`. Tested streaming COPY workloads at 8/32/128 MiB, but retain documented syntax and 8 MiB retained-schema limits; see [verification](verification/DV-202C.md).
+- **DV-202S: next active engineering assignment** after approval of the development protocol. Native archive extraction is disabled by default and is not OS-isolated. Isolation proof and owner approval are required before it may be enabled by default.
+- DV-203: pending; respect the combined DV-202A/B/C/S compatibility and security gates.
 
-DV-202B's approved local-only connector scope merged in PR #12. Remote MySQL TLS remains deferred, and case mode 2 remains outside verified compatibility. DV-202C and DV-202S remain open.
+For supervised task selection, PR handoff, checkpoints, and approval boundaries see [the autonomous development protocol](AUTONOMOUS_DEVELOPMENT.md). DV-202 as an umbrella remains open until DV-202S and any explicitly accepted outstanding requirements are resolved. Historical verification in [DV-202](verification/DV-202.md) must be read as dated evidence rather than the live PR state.
