@@ -232,10 +232,13 @@ jobs:
         run: |
           docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" psql -U postgres -d datavion_fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE public.dv_archive_fixture (id integer PRIMARY KEY, note text); INSERT INTO public.dv_archive_fixture VALUES (1, 'never-copy-this-synthetic-data-row');"
           docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" pg_dump -Fc -U postgres -d datavion_fixture > "$RUNNER_TEMP/dv202s-fixture.dump"
+          docker exec -e PGPASSWORD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" pg_dump -Ft -U postgres -d datavion_fixture > "$RUNNER_TEMP/dv202s-fixture.tar"
           test -s "$RUNNER_TEMP/dv202s-fixture.dump"
+          test -s "$RUNNER_TEMP/dv202s-fixture.tar"
       - name: Prove real native schema extraction and namespace denials
         env:
           DV_NATIVE_ARCHIVE_FIXTURE: ${{ runner.temp }}/dv202s-fixture.dump
+          DV_NATIVE_ARCHIVE_TAR_FIXTURE: ${{ runner.temp }}/dv202s-fixture.tar
           DV_NATIVE_ARCHIVE_SANDBOX: /usr/bin/bwrap
         run: python -m pytest -v -s integration/test_archive_sandbox_live.py
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
