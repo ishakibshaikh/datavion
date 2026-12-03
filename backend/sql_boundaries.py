@@ -3,7 +3,6 @@
 import re
 
 from .canonical_scanner import DIRECTIVE, DOLLAR, Dialect
-from .errors import LimitExceeded
 from .scanner import deadline_check
 
 LOOKAHEAD = 128
@@ -17,6 +16,7 @@ class SqlBoundaries:
         self.dialect = dialect
         self.deadline = deadline
         self.pending = ""
+        self.disabled = False
         self.delimiter = ";"
         self.started = False
         self.line_start = True
@@ -29,10 +29,12 @@ class SqlBoundaries:
 
     @property
     def accepts_data_header(self) -> bool:
-        return (not self.started and not self.quote and not self.comment
+        return (not self.disabled and not self.started and not self.quote and not self.comment
                 and not self.line_comment and not self.pending and self.delimiter == ";")
 
     def feed(self, chunk: str) -> None:
+        if self.disabled:
+            return
         text = self.pending + chunk
         end = len(text) if text.endswith(("\r", "\n")) else max(0, len(text) - LOOKAHEAD)
         i = 0
@@ -89,10 +91,12 @@ class SqlBoundaries:
                 if match:
                     self.quote = match[0]
                     if len(self.quote) > LOOKAHEAD:
-                        raise LimitExceeded("PostgreSQL dollar quote tag exceeds the streaming lookahead limit.")
+                        self.disabled = True
+                        return
                     size = len(self.quote)
                 elif end < len(text) and DOLLAR_PREFIX.fullmatch(text[i:]):
-                    raise LimitExceeded("PostgreSQL dollar quote tag exceeds the streaming lookahead limit.")
+                    self.disabled = True
+                    return
                 self.started = True
             elif not char.isspace():
                 self.started = True
