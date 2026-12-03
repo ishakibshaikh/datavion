@@ -1,0 +1,78 @@
+"""Real Linux namespace and PostgreSQL archive checks; explicitly opt-in CI fixture.
+
+No customer data or credentials. These tests must run on a host configured
+with bubblewrap and pg_restore, not be silently treated as synthetic proofs.
+"""
+
+import io
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from backend.archive import archive_schema
+from backend.archive_sandbox import ARCHIVE_ENV, isolated_archive_command
+from backend.config import Configuration
+
+
+pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux archive isolation only")
+
+
+def configured(tmp_path):
+    archive = os.getenv("DV_NATIVE_ARCHIVE_FIXTURE")
+    tool = os.getenv("DV_NATIVE_ARCHIVE_TOOL")
+    bwrap = os.getenv("DV_NATIVE_ARCHIVE_SANDBOX")
+    if not all((archive, tool, bwrap)):
+        pytest.skip("Real archive isolation fixture/tool paths not configured")
+    return Path(archive), Configuration(
+        tmp_path, archive_tool=Path(tool), archive_sandbox=Path(bwrap),
+    )
+
+
+def test_real_pg_restore_is_schema_only_inside_linux_sandbox(tmp_path):
+    archive, config = configured(tmp_path)
+    output = io.BytesIO()
+    archive_schema(archive, output, config)
+    sql = output.getvalue()
+    assert b"CREATE TABLE" in sql
+    assert b"dv_archive_fixture" in sql
+    assert b"never-copy-this-synthetic-data-row" not in sql
+    assert b"INSERT INTO" not in sql
+    assert b"COPY " not in sql
+
+
+def test_real_namespace_blocks_host_files_and_loopback_network(tmp_path):
+    archive, config = configured(tmp_path)
+    # Probe the exact isolation options used by the native parser, replacing
+    # only the final executable with the system Python inside the namespace.
+    command = isolated_archive_command(archive, config)
+    sandbox = command[:command.index("--")]
+    denied = tmp_path / "host-secret-fixture"
+    denied.write_text("not-readable-in-sandbox")
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        script = (
+            "import os,socket,sys;"
+            f"assert not os.path.exists({str(denied)!r});"
+            "assert not os.path.exists('/etc/passwd');"
+            "s=socket.socket();s.settimeout(1);"
+            f"code=s.connect_ex(('127.0.0.1',{port}));"
+            "s.close();"
+            "sys.exit(0 if code else 17)"
+        )
+        completed = subprocess.run(
+            sandbox + ["--", "/usr/bin/python3", "-c", script],
+            env=ARCHIVE_ENV.copy(), stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            check=False, timeout=15,
+        )
+    assert completed.returncode == 0, (
+        f"Real sandbox denial probe failed (exit={completed.returncode}); "
+        f"stderr tail={completed.stderr[-500:]!r}"
+    )
