@@ -15,7 +15,7 @@ from .errors import ImportRejected, LimitExceeded
 from .import_jobs import checkpoint
 from .scanner import deadline_check
 
-Dialect = Literal["postgresql", "mysql", "mariadb"]
+Dialect = Literal["postgresql", "mysql", "mariadb", "sqlserver"]
 SOURCE_BYTES = 8 << 20
 TOKEN_LIMIT = 24_000
 PENDING_DOCUMENT_ID = "0" * 64
@@ -258,13 +258,13 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
                 tokens, start, depth, issue = [], None, 0, None
             i = end
             continue
-        if (text.startswith("--", i) and (dialect == "postgresql" or i + 2 == len(text) or text[i + 2].isspace())
+        if (text.startswith("--", i) and (dialect in {"postgresql", "sqlserver"} or i + 2 == len(text) or text[i + 2].isspace())
                 or dialect in {"mysql", "mariadb"} and char == "#"):
             line = LINE.search(text, i)
             i = line.end() if line else len(text)
             continue
         if text.startswith("/*", i):
-            end = block_end(text, i, dialect == "postgresql", deadline)
+            end = block_end(text, i, dialect in {"postgresql", "sqlserver"}, deadline)
             if end is None:
                 yield frame(len(text), "unterminated_comment")
                 return
@@ -282,14 +282,14 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             close = text.find(dollar[0], dollar.end())
             end = close + len(dollar[0]) if close >= 0 else None
             kind = "body"
-        elif char in "'\"\x60":
+        elif char in "'\"\x60" or dialect == "sqlserver" and char == "[":
             if char == "\x60" and dialect not in {"mysql", "mariadb"}:
                 issue = "unexpected_dialect_identifier"
             escapes = dialect in {"mysql", "mariadb"} and char != "\x60" or (
                 char == "'" and tokens and tokens[-1].keyword == "E" and tokens[-1].end == i + offset
             )
-            end = quoted_end(text, i, char, bool(escapes), deadline)
-            kind = "quoted" if char == "\x60" or char == '"' and dialect == "postgresql" else "literal"
+            end = quoted_end(text, i, "]" if char == "[" else char, bool(escapes), deadline)
+            kind = "quoted" if char in {"\x60", "["} or char == '"' and dialect in {"postgresql", "sqlserver"} else "literal"
         else:
             word = WORD.match(text, i)
             end, kind = (word.end(), "word") if word else (i + 1, "punctuation")

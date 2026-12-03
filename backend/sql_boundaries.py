@@ -5,7 +5,7 @@ from array import array
 from dataclasses import dataclass
 
 from .canonical_scanner import DIRECTIVE, DOLLAR, PENDING_DOCUMENT_ID, Dialect, EvidenceWindow, LINE, Span, Statement, scan
-from .errors import LimitExceeded
+from .errors import ImportRejected, LimitExceeded
 from .scanner import deadline_check
 
 LOOKAHEAD = 128
@@ -85,6 +85,20 @@ class SqlBoundaries:
                     break
                 size = directive.end() - i
                 boundaries.append(Boundary(self.position + i + size))
+            elif self.dialect == "sqlserver" and self.line_start and re.match(
+                r"(?i:GO)[ \t]+[0-9]+(?:[ \t]|\r|\n|$)", text[i:]
+            ):
+                # sqlcmd GO N repeats a batch. Never silently drop or replay it.
+                raise ImportRejected("SQL Server GO repetition is unsupported.")
+            elif self.dialect == "sqlserver" and self.line_start and (
+                batch := re.match(r"(?i:GO)[ \t]*(?:\r\n|\n|\r|$)", text[i:])
+            ):
+                # GO is a sqlcmd batch separator, not executable T-SQL. Keep
+                # original source coordinates; never substitute a fake ';'.
+                boundaries.append(Boundary(self.position + i))
+                size = len(batch[0])
+                boundaries.append(Boundary(self.position + i + size))
+                self.started = False
             elif text.startswith(self.delimiter, i):
                 self.started = False
                 size = len(self.delimiter)
@@ -96,9 +110,9 @@ class SqlBoundaries:
                 self.comment = 1
                 self.executable = self.dialect in {"mysql", "mariadb"} and not self.started and (text.startswith("/*!", i) or self.dialect == "mariadb" and text.startswith("/*M!", i))
                 size = 2
-            elif char in "'\"\x60":
+            elif char in "'\"\x60" or self.dialect == "sqlserver" and char == "[":
                 self.started = True
-                self.quote = char
+                self.quote = "]" if char == "[" else char
                 self.escape = (self.dialect in {"mysql", "mariadb"} and char != "\x60") or (
                     char == "'" and self.previous in {"e", "E"}
                     and not (self.before_previous.isalnum() or self.before_previous in {"_", "$"})

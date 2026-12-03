@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-203 SQL Server (2026-12-03)
+
+- **Merged prerequisite:** [PR #17](https://github.com/ishakibshaikh/datavion/pull/17) SQLite schema diagnostics merged into `develop` at `7b3ef6186323ab5c4db9810a87c7a3372ee5b8e6`.
+- **Branch/PR:** `feature/dv-203-sqlserver-schema-dumps`, [PR #18](https://github.com/ishakibshaikh/datavion/pull/18), still open and unmerged. Offline schema-only SQL Server import with bracket identifiers and basic `GO` batch framing; unsupported `GO N` rejects safely.
+- **Verification:** [Application CI 47175320244](https://github.com/ishakibshaikh/datavion/actions/runs/47175320244) and [Security 47175320096](https://github.com/ishakibshaikh/datavion/actions/runs/47175320096) both **successful** on executable commit `0d2b50bf3ac15dada36624b6d9efbebc0376f22d` (251 backend passed, 94% coverage, strict DV-401 xfail). Synthetic schema/foreign-key/view evidence, escaping, batch separation, gzip, API, binary and GO-repetition rejection verified. No real SQL Server export validated.
+- **Limits:** No SQL Server live connection, `.bak`/`.bacpac`, UTF-16 import, SQLCMD advanced commands or broadly certified SQL Server/Oracle compatibility. Existing connectors and native archive defaults unchanged.
+- **Next:** verify required checks on final documentation-only HEAD, mark scoped PR #18 ready for owner review, and obtain approval before merge. Full DV-203 remains open; do not merge automatically.
+
+
 ## Active engineering checkpoint — DV-203 SQLite coverage (2026-12-03)
 
 - **Merged previous increment:** [PR #16](https://github.com/ishakibshaikh/datavion/pull/16) (offline MariaDB 11.4 schema-only exports) merged into `develop` as `414117543eb49651fd79381dda807586ab2eeced`. This does not close DV-203 or enable a MariaDB live connector.

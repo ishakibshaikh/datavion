@@ -101,7 +101,7 @@ class CanonicalParser:
         self.dialect, self.limits, self.deadline = dialect, limits, deadline
         self.source: Source | EvidenceWindow | None = Source(text, limits, deadline) if isinstance(text, str) else text
         self.document_id = self.source.id if isinstance(self.source, Source) else PENDING_DOCUMENT_ID
-        self.path: tuple[str | None, ...] = (None,)
+        self.path: tuple[str | None, ...] = ("dbo",) if dialect == "sqlserver" else (None,)
         self.namespaces: dict[str, dict] = {}
         self.mysql_spellings: dict[tuple, set[str]] = defaultdict(set)
         self.objects: dict[str, Entry] = {}
@@ -173,6 +173,8 @@ class CanonicalParser:
         if not tokens:
             return
         first = word(tokens, 0)
+        if first == "GO" and self.dialect == "sqlserver":
+            return
         if first == "USE" and self.dialect in {"mysql", "mariadb"}:
             parts, end = name_at(tokens, 1, self.dialect)
             if len(parts) == 1:

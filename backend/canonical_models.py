@@ -33,7 +33,7 @@ class Diagnostic(TypedDict):
 
 def identifier(token: Token, dialect: Dialect) -> Identifier:
     if token.kind == "quoted":
-        quote = token.text[0]
+        quote = "]" if token.text.startswith("[") else token.text[0]
         return {"display": token.text, "value": token.text[1:-1].replace(quote * 2, quote), "quoted": True}
     value = token.text
     if dialect == "postgresql":
