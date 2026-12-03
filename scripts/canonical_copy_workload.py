@@ -42,12 +42,19 @@ def temporary_bytes(directory: Path) -> int:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gzip", action="store_true")
+    parser.add_argument("--schema", action="store_true")
     args = parser.parse_args()
     import resource
 
-    raw = HEADER + ROW * ROWS + FOOTER
+    if args.schema:
+        raw = b"CREATE TABLE t0(id int PRIMARY KEY);\n" + b"".join(
+            f"CREATE TABLE t{i}(id int PRIMARY KEY, prior int REFERENCES t{i - 1}(id));\n".encode()
+            for i in range(1, 300)
+        )
+    else:
+        raw = HEADER + ROW * ROWS + FOOTER
     wire = gzip.compress(raw, mtime=0) if args.gzip else raw
-    filename = "fixture.sql.gz" if args.gzip else "fixture.sql"
+    filename = ("schema" if args.schema else "copy") + (".sql.gz" if args.gzip else ".sql")
     samples, peaks, stages, stored = [], [], [], []
     with tempfile.TemporaryDirectory() as root:
         root_path = Path(root)
@@ -83,7 +90,10 @@ def main():
                         tracemalloc.stop()
                     assert response.status_code == 200, response.text[:200]
                     project = response.json()
-                    assert project["objects"][0]["constraints"][0]["kind"] == "check"
+                    if args.schema:
+                        assert len(project["objects"]) == 300 and len(project["edges"]) == 299
+                    else:
+                        assert project["objects"][0]["constraints"][0]["kind"] == "check"
                     assert client.get("/api/projects/" + project["id"]).status_code == 200
                 assert temporary_bytes(staging) == 0
             finally:
@@ -91,7 +101,7 @@ def main():
             stored.append((storage / "projects.sqlite").stat().st_size)
             stages.append(local_peak)
     print(json.dumps({"mode": filename, "platform": platform.platform(), "python": platform.python_version(),
-                      "decoded_bytes": len(raw), "upload_bytes": len(wire), "rows": ROWS,
+                      "decoded_bytes": len(raw), "upload_bytes": len(wire), "rows": 0 if args.schema else ROWS,
                       "median_seconds": round(median(samples), 4), "range_seconds": [min(samples), max(samples)],
                       "median_mib_per_second": round(len(raw) / (1 << 20) / median(samples), 3),
                       "peak_python_bytes": max(peaks), "rss_high_water_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,

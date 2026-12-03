@@ -57,6 +57,9 @@ jobs:
         run: |
           .venv/bin/python -m scripts.canonical_copy_workload
           .venv/bin/python -m scripts.canonical_copy_workload --gzip
+          .venv/bin/python -m scripts.canonical_copy_workload --schema
+      - name: Measure tracked COPY cancellation
+        run: .venv/bin/python -m pytest -q -s tests/test_postgres_copy_stream.py -k cancel
       - name: Summarize backend verification
         if: ${{ !cancelled() && hashFiles('ci-reports/backend.xml') != '' && hashFiles('ci-reports/coverage.xml') != '' }}
         run: .venv/bin/python scripts/ci_summary.py coverage ci-reports >> "$GITHUB_STEP_SUMMARY"
