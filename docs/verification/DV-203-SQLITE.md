@@ -1,6 +1,14 @@
 # DV-203 — SQLite schema coverage and diagnostics increment
 
-## Status: draft, acceptance pending CI
+## Status: scoped SQLite compatibility increment — verified, owner merge review pending
+
+**Last executable commit:** `30733f57083c1e0ae1aabad793e80000df4ee5e7`.
+
+- [Application CI 47170981990](https://github.com/ishakibshaikh/datavion/actions/runs/47170981990) — **success** on executable commit. **242 backend passed**, 94% statement coverage and one retained strict DV-401 expected failure. Existing Chromium regressions, PostgreSQL/MySQL live catalog/browser suites, MariaDB 11.4 synthetic schema-dump integration, streaming workloads, frontend build and Python quality passed.
+- [Security checks 47170981991](https://github.com/ishakibshaikh/datavion/actions/runs/47170981991) — **success** on the same executable commit, including repository hygiene, static security and Python/npm dependency audits.
+- SQLite synthetic regression cases verified ordinary table, view, index, trigger inventory, FTS5 virtual-table warning and shadow-object filtering, immutable source bytes, API project persistence without row contents, bounded schema-object count and malformed file rejection.
+
+This is a **fixture-scoped SQLite legacy-parser improvement** and does not certify broader SQLite versions, modules, canonical evidence, or full DV-203.
 
 This **independent** DV-203 SQLite increment does **not** replace the existing legacy SQLite analyzer with the canonical parser. The documented goal is more accurate **coverage reporting** for existing `.db`, `.sqlite`, and `.sqlite3` files while preserving schema-only extraction and existing object IDs.
 
@@ -26,4 +34,4 @@ This **independent** DV-203 SQLite increment does **not** replace the existing l
 python -m pytest -q tests/test_sqlite_coverage.py tests/test_security.py tests/test_ingestion_adapters.py
 ```
 
-Mandatory: complete backend/Playwright/frontend/quality/live PostgreSQL/live MySQL/MariaDB CI and security workflows on final executable HEAD. Record actual counts/CI links and corrections before marking PR ready for review. **Do not merge or claim production/full DV-203 readiness.**
+Mandatory CI/security gates have passed on the last executable SHA; documentation-only tip commit must pass its required checks before review approval. **Do not merge automatically or claim production/full DV-203 readiness.**

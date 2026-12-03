@@ -2,12 +2,12 @@
 
 ## Active engineering checkpoint — DV-203 SQLite coverage (2026-12-03)
 
-- **Merged previous increment:** [PR #16](https://github.com/ishakibshaikh/datavion/pull/16) (offline MariaDB 11.4 schema-only exports) is merged into `develop`. This does not close DV-203 or enable a MariaDB live connector.
-- **Current branch:** `feature/dv-203-sqlite-coverage-diagnostics`. A dedicated draft PR will hold the next independently verified increment.
+- **Merged previous increment:** [PR #16](https://github.com/ishakibshaikh/datavion/pull/16) (offline MariaDB 11.4 schema-only exports) merged into `develop` as `414117543eb49651fd79381dda807586ab2eeced`. This does not close DV-203 or enable a MariaDB live connector.
+- **Current branch/PR:** `feature/dv-203-sqlite-coverage-diagnostics`, [PR #17](https://github.com/ishakibshaikh/datavion/pull/17) (review pending, not merged).
 - **Scope:** preserve existing SQLite legacy object IDs, immutable read-only schema extraction, source-file integrity and no-row policy. Add explicit `dialect: sqlite`, structured `partial_analysis`/diagnostics, virtual-table unsupported warnings and protection against mistaking FTS shadow tables for ordinary business entities.
-- **Tests:** synthetic on-disk SQLite table, view, index, trigger and FTS fixture; API project persistence; row-data exclusion; immutable source bytes; schema limits and malformed-input rejection. CI results **pending**.
+- **Tests:** synthetic on-disk SQLite table, view, index, trigger and FTS fixture; API project persistence; row-data exclusion; immutable source bytes; schema limits and malformed-input rejection. [Application CI 47170981990](https://github.com/ishakibshaikh/datavion/actions/runs/47170981990) and [Security 47170981991](https://github.com/ishakibshaikh/datavion/actions/runs/47170981991) both **successful** on executable SHA `30733f57083c1e0ae1aabad793e80000df4ee5e7` (242 backend passed, 94% coverage, strict DV-401 xfail).
 - **Remaining DV-203 work:** canonical cross-engine SQLite identity/evidence, SQL Server/Oracle increments, broad MariaDB/live compatibility and unsupported object-specific coverage. This PR is **not** full DV-203 acceptance.
-- **Next action:** complete CI and security gates, correct any failures on the same branch and request owner merge approval. No automatic merge, release or public deployment.
+- **Next action:** verify required GitHub checks on final documentation-only HEAD, mark PR #17 ready for review and request owner merge approval. No automatic merge, release or public deployment.
 
 
 ## Active engineering checkpoint — DV-203 (2026-12-03)
