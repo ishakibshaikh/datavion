@@ -106,6 +106,9 @@ class Source:
                 deadline_check(deadline)
             self.lines.append(match.end())
 
+    def excerpt(self, start: int, end: int) -> str:
+        return self.text[start:end]
+
     def span(self, statement: Statement, start: int | None = None, end: int | None = None) -> Span:
         low = statement.start if start is None else start
         high = statement.end if end is None else end
@@ -113,6 +116,45 @@ class Source:
         return {"document_id": self.id, "statement": statement.number, "start_offset": low, "end_offset": high,
                 "start_line": first, "start_column": low - self.lines[first - 1] + 1,
                 "end_line": last, "end_column": high - self.lines[last - 1] + 1}
+
+
+@dataclass(frozen=True)
+class EvidenceWindow:
+    """One retained statement with the coordinates of its original source."""
+
+    text: str
+    origin: Span
+    lines: array
+
+    @classmethod
+    def capture(cls, source: Source, statement: Statement) -> "EvidenceWindow":
+        text = source.text[statement.start:statement.end]
+        line_offsets = array("I", [0])
+        line_offsets.extend(match.end() for match in LINE.finditer(text))
+        return cls(text, source.span(statement), line_offsets)
+
+    def excerpt(self, start: int, end: int) -> str:
+        offset = self.origin["start_offset"]
+        return self.text[start - offset:end - offset]
+
+    def span(self, statement: Statement, start: int | None = None, end: int | None = None) -> Span:
+        if start is None and end is None:
+            return self.origin.copy()
+        low = statement.start if start is None else start
+        high = statement.end if end is None else end
+        offset = self.origin["start_offset"]
+
+        def coordinates(position: int) -> tuple[int, int]:
+            local = position - offset
+            line = bisect_right(self.lines, local) - 1
+            column = local - self.lines[line] + (1 if line else self.origin["start_column"])
+            return self.origin["start_line"] + line, column
+
+        first, first_col = coordinates(low)
+        last, last_col = coordinates(high)
+        return {"document_id": self.origin["document_id"], "statement": statement.number,
+                "start_offset": low, "end_offset": high, "start_line": first, "start_column": first_col,
+                "end_line": last, "end_column": last_col}
 
 
 def quoted_end(text: str, start: int, quote: str, escapes: bool, deadline: float | None) -> int | None:

@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .canonical_models import ColumnMetadata, Constraint, Diagnostic, Evidence, Identifier, Identity, identifier, object_id
-from .canonical_scanner import Dialect, Source, Statement, Token, scan
+from .canonical_scanner import Dialect, EvidenceWindow, Source, Statement, Token, scan
 from .config import Limits
 from .errors import LimitExceeded
 from .scanner import deadline_check
@@ -77,8 +77,11 @@ class Entry:
     identity: Identity
     identifiers: list[Identifier]
     statement: Statement
+    sql: str
+    evidence: Evidence
     columns: list[ColumnMetadata] = field(default_factory=list)
     constraints: list[Constraint] = field(default_factory=list)
+    constraint_excerpts: list[str] = field(default_factory=list)
     attributes: dict = field(default_factory=dict)
 
 
@@ -96,7 +99,8 @@ class Reference:
 class CanonicalParser:
     def __init__(self, text: str | Source, dialect: Dialect, limits: Limits, deadline: float | None):
         self.dialect, self.limits, self.deadline = dialect, limits, deadline
-        self.source = text if isinstance(text, Source) else Source(text, limits, deadline)
+        self.source: Source | EvidenceWindow | None = text if isinstance(text, Source) else Source(text, limits, deadline)
+        self.document_id = self.source.id
         self.path: tuple[str | None, ...] = (None,)
         self.namespaces: dict[str, dict] = {}
         self.mysql_spellings: dict[tuple, set[str]] = defaultdict(set)
@@ -123,7 +127,8 @@ class CanonicalParser:
                                  "incomplete": True})
 
     def excerpt(self, tokens):
-        return self.source.text[tokens[0].start:tokens[-1].end] if tokens else ""
+        assert self.source is not None
+        return self.source.excerpt(tokens[0].start, tokens[-1].end) if tokens else ""
 
     def evidence(self, statement, tokens=None):
         if not tokens:
@@ -131,9 +136,12 @@ class CanonicalParser:
         return {"level": "token_range", "span": self.source.span(statement, tokens[0].start, tokens[-1].end)}
 
     def read(self):
+        assert isinstance(self.source, Source)
         for statement in scan(self.source.text, self.dialect, self.limits, self.deadline):
             self.statement(statement)
-        for statement, parts, items, context in self.alters:
+        self.source = None
+        for statement, parts, items, context, window in self.alters:
+            self.source = window
             deadline_check(self.deadline)
             candidates = self.lookup(parts, {"table"}, context)
             if len(candidates) == 1:
@@ -143,6 +151,8 @@ class CanonicalParser:
             else:
                 self.diagnostic("ambiguous_reference" if candidates else "unresolved_reference",
                                 "ALTER TABLE target could not be uniquely resolved.", statement)
+        self.source = None
+        self.alters.clear()
         return self.results()
 
     def statement(self, statement):
@@ -176,7 +186,9 @@ class CanonicalParser:
             parts, end = name_at(tokens, index, self.dialect)
             if parts and word(tokens, end) == "ADD":
                 self.consume(statement.end - statement.start)
-                self.alters.append((statement, parts, tokens[end + 1:], self.path))
+                assert isinstance(self.source, Source)
+                window = EvidenceWindow.capture(self.source, statement)
+                self.alters.append((statement, parts, tokens[end + 1:], self.path, window))
                 return
         if first == "CREATE":
             self.create(statement)
@@ -255,7 +267,9 @@ class CanonicalParser:
         if len(self.objects) >= self.limits.objects:
             raise LimitExceeded("Database object count limit reached.")
         self.consume((statement.end - statement.start) * 2 + 512)
-        obj = Entry(key, identity, parts, statement)
+        sql = self.source.excerpt(statement.start, statement.end)
+        reference = self.evidence(statement)
+        obj = Entry(key, identity, parts, Statement(statement.number, [], statement.start, statement.end), sql, reference)
         self.objects[key] = obj
         self.registry[catalog, namespace, identity["name"]].append(obj)
         self.unqualified[catalog, identity["name"]].append(obj)
@@ -493,6 +507,8 @@ class CanonicalParser:
         data = {"kind": kind, "name": name, "columns": columns,
                 "evidence": self.evidence(statement, tokens), **extra}
         obj.constraints.append(data)
+        span = data["evidence"]["span"]
+        obj.constraint_excerpts.append(self.source.excerpt(span["start_offset"], min(span["end_offset"], span["start_offset"] + 500)))
         return data
 
     def constraint(self, obj, statement, tokens, column, context):
@@ -663,21 +679,19 @@ class CanonicalParser:
             if obj.identity["kind"] in ROUTINES:
                 display += "(" + ", ".join(obj.identity["signature"]) + ")"
             objects.append({"id": obj.id, "name": display, "kind": obj.identity["kind"],
-                            "sql": self.source.text[obj.statement.start:obj.statement.end],
+                            "sql": obj.sql,
                             "columns": [{"name": column["name"]["display"], "definition": column["definition"]}
                                         for column in obj.columns],
                             "identity": obj.identity, "identifiers": obj.identifiers, "display_name": display,
                             "column_metadata": obj.columns, "constraints": obj.constraints,
-                            "attributes": obj.attributes, "evidence": self.evidence(obj.statement)})
-            for constraint in obj.constraints:
-                span = constraint["evidence"]["span"]
-                excerpt = self.source.text[span["start_offset"]:span["end_offset"]][:500]
+                            "attributes": obj.attributes, "evidence": obj.evidence})
+            for constraint, excerpt in zip(obj.constraints, obj.constraint_excerpts, strict=True):
                 rules.append({"object": obj.id, "type": "constraint", "evidence": excerpt,
                               "source_evidence": constraint["evidence"]})
         result = {"objects": objects, "edges": edges, "rules": rules + self.routine_rules,
                   "warnings": [item["message"] for item in self.diagnostics[:100]],
                   "metadata_schema_version": 1, "dialect": self.dialect, "partial_analysis": bool(self.diagnostics),
-                  "source_document": {"id": self.source.id, "offset_unit": "decoded_character"},
+                  "source_document": {"id": self.document_id, "offset_unit": "decoded_character"},
                   "namespaces": list(self.namespaces.values()), "diagnostics": self.diagnostics,
                   "references": references,
                   "mysql_identifier_case_mode": "unknown" if self.dialect == "mysql" else None}
