@@ -81,9 +81,9 @@ def test_real_namespace_blocks_host_files_and_loopback_network(tmp_path):
 
 
 @pytest.mark.parametrize(("script", "archive_seconds", "archive_bytes", "error"), [
-    ("#!/bin/sh\\nwhile :; do printf 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; done\\n", 5, 128, LimitExceeded),
-    ("#!/bin/sh\\nexec /bin/sleep 20\\n", 1, 1024, LimitExceeded),
-    ("#!/bin/sh\\nexec /usr/bin/python3 -c 'bytearray(1 << 30)'\\n", 5, 1024, ImportRejected),
+    ("#!/bin/sh\nwhile :; do printf 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; done\n", 5, 128, LimitExceeded),
+    ("#!/bin/sh\nexec /bin/sleep 20\n", 1, 1024, LimitExceeded),
+    ("#!/bin/sh\nprintf 'STARTED'\nexec /usr/bin/python3 -c 'bytearray(1 << 30)'\n", 5, 1024, ImportRejected),
 ])
 def test_real_sandbox_enforces_output_time_and_address_space(
     tmp_path, script, archive_seconds, archive_bytes, error,
@@ -94,8 +94,11 @@ def test_real_sandbox_enforces_output_time_and_address_space(
     fake_restore.chmod(0o700)
     config.archive_tool = fake_restore
     config.limits = Limits(archive_seconds=archive_seconds, archive_bytes=archive_bytes)
+    output = io.BytesIO()
     with pytest.raises(error):
-        archive_schema(archive, io.BytesIO(), config)
+        archive_schema(archive, output, config)
+    if error is ImportRejected:
+        assert b"STARTED" in output.getvalue(), "Memory-limit fixture did not execute"
 
 
 def test_real_pg_restore_rejects_malformed_binary_archive(tmp_path):
