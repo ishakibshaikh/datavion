@@ -98,3 +98,36 @@ def test_unsupported_os_rejects_native_archive(tmp_path, monkeypatch):
     monkeypatch.setattr(archive_sandbox.sys, "platform", "win32")
     with pytest.raises(ImportRejected, match="supported only on Linux"):
         archive_sandbox.isolated_archive_command(archive, config)
+
+
+def test_archive_cancellation_checkpoint_kills_native_sandbox(tmp_path, monkeypatch):
+    import io
+    from types import SimpleNamespace
+
+    from backend import archive
+    from backend.errors import ImportCancelled
+
+    tool = tmp_path / "pg_restore"
+    file = tmp_path / "input.dump"
+    file.write_bytes(b"PGDMP")
+    process = SimpleNamespace(stdout=io.BytesIO(b"CREATE TABLE x(id integer);"),
+                              code=None, killed=False)
+
+    def wait(timeout=None):
+        process.code = 0
+        return 0
+
+    process.poll = lambda: process.code
+    process.wait = wait
+    process.kill = lambda: setattr(process, "killed", True)
+    monkeypatch.setattr(archive, "isolated_archive_command", lambda *_: ["sandbox", "pg_restore"])
+    monkeypatch.setattr(archive.subprocess, "Popen", lambda *_args, **_kwargs: process)
+
+    def cancel():
+        raise ImportCancelled("Import was cancelled.")
+
+    monkeypatch.setattr(archive, "checkpoint", cancel)
+    with pytest.raises(ImportCancelled, match="cancelled"):
+        archive.archive_schema(file, io.BytesIO(), Configuration(tmp_path, archive_tool=tool))
+    assert process.killed
+    assert process.stdout.closed
