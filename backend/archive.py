@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Thread
 from typing import BinaryIO
 
+from .archive_sandbox import ARCHIVE_ENV, isolated_archive_command
 from .config import Configuration
 from .errors import ImportRejected, LimitExceeded
 
@@ -15,11 +16,13 @@ def archive_schema(path: Path, output: BinaryIO, config: Configuration) -> None:
     if tool is None:
         raise ImportRejected("Archive imports are disabled. Configure pg_restore or export schema-only SQL.")
     limits = config.limits
+    # Fail closed before starting any native parser on an untrusted archive.
+    command = isolated_archive_command(path, config)
     try:
         process = subprocess.Popen(
-            [str(tool), "--schema-only", "--no-owner", "--no-privileges", "--file=-", str(path)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            shell=False,
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, shell=False,
+            env=ARCHIVE_ENV.copy(), start_new_session=True,
         )
     except OSError:
         raise ImportRejected("Could not start the configured archive tool.") from None
