@@ -86,12 +86,12 @@ class SqlBoundaries:
                 size = directive.end() - i
                 boundaries.append(Boundary(self.position + i + size))
             elif self.dialect == "sqlserver" and self.line_start and re.match(
-                r"(?i:GO)[ \\t]+[0-9]+(?:[ \\t]|\\r|\\n|$)", text[i:]
+                r"(?i:GO)[ \t]+[0-9]+(?:[ \t]|\r|\n|$)", text[i:]
             ):
                 # sqlcmd GO N repeats a batch. Never silently drop or replay it.
                 raise ImportRejected("SQL Server GO repetition is unsupported.")
             elif self.dialect == "sqlserver" and self.line_start and (
-                batch := re.match(r"(?i:GO)[ \\t]*(?:\\r\\n|\\n|\\r|$)", text[i:])
+                batch := re.match(r"(?i:GO)[ \t]*(?:\r\n|\n|\r|$)", text[i:])
             ):
                 # GO is a sqlcmd batch separator, not executable T-SQL. Keep
                 # original source coordinates; never substitute a fake ';'.
