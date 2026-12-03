@@ -282,7 +282,7 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             close = text.find(dollar[0], dollar.end())
             end = close + len(dollar[0]) if close >= 0 else None
             kind = "body"
-        elif char in "'\"\x60":
+        elif char in "'\"\x60" or dialect == "sqlserver" and char == "[":
             if char == "\x60" and dialect not in {"mysql", "mariadb"}:
                 issue = "unexpected_dialect_identifier"
             escapes = dialect in {"mysql", "mariadb"} and char != "\x60" or (
