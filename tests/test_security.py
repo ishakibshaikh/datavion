@@ -95,7 +95,15 @@ def test_http_body_guard_blocks_oversize_before_route(client, application):
 @pytest.mark.parametrize("mode", ["success", "failure", "output", "timeout"])
 def test_native_archive_tool_uses_bounded_schema_only_command(tmp_path, monkeypatch, mode):
     tool = tmp_path / "pg_restore"
-    config = Configuration(tmp_path, limits=Limits(archive_bytes=128), archive_tool=tool)
+    launcher = tmp_path / "bwrap"
+    prlimit = tmp_path / "prlimit"
+    for binary in (tool, launcher, prlimit):
+        binary.write_bytes(b"synthetic executable")
+    monkeypatch.setattr(archive_adapter, "isolated_archive_command",
+                        lambda path, config: [str(launcher), "--unshare-all", "--",
+                                              str(tool), "--schema-only", str(path)])
+    config = Configuration(tmp_path, limits=Limits(archive_bytes=128), archive_tool=tool,
+                           archive_sandbox=launcher)
     archive = tmp_path / "fixed-upload"
     archive.write_bytes(b"PGDMP")
     process = SimpleNamespace(stdout=io.BytesIO(
@@ -112,9 +120,10 @@ def test_native_archive_tool_uses_bounded_schema_only_command(tmp_path, monkeypa
         process.killed = True
 
     def spawn(args, **kwargs):
-        assert args == [str(tool), "--schema-only", "--no-owner", "--no-privileges", "--file=-", str(archive)]
+        assert args == [str(launcher), "--unshare-all", "--", str(tool), "--schema-only", str(archive)]
         assert kwargs == {"shell": False, "stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE,
-                          "stderr": subprocess.DEVNULL}
+                          "stderr": subprocess.DEVNULL, "env": archive_adapter.ARCHIVE_ENV,
+                          "start_new_session": True}
         return process
 
     process.poll = lambda: process.code
@@ -129,6 +138,18 @@ def test_native_archive_tool_uses_bounded_schema_only_command(tmp_path, monkeypa
             engine.read_file(archive, "untrusted;name.backup", config=config)
     assert process.stdout.closed
     assert process.killed == (mode in {"output", "timeout"})
+
+
+def test_native_archive_requires_isolation_even_when_restore_is_configured(tmp_path, monkeypatch):
+    tool = tmp_path / "pg_restore"
+    tool.write_bytes(b"synthetic")
+    archive = tmp_path / "fixed-upload"
+    archive.write_bytes(b"PGDMP")
+    def forbidden(*args, **kwargs):
+        pytest.fail("Native parser executed without a sandbox")
+    monkeypatch.setattr(archive_adapter.subprocess, "Popen", forbidden)
+    with pytest.raises(ImportRejected, match="requires configured OS isolation"):
+        engine.read_file(archive, "synthetic.dump", config=Configuration(tmp_path, archive_tool=tool))
 
 
 def test_archive_disabled_by_default(tmp_path):
