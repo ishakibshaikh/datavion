@@ -12,6 +12,7 @@ from .archive import archive_schema
 from .canonical import parse_canonical
 from .canonical_scanner import Dialect, Source
 from .config import Configuration
+from .copy_stream import read_postgres_copy_stream
 from .errors import ImportRejected
 from .models import AnalysisResult
 from .parser import Parser, analyze
@@ -45,6 +46,8 @@ def _sql(upload: FileSource, config: Configuration, parser: Parser, *, compresse
     deadline = time.monotonic() + limits.parse_seconds
     try:
         with opener(path, "rb") as source:
+            if dialect == "postgresql":
+                return read_postgres_copy_stream(source, limits, deadline)
             if dialect is not None:
                 decoded = Source.from_binary(source, limits, deadline)
                 return parse_canonical(decoded, dialect, limits, deadline)
