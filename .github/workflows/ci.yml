@@ -161,7 +161,7 @@ jobs:
           .venv/bin/python -m pip install -r requirements-test.txt
           .venv/bin/python -m pip check
       - name: Install Playwright Chromium
-        run: .venv/bin/python -m playwright install --with-deps chromium
+        run: .venv/bin/python -m playwright install chromium
       - name: Run mocked frontend and real-backend browser tests
         env:
           DATAVION_BROWSER_ARTIFACT_DIR: ci-reports/browser-traces
