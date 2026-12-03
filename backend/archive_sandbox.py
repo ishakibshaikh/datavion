@@ -38,7 +38,9 @@ def isolated_archive_command(path: Path, config: Configuration) -> list[str]:
     # Explicit read-only system roots supply the dynamic loader and libraries.
     # No /home, repository, user configuration, credentials or network mounts.
     roots = [root for root in ("/usr", "/bin", "/lib", "/lib64") if Path(root).is_dir()]
-    command = [str(launcher), "--unshare-all", "--die-with-parent", "--new-session",
+    # The parent starts a private process session; keep sandbox descendants in
+    # that process group so cancellation can kill the complete tree.
+    command = [str(launcher), "--unshare-all", "--die-with-parent",
                "--clearenv", "--setenv", "PATH", "/usr/bin:/bin",
                "--setenv", "HOME", "/nonexistent", "--setenv", "LC_ALL", "C"]
     for root in roots:
