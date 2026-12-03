@@ -9,6 +9,7 @@ from typing import BinaryIO
 from .archive_sandbox import ARCHIVE_ENV, isolated_archive_command
 from .config import Configuration
 from .errors import ImportRejected, LimitExceeded
+from .import_jobs import checkpoint
 
 
 def archive_schema(path: Path, output: BinaryIO, config: Configuration) -> None:
@@ -45,15 +46,26 @@ def archive_schema(path: Path, output: BinaryIO, config: Configuration) -> None:
     expires = time.monotonic() + limits.archive_seconds
     try:
         reader.start()
-        reader.join(limits.archive_seconds)
-        if reader.is_alive():
-            raise LimitExceeded("Archive schema extraction exceeded the time limit.")
+        while reader.is_alive():
+            checkpoint()
+            remaining = expires - time.monotonic()
+            if remaining <= 0:
+                raise LimitExceeded("Archive schema extraction exceeded the time limit.")
+            reader.join(min(0.1, remaining))
+        checkpoint()
         if failures:
             raise failures[0]
-        try:
-            result = process.wait(timeout=max(0, expires - time.monotonic()))
-        except subprocess.TimeoutExpired:
-            raise LimitExceeded("Archive schema extraction exceeded the time limit.") from None
+        while True:
+            checkpoint()
+            remaining = expires - time.monotonic()
+            if remaining <= 0:
+                raise LimitExceeded("Archive schema extraction exceeded the time limit.")
+            try:
+                result = process.wait(timeout=min(0.1, remaining))
+                break
+            except subprocess.TimeoutExpired:
+                # The process has not exited. Check cancellation and wall time.
+                continue
         if result:
             raise ImportRejected("Archive could not be read. Check its format and tool version.")
     finally:
