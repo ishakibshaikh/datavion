@@ -15,6 +15,8 @@ import pytest
 
 from backend.archive import archive_schema
 from backend.archive_sandbox import ARCHIVE_ENV, isolated_archive_command
+from backend.errors import ImportRejected, LimitExceeded
+from backend.config import Limits
 from backend.config import Configuration
 
 
@@ -76,3 +78,29 @@ def test_real_namespace_blocks_host_files_and_loopback_network(tmp_path):
         f"Real sandbox denial probe failed (exit={completed.returncode}); "
         f"stderr tail={completed.stderr[-500:]!r}"
     )
+
+
+@pytest.mark.parametrize(("script", "archive_seconds", "archive_bytes", "error"), [
+    ("#!/bin/sh\\nwhile :; do printf 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; done\\n", 5, 128, LimitExceeded),
+    ("#!/bin/sh\\nexec /bin/sleep 20\\n", 1, 1024, LimitExceeded),
+    ("#!/bin/sh\\nexec /usr/bin/python3 -c 'bytearray(1 << 30)'\\n", 5, 1024, ImportRejected),
+])
+def test_real_sandbox_enforces_output_time_and_address_space(
+    tmp_path, script, archive_seconds, archive_bytes, error,
+):
+    archive, config = configured(tmp_path)
+    fake_restore = tmp_path / "pg_restore"
+    fake_restore.write_text(script)
+    fake_restore.chmod(0o700)
+    config.archive_tool = fake_restore
+    config.limits = Limits(archive_seconds=archive_seconds, archive_bytes=archive_bytes)
+    with pytest.raises(error):
+        archive_schema(archive, io.BytesIO(), config)
+
+
+def test_real_pg_restore_rejects_malformed_binary_archive(tmp_path):
+    _, config = configured(tmp_path)
+    malformed = tmp_path / "malformed.dump"
+    malformed.write_bytes(b"PGDMP" + b"malformed-native-archive")
+    with pytest.raises(ImportRejected, match="Archive could not be read"):
+        archive_schema(malformed, io.BytesIO(), config)
