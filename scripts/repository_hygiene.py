@@ -14,7 +14,7 @@ SECRET_PATTERNS = {
 }
 SYNTHETIC_SQL = {"samples/airline.sql", "tests/fixtures/banking.sql", "tests/fixtures/ecommerce.sql",
                  "tests/fixtures/dv201_postgresql.sql", "tests/fixtures/dv201_mysql.sql",
-                 "tests/fixtures/dv203_mariadb.sql", "integration/mysql_fixture.sql",
+                 "tests/fixtures/dv203_mariadb.sql", "tests/fixtures/dv203_sqlserver.sql", "integration/mysql_fixture.sql",
                  "integration/mariadb_fixture.sql"}
 DATABASE_EXTENSIONS = (".sqlite", ".sqlite3", ".db", ".dump", ".backup", ".bak", ".dmp", ".sql.gz")
 GENERATED_DIRECTORIES = {
