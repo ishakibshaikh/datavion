@@ -9,10 +9,11 @@ from io import StringIO
 from typing import BinaryIO
 
 from .canonical import parse_canonical
-from .canonical_scanner import SOURCE_BYTES, scan
+from .canonical_scanner import SOURCE_BYTES, Dialect, scan
 from .config import Limits
 from .errors import ImportRejected, LimitExceeded
 from .import_jobs import checkpoint
+from .insert_stream import InsertValues
 from .scanner import deadline_check
 
 CHUNK = 64 << 10
@@ -21,6 +22,21 @@ COPY_HEADER = re.compile(
     rf"COPY[ \t]+{NAME}(?:\.{NAME})?(?:[ \t]*\([ \t]*{NAME}(?:[ \t]*,[ \t]*{NAME})*[ \t]*\))?"
     r"[ \t]+FROM[ \t]+STDIN[ \t]*;[ \t]*\r?\n", re.I | re.ASCII,
 )
+
+INSERT_HEADER = re.compile(
+    rf"INSERT[ \t]+INTO[ \t]+{NAME}(?:\.{NAME})?(?:[ \t]*\([ \t]*{NAME}(?:[ \t]*,[ \t]*{NAME})*[ \t]*\))?"
+    r"[ \t]+VALUES[ \t]*(?=\()", re.I | re.ASCII,
+)
+
+
+def top_level_insert(prefix: str, header: str, dialect: Dialect, limits: Limits, deadline: float) -> bool:
+    probe = header + "(1); SELECT 0;"
+    previous, last = None, None
+    for statement in scan(prefix + probe, dialect, limits, deadline):
+        previous, last = last, statement
+    return (previous is not None and last is not None and previous.start == len(prefix)
+            and previous.issue is None and last.tokens[0].keyword == "SELECT"
+            and last.start == len(prefix) + len(header) + len("(1); "))
 
 
 @dataclass(frozen=True)
@@ -63,7 +79,7 @@ def restore_evidence(value, gaps: list[Gap], offsets: list[int], document_id: st
             restore_evidence(item, gaps, offsets, document_id, deadline)
 
 
-def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float):
+def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect: Dialect):
     decoder = getincrementaldecoder("utf-8-sig")()
     digest = sha256()
     retained = StringIO()
@@ -73,6 +89,7 @@ def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float)
     in_copy = continued = False
     trailing_escapes = 0
     previous_cr = False
+    insert = None
     try:
         while True:
             deadline_check(deadline)
@@ -91,6 +108,33 @@ def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float)
                 raise ImportRejected("SQL must be plain text.")
             digest.update(text.encode("utf-8"))
             complete = raw.endswith(b"\n")
+            if not continued and not complete and not in_copy and insert is None and text[:6].upper() == "INSERT":
+                header = INSERT_HEADER.match(text)
+                if header and top_level_insert(retained.getvalue(), header[0], dialect, limits, deadline):
+                    insert = InsertValues(mysql=dialect == "mysql")
+                    retained.write(header[0])
+                    retained_chars += len(header[0])
+                    retained_bytes += len(header[0].encode("utf-8"))
+                    text = text[header.end():]
+                    data_chars = data_lines = 0
+                    previous_cr = False
+            if insert is not None:
+                delimiter = insert.feed(text)
+                removed = text if delimiter is None else text[:delimiter]
+                data_chars += len(removed)
+                data_lines += removed.count("\r") + removed.count("\n") - removed.count("\r\n")
+                if previous_cr and removed.startswith("\n"):
+                    data_lines -= 1
+                previous_cr = removed.endswith("\r")
+                if delimiter is None:
+                    continue
+                text = text[delimiter:]
+                if not complete or text[1:].strip(" \t\r\n"):
+                    raise ImportRejected("A streamed INSERT must end on its own line.")
+                prior = gaps[-1] if gaps else Gap(0, 0, 0)
+                gaps.append(Gap(retained_chars, data_chars + prior.characters, data_lines + prior.lines))
+                retained_bytes += len(text.encode("utf-8")) - len(raw)
+                insert = None
             if in_copy:
                 if not continued and raw in (b"\\.\n", b"\\.\r\n", b"\\."):
                     prior = gaps[-1] if gaps else Gap(0, 0, 0)
@@ -113,7 +157,7 @@ def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float)
                     if complete:
                         trailing_escapes = 0
                     continue
-            elif not continued and complete and text[:5].upper() == "COPY " and top_level_copy(
+            elif dialect == "postgresql" and not continued and complete and text[:5].upper() == "COPY " and top_level_copy(
                 retained.getvalue(), text, limits, deadline,
             ):
                 in_copy = True
@@ -130,9 +174,15 @@ def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float)
 
     if in_copy:
         raise ImportRejected("Unterminated PostgreSQL COPY data block.")
-    result = parse_canonical(retained.getvalue(), "postgresql", limits, deadline)
+    if insert is not None:
+        raise ImportRejected("Unterminated streamed INSERT VALUES statement.")
+    result = parse_canonical(retained.getvalue(), dialect, limits, deadline)
     if gaps:
         document_id = digest.hexdigest()
         restore_evidence(result, gaps, [gap.offset for gap in gaps], document_id, deadline)
         result["source_document"]["id"] = document_id
     return result
+
+
+def read_postgres_copy_stream(stream: BinaryIO, limits: Limits, deadline: float):
+    return read_data_stream(stream, limits, deadline, "postgresql")
