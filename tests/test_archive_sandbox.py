@@ -157,6 +157,6 @@ def test_archive_cancellation_terminates_full_process_group(tmp_path, monkeypatc
         raise ImportCancelled("Import was cancelled.")
     monkeypatch.setattr(archive, "checkpoint", cancelled)
     with pytest.raises(ImportCancelled):
-        archive.archive_schema(source, io.BytesIO(), Configuration(tmp_path))
+        archive.archive_schema(source, io.BytesIO(), Configuration(tmp_path, archive_tool=tmp_path / "pg_restore"))
     assert killed == [(48151, signal.SIGKILL)]
     assert fake.stdout.closed
