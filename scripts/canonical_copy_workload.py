@@ -19,7 +19,6 @@ from backend.main import create_app
 HEADER = b"CREATE TABLE fixture(id text);\nCOPY fixture FROM stdin;\n"
 FOOTER = b"\\.\nALTER TABLE fixture ADD CONSTRAINT fixture_check CHECK (id <> '');\n"
 ROW = b"x" * 4095 + b"\n"
-ROWS = 2304
 
 
 def temporary_bytes(directory: Path) -> int:
@@ -42,17 +41,19 @@ def temporary_bytes(directory: Path) -> int:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gzip", action="store_true")
+    parser.add_argument("--mib", type=int, choices=(8, 9, 32, 128), default=9)
     parser.add_argument("--schema", action="store_true")
     args = parser.parse_args()
     import resource
 
+    rows = args.mib * 256
     if args.schema:
         raw = b"CREATE TABLE t0(id int PRIMARY KEY);\n" + b"".join(
             f"CREATE TABLE t{i}(id int PRIMARY KEY, prior int REFERENCES t{i - 1}(id));\n".encode()
             for i in range(1, 300)
         )
     else:
-        raw = HEADER + ROW * ROWS + FOOTER
+        raw = HEADER + ROW * rows + FOOTER
     wire = gzip.compress(raw, mtime=0) if args.gzip else raw
     filename = ("schema" if args.schema else "copy") + (".sql.gz" if args.gzip else ".sql")
     samples, peaks, stages, stored = [], [], [], []
@@ -101,7 +102,7 @@ def main():
             stored.append((storage / "projects.sqlite").stat().st_size)
             stages.append(local_peak)
     print(json.dumps({"mode": filename, "platform": platform.platform(), "python": platform.python_version(),
-                      "decoded_bytes": len(raw), "upload_bytes": len(wire), "rows": 0 if args.schema else ROWS,
+                      "decoded_bytes": len(raw), "upload_bytes": len(wire), "rows": 0 if args.schema else rows,
                       "median_seconds": round(median(samples), 4), "range_seconds": [min(samples), max(samples)],
                       "median_mib_per_second": round(len(raw) / (1 << 20) / median(samples), 3),
                       "peak_python_bytes": max(peaks), "rss_high_water_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,

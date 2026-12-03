@@ -123,3 +123,37 @@ def test_quoted_qualified_copy_upload(client):
     span = result["objects"][0]["constraints"][0]["evidence"]["span"]
     assert span["start_offset"] == raw.decode().index("CHECK")
     assert span["start_line"] == 2305
+
+
+def test_multiline_quoted_copy_matches_canonical_spans():
+    sql = ('CREATE TABLE "Wide" ("I" text);\r\n'
+           'COPY "Wide"\r\n   ("I")\r\nFROM stdin;\r\n'
+           'é\r\n\\.\r\nALTER TABLE "Wide" ADD CHECK ("I" <> \'\');\r\n')
+    raw = sql.encode()
+    assert read_postgres_copy_stream(BytesIO(raw), Limits(), None) == parse_canonical(sql, "postgresql", Limits())
+
+
+def test_unsupported_copy_csv_cannot_swallow_following_sql():
+    sql = 'CREATE TABLE t(i text);\nCOPY t FROM stdin WITH (FORMAT csv);\nCREATE TABLE second(i int);\n'
+    with pytest.raises(ImportRejected, match="Unsupported PostgreSQL COPY"):
+        read_postgres_copy_stream(BytesIO(sql.encode()), Limits(), None)
+
+
+def test_copy_expanded_and_retained_limits_use_distinct_byte_counts(monkeypatch):
+    retained = HEADER + FOOTER
+    raw = HEADER + "é\r\n".encode() * 20 + FOOTER
+    monkeypatch.setattr(copy_stream, "SOURCE_BYTES", len(retained))
+    result = read_postgres_copy_stream(BytesIO(raw), Limits(expanded_bytes=len(raw)), None)
+    assert result["source_document"]["id"] == sha256(raw).hexdigest()
+    span = result["objects"][0]["constraints"][0]["evidence"]["span"]
+    decoded = raw.decode()
+    first = decoded.index("CONSTRAINT")
+    last = decoded.index(");", first) + 1
+    assert (span["start_offset"], span["end_offset"]) == (first, last)
+    assert (span["start_line"], span["end_line"]) == (24, 24)
+    assert (span["start_column"], span["end_column"]) == (27, 27 + last - first)
+    with pytest.raises(LimitExceeded, match="Expanded SQL"):
+        read_postgres_copy_stream(BytesIO(raw), Limits(expanded_bytes=len(raw) - 1), None)
+    monkeypatch.setattr(copy_stream, "SOURCE_BYTES", len(retained) - 1)
+    with pytest.raises(LimitExceeded, match="Canonical SQL"):
+        read_postgres_copy_stream(BytesIO(raw), Limits(), None)

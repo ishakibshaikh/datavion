@@ -22,8 +22,8 @@ CHUNK = 64 << 10
 NAME = r"[a-zA-Z_][a-zA-Z_0-9$]*"
 PG_NAME = rf"(?:{NAME}|\"(?:\"\"|[^\"\r\n])+\")"
 COPY_HEADER = re.compile(
-    rf"[ \t]*COPY[ \t]+{PG_NAME}(?:[ \t]*\.[ \t]*{PG_NAME})?(?:[ \t]*\([ \t]*{PG_NAME}(?:[ \t]*,[ \t]*{PG_NAME})*[ \t]*\))?"
-    r"[ \t]+FROM[ \t]+STDIN[ \t]*;[ \t]*\r?\n", re.I | re.ASCII,
+    rf"[ \t]*COPY\s+{PG_NAME}(?:\s*\.\s*{PG_NAME})?(?:\s*\(\s*{PG_NAME}(?:\s*,\s*{PG_NAME})*\s*\))?"
+    r"\s+FROM\s+STDIN\s*;[ \t]*\r?\n", re.I | re.ASCII,
 )
 
 INSERT_HEADER = re.compile(
@@ -72,6 +72,7 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
     trailing_escapes = 0
     previous_cr = False
     insert = None
+    copy_header = ""
     try:
         while True:
             deadline_check(deadline)
@@ -91,6 +92,18 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
             digest.update(text.encode("utf-8"))
             complete = raw.endswith(b"\n")
             copy_marker = False
+            if dialect == "postgresql" and not in_copy and insert is None and (
+                copy_header or not continued and boundaries.accepts_data_header and re.match(r"[ \t]*COPY\b", text, re.I)
+            ):
+                text = copy_header + text
+                if len(text) > 4096:
+                    raise LimitExceeded("PostgreSQL COPY header exceeds the streaming limit.")
+                if not complete or not text.rstrip().endswith(";"):
+                    copy_header = text
+                    continue
+                copy_header = ""
+                if not COPY_HEADER.fullmatch(text) and re.search(r"\bFROM\s+STDIN\b", text, re.I):
+                    raise ImportRejected("Unsupported PostgreSQL COPY FROM STDIN format.")
             candidate = not complete or not text.rstrip().endswith(";")
             if not continued and candidate and not in_copy and insert is None and text[:6].upper() == "INSERT":
                 header = INSERT_HEADER.match(text)
@@ -158,6 +171,8 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
     except UnicodeError:
         raise ImportRejected("SQL must be UTF-8 text.") from None
 
+    if copy_header:
+        raise ImportRejected("Unterminated PostgreSQL COPY header.")
     if in_copy:
         raise ImportRejected("Unterminated PostgreSQL COPY data block.")
     if insert is not None:
