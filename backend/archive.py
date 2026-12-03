@@ -1,5 +1,7 @@
 """Opt-in, bounded native PostgreSQL schema extraction."""
 
+import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -70,10 +72,24 @@ def archive_schema(path: Path, output: BinaryIO, config: Configuration) -> None:
             raise ImportRejected("Archive could not be read. Check its format and tool version.")
     finally:
         if process.poll() is None:
-            process.kill()
+            # Popen(start_new_session=True) owns a dedicated process group.
+            # Kill its entire group, not just bwrap: a child holding stdout
+            # open would otherwise keep the reader thread blocked on join().
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except (AttributeError, OSError):
+                # Mock processes have no pid; on platforms without killpg the
+                # sandbox never launches because command validation fails.
+                process.kill()
             process.wait()
         if reader.ident is not None:
-            reader.join()
+            reader.join(timeout=2)
+            if reader.is_alive():
+                # Never acknowledge cancellation or commit while output
+                # draining is still running; retain a bounded shutdown wait.
+                raise ImportRejected("Native archive cleanup could not be confirmed.")
         process.stdout.close()
 
 
