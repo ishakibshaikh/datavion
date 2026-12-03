@@ -102,7 +102,7 @@ def test_native_archive_tool_uses_bounded_schema_only_command(tmp_path, monkeypa
     monkeypatch.setattr(archive_adapter, "isolated_archive_command",
                         lambda path, config: [str(launcher), "--unshare-all", "--",
                                               str(tool), "--schema-only", str(path)])
-    config = Configuration(tmp_path, limits=Limits(archive_bytes=128), archive_tool=tool,
+    config = Configuration(tmp_path, limits=Limits(archive_bytes=128, archive_seconds=1), archive_tool=tool,
                            archive_sandbox=launcher)
     archive = tmp_path / "fixed-upload"
     archive.write_bytes(b"PGDMP")
