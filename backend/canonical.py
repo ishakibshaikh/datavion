@@ -1,4 +1,4 @@
-"""Conservative PostgreSQL/MySQL metadata extraction and deferred resolution."""
+"""Conservative PostgreSQL/MySQL/MariaDB schema-only metadata extraction and deferred resolution."""
 
 import json
 from collections import defaultdict
@@ -173,7 +173,7 @@ class CanonicalParser:
         if not tokens:
             return
         first = word(tokens, 0)
-        if first == "USE" and self.dialect == "mysql":
+        if first == "USE" and self.dialect in {"mysql", "mariadb"}:
             parts, end = name_at(tokens, 1, self.dialect)
             if len(parts) == 1:
                 self.path = (parts[0]["value"],)
@@ -220,7 +220,7 @@ class CanonicalParser:
         if [word(tokens, index + j) for j in range(3)] == ["IF", "NOT", "EXISTS"]:
             index += 3
         parts, end = name_at(tokens, index, self.dialect)
-        if kind in {"SCHEMA", "DATABASE"} and (kind == "SCHEMA" or self.dialect == "mysql"):
+        if kind in {"SCHEMA", "DATABASE"} and (kind == "SCHEMA" or self.dialect in {"mysql", "mariadb"}):
             if len(parts) == 1 and parts[0]["value"].upper() != "AUTHORIZATION":
                 name = parts[0]["value"]
                 if name in self.namespaces:
@@ -231,7 +231,7 @@ class CanonicalParser:
                 if end < len(tokens) and not symbol(tokens, end, ";"):
                     self.diagnostic("partial_extraction", "Namespace suffix was retained without interpretation.", statement)
                 return
-        if kind not in KINDS or self.dialect == "mysql" and kind in {"MATERIALIZED VIEW", "SEQUENCE"}:
+        if kind not in KINDS or self.dialect in {"mysql", "mariadb"} and kind in {"MATERIALIZED VIEW", "SEQUENCE"}:
             self.diagnostic("unsupported_construct", "CREATE construct is outside the supported subset.", statement)
             return
         if not parts or len(parts) > (3 if self.dialect == "postgresql" else 2):
@@ -282,7 +282,7 @@ class CanonicalParser:
         self.objects[key] = obj
         self.registry[catalog, namespace, identity["name"]].append(obj)
         self.unqualified[catalog, identity["name"]].append(obj)
-        if self.dialect == "mysql":
+        if self.dialect in {"mysql", "mariadb"}:
             spelling_key = (catalog, namespace.casefold() if namespace else None, identity["name"].casefold())
             variants = self.mysql_spellings[spelling_key]
             if variants and identity["name"] not in variants:
@@ -340,7 +340,7 @@ class CanonicalParser:
                 self.diagnostic("malformed_statement", "Routine parameter lacks a type.", statement)
                 return None
             name = None
-            if len(item) > 1 and (self.dialect == "mysql" or
+            if len(item) > 1 and (self.dialect in {"mysql", "mariadb"} or
                     word(item, 0) not in TYPES and item[1].kind in {"word", "quoted"}
                     and word(item, 1) != "DEFAULT"):
                 name = identifier(item[0], self.dialect)
@@ -392,7 +392,7 @@ class CanonicalParser:
                 else:
                     self.query_refs(obj, statement, part.tokens)
                     self.routine_candidates(obj, statement, part.tokens)
-        elif self.dialect == "mysql" and remaining:
+        elif self.dialect in {"mysql", "mariadb"} and remaining:
             obj.attributes["body_evidence"] = self.evidence(statement, remaining)
             self.query_refs(obj, statement, remaining)
             self.routine_candidates(obj, statement, remaining)
@@ -703,7 +703,7 @@ class CanonicalParser:
                   "source_document": {"id": self.document_id, "offset_unit": "decoded_character"},
                   "namespaces": list(self.namespaces.values()), "diagnostics": self.diagnostics,
                   "references": references,
-                  "mysql_identifier_case_mode": "unknown" if self.dialect == "mysql" else None}
+                  "mysql_identifier_case_mode": "unknown" if self.dialect in {"mysql", "mariadb"} else None}
         # Measure records separately to avoid allocating the complete serialized project.
         # Default JSON encoding is ASCII, so len() measures the encoded byte count.
         total = 2

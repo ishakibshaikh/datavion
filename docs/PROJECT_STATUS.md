@@ -1,13 +1,18 @@
 # Datavion project status
 
-## Active engineering checkpoint — DV-202S (2026-12-03)
+## Active engineering checkpoint — DV-203 (2026-12-03)
 
-- **Task / PR:** [DV-202S draft PR #15](https://github.com/ishakibshaikh/datavion/pull/15), branch `feature/dv-202s-native-archive-isolation`; not merged into `develop`.
-- **Last executable commit:** `ef3bdf7a8e41d519547f42c026aedb60b8cfd6a2`. A subsequent documentation-only checkpoint commit may advance branch HEAD.
-- **Acceptance evidence:** [Application CI 47164506497](https://github.com/ishakibshaikh/datavion/actions/runs/47164506497) and [Security 47164506584](https://github.com/ishakibshaikh/datavion/actions/runs/47164506584), both successful on the executable commit. 229 backend tests (94% coverage, strict DV-401 xfail), 21 browser regressions, 5 PostgreSQL live catalog, 10 real Linux sandbox, 4 MySQL live catalog and two real live-browser cases plus case/timeout exercises.
-- **Fix validated:** native archive HTTP cancellation now kills the complete private process group and bounds stdout-reader cleanup. Controlled real bubblewrap/pg_restore custom/tar schema-only upload, isolation, output, time, memory and descendant-cleanup tests passed in CI.
-- **Remaining limits:** native import disabled by default; Linux host and archive/tool compatibility outside verified CI runner not certified; Windows/macOS unsupported; CPU/FD/PID/disk adversarial enforcement and public/multi-tenant deployment not certified. No secret/customer archives were tested.
-- **Next action:** inspect successful mandatory checks on final documentation-only HEAD, confirm the PR readiness state, then request owner review/merge approval. **Do not merge automatically, enable native conversion by default, or begin DV-203.** See [DV-202S verification](verification/DV-202S.md).
+- **Merged baseline:** DV-202S [PR #15](https://github.com/ishakibshaikh/datavion/pull/15) merged into `develop` at `71ece793794ade45086deee224b4a43e9b8f2c4c`. Native archive import remains disabled by default; Linux-only limits unchanged.
+- **Assignment / PR:** DV-203 first, bounded MariaDB schema-only offline SQL dump increment on `feature/dv-203-mariadb-schema-dumps`, [PR #16](https://github.com/ishakibshaikh/datavion/pull/16). This does not close full DV-203.
+- **Last executable SHA:** `01db373d153c492dc08c8dbebbdaf6d8bfc17c13`; [Application CI 47168818584](https://github.com/ishakibshaikh/datavion/actions/runs/47168818584) and [Security 47168818683](https://github.com/ishakibshaikh/datavion/actions/runs/47168818683) both **passed**. 237 backend tests (94% coverage, strict DV-401 xfail); 21 browser regressions; 2 real MariaDB 11.4.14 generated schema-dump checks; existing live PostgreSQL/MySQL suites, frontend, lint and security/audits all green.
+- **Accepted scope:** explicit `mariadb` dialect for offline `.sql`/`.sql.gz` with distinct metadata identities and conservative MySQL-family parsing, schema evidence, foreign-key and gzip tests. Executable comments diagnosed, never executed; data rows not imported. Real dump verification is fixture-specific.
+- **Excluded / future:** no MariaDB live connector, generalized MariaDB-version claims, SQL Server, Oracle or expanded SQLite canonical support. Local-only deployment and native archive restrictions remain. [DV-203 verification](verification/DV-203.md).
+- **Next step:** confirm mandatory checks on the final documentation-only HEAD, then request owner review of this first compatibility increment. **Do not auto-merge, change `main`, deploy or claim the full DV-203 milestone is complete.**
+
+## Completed engineering checkpoint — DV-202S (2026-12-03)
+
+- **Merged:** [PR #15](https://github.com/ishakibshaikh/datavion/pull/15) into `develop` at `71ece793794ade45086deee224b4a43e9b8f2c4c`. Reviewed executable `ef3bdf7a8e41d519547f42c026aedb60b8cfd6a2` and passing [Application CI 47164506497](https://github.com/ishakibshaikh/datavion/actions/runs/47164506497), [Security 47164506584](https://github.com/ishakibshaikh/datavion/actions/runs/47164506584).
+- **Scope:** default-disabled Linux bubblewrap native archive parsing with real custom/tar archive isolation and cancellation tests, bounded resources, schema-only extraction and process-group cleanup. Unsupported Windows/macOS and broader Linux-host, CPU/FD/PID/disk, production and public/multi-tenant guarantees remain excluded. See [DV-202S verification](verification/DV-202S.md).
 
 ## Current execution checkpoint — 2026-12-03
 
