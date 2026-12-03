@@ -88,3 +88,5 @@ DV-202A passed verification for bounded file dispatch and request-bound tracked 
 DV-202B PR #12 adds and verifies direct PostgreSQL canonical catalog mapping on PostgreSQL 16.13. MySQL 8.4.13 loopback, PostgreSQL pinned TLS, and tracked connector forms are verified in the draft. Remaining acceptance gates are recorded in the verification report. [Verification](verification/DV-202B.md)
 
 DV-202B local-only acceptance passed in PR #12. Remote MySQL TLS is deferred. PostgreSQL approved pinned TLS remains verified. The overall DV-202 work still tracks its separate workload and native archive milestones.
+
+DV-202C draft PR #13 contains incremental canonical input decoding and baseline measurements under the existing cap. Data skipping during scanning and larger canonical workloads remain open. [Streaming verification](verification/DV-202C.md)
