@@ -31,7 +31,7 @@ def test_archive_plan_is_namespaced_readonly_and_resource_bounded(tmp_path, monk
     archive, config = fixture(tmp_path, monkeypatch)
     command = archive_sandbox.isolated_archive_command(archive, config)
     assert command[0] == str(config.archive_sandbox)
-    for required in ("--unshare-all", "--die-with-parent", "--new-session",
+    for required in ("--unshare-all", "--die-with-parent",
                      "--clearenv", "--ro-bind", "--proc", "--dev", "--tmpfs", "--chdir"):
         assert required in command
     assert ("--ro-bind", str(archive), "/sandbox/input.archive") == tuple(
@@ -43,6 +43,7 @@ def test_archive_plan_is_namespaced_readonly_and_resource_bounded(tmp_path, monk
     assert "--as=536870912" in command and "--cpu=7" in command and "--nofile=64" in command
     assert command[-5:] == ["--schema-only", "--no-owner", "--no-privileges",
                             "--file=-", "/sandbox/input.archive"]
+    assert "--new-session" not in command
     assert "--bind" not in command and "--share-net" not in command
     assert "/home" not in command and "--bind" not in command
     assert archive_sandbox.ARCHIVE_ENV == {
@@ -131,3 +132,31 @@ def test_archive_cancellation_checkpoint_kills_native_sandbox(tmp_path, monkeypa
         archive.archive_schema(file, io.BytesIO(), Configuration(tmp_path, archive_tool=tool))
     assert process.killed
     assert process.stdout.closed
+
+
+def test_archive_cancellation_terminates_full_process_group(tmp_path, monkeypatch):
+    import io
+    import signal
+    from types import SimpleNamespace
+
+    from backend import archive
+    from backend.errors import ImportCancelled
+
+    source = tmp_path / "fixture.dump"
+    source.write_bytes(b"PGDMP")
+    fake = SimpleNamespace(stdout=io.BytesIO(b"CREATE TABLE a(id int);"), code=None, pid=48151)
+    fake.poll = lambda: fake.code
+    fake.wait = lambda timeout=None: setattr(fake, "code", 0) or 0
+    fake.kill = lambda: pytest.fail("Killed only the launcher instead of its process group")
+    monkeypatch.setattr(archive, "isolated_archive_command", lambda *_: ["bwrap", "--"])
+    monkeypatch.setattr(archive.subprocess, "Popen", lambda *_a, **_k: fake)
+    killed = []
+    monkeypatch.setattr(archive.os, "killpg", lambda pid, signum: killed.append((pid, signum)))
+
+    def cancelled():
+        raise ImportCancelled("Import was cancelled.")
+    monkeypatch.setattr(archive, "checkpoint", cancelled)
+    with pytest.raises(ImportCancelled):
+        archive.archive_schema(source, io.BytesIO(), Configuration(tmp_path))
+    assert killed == [(48151, signal.SIGKILL)]
+    assert fake.stdout.closed
