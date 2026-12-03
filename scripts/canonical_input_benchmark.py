@@ -82,7 +82,7 @@ def main():
             print(json.dumps({"platform": platform.platform(), "python": platform.python_version(),
                               "compressed": compressed, "decoded_bytes": size, "file_bytes": path.stat().st_size,
                               "baseline": measure(path, compressed, legacy, size),
-                              "incremental": measure(path, compressed, reader, size)}))
+                              "incremental": measure(path, compressed, incremental, size)}))
 
 
 if __name__ == "__main__":
