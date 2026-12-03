@@ -53,6 +53,10 @@ jobs:
             --cov-report=term-missing --cov-report=xml:ci-reports/coverage.xml
       - name: Measure bounded canonical input preparation
         run: .venv/bin/python -m scripts.canonical_input_benchmark --mib 1
+      - name: Measure real streamed COPY uploads
+        run: |
+          .venv/bin/python -m scripts.canonical_copy_workload
+          .venv/bin/python -m scripts.canonical_copy_workload --gzip
       - name: Summarize backend verification
         if: ${{ !cancelled() && hashFiles('ci-reports/backend.xml') != '' && hashFiles('ci-reports/coverage.xml') != '' }}
         run: .venv/bin/python scripts/ci_summary.py coverage ci-reports >> "$GITHUB_STEP_SUMMARY"

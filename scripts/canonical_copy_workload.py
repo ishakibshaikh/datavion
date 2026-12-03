@@ -1,0 +1,103 @@
+"""Measure a synthetic 9 MiB canonical COPY upload through the real ASGI app."""
+
+import argparse
+import gzip
+import json
+import os
+import platform
+import tempfile
+import tracemalloc
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+
+from fastapi.testclient import TestClient
+
+from backend.config import Configuration
+from backend.main import create_app
+
+HEADER = b"CREATE TABLE fixture(id text);\nCOPY fixture FROM stdin;\n"
+FOOTER = b"\\.\nALTER TABLE fixture ADD CONSTRAINT fixture_check CHECK (id <> '');\n"
+ROW = b"x" * 4095 + b"\n"
+ROWS = 2304
+
+
+def temporary_bytes(directory: Path) -> int:
+    entries = {}
+    for path in Path("/proc/self/fd").iterdir():
+        try:
+            target = os.readlink(path)
+            if target.startswith(str(directory) + "/"):
+                info = path.stat()
+                entries[(info.st_dev, info.st_ino)] = info.st_size
+        except FileNotFoundError:
+            continue
+    for path in directory.rglob("*"):
+        if path.is_file():
+            info = path.stat()
+            entries[(info.st_dev, info.st_ino)] = info.st_size
+    return sum(entries.values())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gzip", action="store_true")
+    args = parser.parse_args()
+    import resource
+
+    raw = HEADER + ROW * ROWS + FOOTER
+    wire = gzip.compress(raw, mtime=0) if args.gzip else raw
+    filename = "fixture.sql.gz" if args.gzip else "fixture.sql"
+    samples, peaks, stages, stored = [], [], [], []
+    with tempfile.TemporaryDirectory() as root:
+        root_path = Path(root)
+        for run in range(3):
+            staging = root_path / f"tmp-{run}"
+            staging.mkdir()
+            storage = root_path / f"db-{run}"
+            app = create_app(Configuration(storage))
+            service = app.state.services.ingestion
+            reader = service.read
+            local_peak = 0
+
+            def measured_read(*args, **kwargs):
+                nonlocal local_peak
+                # Both the request spool and completed private staging file
+                # can be present immediately before source analysis.
+                local_peak = max(local_peak, temporary_bytes(staging))
+                return reader(*args, **kwargs)
+
+            service.read = measured_read
+            previous = tempfile.tempdir
+            tempfile.tempdir = str(staging)
+            try:
+                with TestClient(app, base_url="http://127.0.0.1") as client:
+                    tracemalloc.start()
+                    started = perf_counter()
+                    try:
+                        response = client.post("/api/import", params={"dialect": "postgresql"},
+                                               files={"file": (filename, wire)})
+                        samples.append(perf_counter() - started)
+                        peaks.append(tracemalloc.get_traced_memory()[1])
+                    finally:
+                        tracemalloc.stop()
+                    assert response.status_code == 200, response.text[:200]
+                    project = response.json()
+                    assert project["objects"][0]["constraints"][0]["kind"] == "check"
+                    assert client.get("/api/projects/" + project["id"]).status_code == 200
+                assert temporary_bytes(staging) == 0
+            finally:
+                tempfile.tempdir = previous
+            stored.append((storage / "projects.sqlite").stat().st_size)
+            stages.append(local_peak)
+    print(json.dumps({"mode": filename, "platform": platform.platform(), "python": platform.python_version(),
+                      "decoded_bytes": len(raw), "upload_bytes": len(wire), "rows": ROWS,
+                      "median_seconds": round(median(samples), 4), "range_seconds": [min(samples), max(samples)],
+                      "median_mib_per_second": round(len(raw) / (1 << 20) / median(samples), 3),
+                      "peak_python_bytes": max(peaks), "rss_high_water_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                      "temporary_bytes_before_parse": max(stages), "sqlite_file_bytes": max(stored),
+                      "metadata_json_bytes": len(json.dumps(project).encode())}))
+
+
+if __name__ == "__main__":
+    main()
