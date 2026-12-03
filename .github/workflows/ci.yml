@@ -62,6 +62,7 @@ jobs:
             .venv/bin/python -m scripts.canonical_copy_workload --mib "$size"
             .venv/bin/python -m scripts.canonical_copy_workload --mib "$size" --gzip
           done
+          .venv/bin/python -m scripts.canonical_copy_workload --mib 8 --concurrent
       - name: Measure tracked COPY cancellation
         run: .venv/bin/python -m pytest -q -s tests/test_postgres_copy_stream.py -k cancel
       - name: Summarize backend verification

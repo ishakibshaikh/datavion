@@ -7,8 +7,10 @@ import os
 import platform
 import tempfile
 import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
+from threading import Barrier, Event
 from time import perf_counter
 
 from fastapi.testclient import TestClient
@@ -38,11 +40,59 @@ def temporary_bytes(directory: Path) -> int:
     return sum(entries.values())
 
 
+def measure_overlap(raw: bytes) -> None:
+    """Hold two real requests at staging and observe their combined footprint."""
+    arrived = Barrier(2)
+    sampled = Event()
+    release = Event()
+    readings = []
+    with tempfile.TemporaryDirectory() as root:
+        path = Path(root)
+        staging = path / "tmp"
+        staging.mkdir()
+        app = create_app(Configuration(path / "storage"))
+        service = app.state.services.ingestion
+        reader = service.read
+
+        def measure_read(*args, **kwargs):
+            index = arrived.wait(timeout=15)
+            if index == 0:
+                readings.append(temporary_bytes(staging))
+                sampled.set()
+            assert release.wait(15)
+            return reader(*args, **kwargs)
+
+        def submit(client):
+            return client.post("/api/import", params={"dialect": "postgresql"},
+                               files={"file": ("overlap.sql", raw)})
+
+        service.read = measure_read
+        previous = tempfile.tempdir
+        tempfile.tempdir = str(staging)
+        try:
+            with TestClient(app, base_url="http://127.0.0.1") as client, ThreadPoolExecutor(max_workers=2) as workers:
+                uploads = [workers.submit(submit, client) for _ in range(2)]
+                try:
+                    assert sampled.wait(15)
+                    throttle = submit(client)
+                    assert throttle.status_code == 503
+                finally:
+                    release.set()
+                assert all(upload.result(timeout=20).status_code == 200 for upload in uploads)
+                assert len(client.get("/api/projects").json()) == 2
+            assert temporary_bytes(staging) == 0
+        finally:
+            tempfile.tempdir = previous
+    print(json.dumps({"mode": "two-import overlap", "decoded_bytes_per_import": len(raw),
+                      "observed_temp_bytes": readings[0], "third_import_status": throttle.status_code}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gzip", action="store_true")
     parser.add_argument("--mib", type=int, choices=(8, 9, 32, 128), default=9)
     parser.add_argument("--schema", action="store_true")
+    parser.add_argument("--concurrent", action="store_true")
     args = parser.parse_args()
     import resource
 
@@ -54,6 +104,9 @@ def main():
         )
     else:
         raw = HEADER + ROW * rows + FOOTER
+    if args.concurrent:
+        measure_overlap(raw)
+        return
     wire = gzip.compress(raw, mtime=0) if args.gzip else raw
     filename = ("schema" if args.schema else "copy") + (".sql.gz" if args.gzip else ".sql")
     samples, peaks, stages, stored = [], [], [], []
