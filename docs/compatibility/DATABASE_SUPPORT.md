@@ -28,3 +28,5 @@ DV-202B verified the legacy-output PostgreSQL loopback connector against Postgre
 The final DV-202B matrix exercises MySQL 8.4.13 mode 0 and mode 1, catalog routine and trigger access, and the isolated browser path. PostgreSQL 16.13 also has a production-bundle browser case. [Connector verification](../verification/DV-202B.md)
 
 Canonical PostgreSQL default-text COPY and conservative PostgreSQL/MySQL INSERT VALUES streaming cases passed above 8 MiB. This is fixture-backed compatibility for the documented forms. The retained schema ceiling stays at 8 MiB. [Streaming forms and limitations](../architecture/STREAMING_INGESTION.md)
+
+The quoted, qualified PostgreSQL COPY API fixture passed above 8 MiB. The plain and gzip default-text COPY workloads passed at the 8, 32 and 128 MiB bands. These claims apply to the tested forms and fixtures. [Verification](../verification/DV-202C.md)

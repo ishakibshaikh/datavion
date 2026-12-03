@@ -4,11 +4,11 @@ Explicit PostgreSQL and MySQL imports use a bounded data framer before canonical
 
 ## Supported streaming forms
 
-- PostgreSQL default text COPY with an unquoted table name, optional unquoted column list and a complete FROM STDIN header at the start of a physical line. The end marker is a standalone backslash-dot line. CSV, quoted names, custom clauses and escaped physical record endings are outside this path.
+- PostgreSQL default text COPY with quoted or unquoted, optionally schema-qualified names, optional column lists, and single-line or bounded multiline headers. CSV, custom clauses and escaped physical record endings are outside the supported path. The end marker is a standalone backslash-dot line.
 - PostgreSQL and MySQL top-level INSERT INTO with unquoted names and a VALUES list. This covers long or multiline dump-style statements with numeric, null, boolean, default and quoted values. The state machine carries string and escape state across chunks. Streaming candidates must end at a line boundary. Complex expressions, conflict clauses, alternate client delimiter terminators and unsupported literal forms do not receive expanded streaming compatibility.
-- The existing canonical lexer verifies top-level scope before skipping. Text inside schema definitions, dollar-quoted bodies or comments is not treated as a data statement.
+- A resumable boundary tracker checks top-level scope without rescanning retained text. It carries quoting, escapes, nested PostgreSQL comments, dollar-quoted bodies and MySQL delimiter state across input chunks. Unusually long dollar tags disable data skipping and retain the bounded canonical parser behavior.
 
-Skipped runs are tracked as cumulative character and line deltas. Retained schema is parsed with the existing lexer and semantic parser. Span offsets, line numbers and document IDs are restored to the original stream. The scanner still buffers contiguous retained SQL under the existing 8 MiB limit. This supports data-heavy inputs above 8 MiB while preserving schema complexity limits, but does not yet provide one resumable lexer for every schema and data construct.
+Skipped runs are tracked as cumulative character and line deltas. Retained schema is parsed with the existing lexer and semantic parser. Span offsets, line numbers and document IDs are restored to the original stream. The scanner still buffers contiguous retained SQL under the existing 8 MiB limit. This supports measured data-heavy inputs up to the 128 MiB fixture band while preserving schema complexity limits. The canonical tokenizer still consumes contiguous retained SQL and has its own lexical loop. Replacing both loops with one resumable framing authority remains open.
 
 The existing job lifecycle reports decoded bytes and checks cancellation at bounded reads. The tracked COPY test verifies cleanup before terminal cancellation and no partial project persistence. Multipart staging is unchanged.
 
