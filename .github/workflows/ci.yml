@@ -183,7 +183,7 @@ jobs:
     needs: frontend
     name: PostgreSQL live catalog
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16.13-bookworm
@@ -246,7 +246,10 @@ jobs:
           name: frontend-dist
           path: frontend/dist
       - name: Install Playwright Chromium
-        run: python -m playwright install --with-deps chromium
+        # The regular browser job runs the full OS-dependency installer. Avoid a
+        # second apt dist-upgrade here: it exhausted the previous 8-minute
+        # PostgreSQL job timeout before the live browser test could start.
+        run: python -m playwright install chromium
       - name: Test browser against the live catalog
         env:
           DV_LIVE_BROWSER_PORT: ${{ job.services.postgres.ports[5432] }}
