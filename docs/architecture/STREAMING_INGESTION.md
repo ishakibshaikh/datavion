@@ -7,3 +7,9 @@ This increment decodes and hashes fixed-size chunks under the existing 8 MiB can
 From a Windows CMD virtual environment, run `python -m scripts.canonical_input_benchmark --mib 1` or substitute 8 to measure bounded input preparation. The comparison reproduces the old bytearray and source-constructor path against the incremental reader. It generates a deterministic ASCII COPY-shaped fixture, runs three repeats for each method, and reports wall time and traced Python allocations. It does not measure end-to-end API upload, cancellation, process RSS, or SQLite growth.
 
 The architectural dependency for larger streaming is a scanner that checkpoints between chunks and a source representation that retains original offsets and line/column coordinates while releasing skipped data. The parser currently requests statement text and constraint excerpts after scanning. A streaming migration must replace those random accesses with bounded retained evidence or an equivalent source-access contract before raising any limit.
+
+## Retained statement evidence
+
+Canonical registration now captures object SQL and its span while the statement is available. It retains only capped constraint excerpts for rule summaries. A deferred ALTER TABLE carries its own statement window and original offset, line, column and document identity. Reference resolution and final JSON construction use these snapshots after the parser has cleared its active source. Existing callers still provide a contiguous source during scanning.
+
+The unresolved design is emitting windows from a shared lexical state machine before the final whole-document SHA-256 is available. A streaming path must finalize evidence document identity after the reader reaches EOF, handle COPY termination without pretending skipped rows are whitespace, and distinguish top-level INSERT from nested SQL. The parser changes preserve original coordinates but leave those scanner and identity-finalization requirements open.
