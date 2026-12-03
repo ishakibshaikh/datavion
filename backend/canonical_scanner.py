@@ -1,5 +1,7 @@
 """Bounded source framing for explicit dump dialects; uploaded SQL is never executed."""
 
+from __future__ import annotations
+
 import re
 from array import array
 from codecs import getincrementaldecoder
@@ -127,8 +129,8 @@ class EvidenceWindow:
     lines: array
 
     @classmethod
-    def capture(cls, source: Source, statement: Statement) -> "EvidenceWindow":
-        text = source.text[statement.start:statement.end]
+    def capture(cls, source: Source | "EvidenceWindow", statement: Statement) -> "EvidenceWindow":
+        text = source.excerpt(statement.start, statement.end)
         line_offsets = array("I", [0])
         line_offsets.extend(match.end() for match in LINE.finditer(text))
         return cls(text, source.span(statement), line_offsets)
@@ -138,8 +140,6 @@ class EvidenceWindow:
         return self.text[start - offset:end - offset]
 
     def span(self, statement: Statement, start: int | None = None, end: int | None = None) -> Span:
-        if start is None and end is None:
-            return self.origin.copy()
         low = statement.start if start is None else start
         high = statement.end if end is None else end
         offset = self.origin["start_offset"]
@@ -202,7 +202,7 @@ def skip_copy(text: str, offset: int, deadline: float | None) -> int | None:
 
 
 def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
-         *, directives: bool = True, offset: int = 0) -> Iterator[Statement]:
+         *, directives: bool = True, offset: int = 0, framed_terminator: str | None = None) -> Iterator[Statement]:
     i = number = 0
     start = None
     tokens: list[Token] = []
@@ -238,10 +238,11 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
         if char.isspace():
             i += 1
             continue
-        if text.startswith(delimiter, i):
-            end = i + len(delimiter)
+        ends_frame = framed_terminator is not None and bool(framed_terminator) and i == len(text) - len(framed_terminator)
+        if ends_frame or framed_terminator is None and text.startswith(delimiter, i):
+            end = i + len(delimiter) if framed_terminator is None else len(text)
             if tokens:
-                is_copy = dialect == "postgresql" and tokens[0].keyword == "COPY" and any(
+                is_copy = framed_terminator is None and dialect == "postgresql" and tokens[0].keyword == "COPY" and any(
                     a.keyword == "FROM" and b.keyword == "STDIN" for a, b in zip(tokens, tokens[1:])
                 )
                 if is_copy:
@@ -291,7 +292,9 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
         else:
             word = WORD.match(text, i)
             end, kind = (word.end(), "word") if word else (i + 1, "punctuation")
-            if word and delimiter != ";":
+            if word and framed_terminator:
+                end = min(end, len(text) - len(framed_terminator))
+            elif word and delimiter != ";":
                 embedded = text.find(delimiter, i + 1, end + len(delimiter) - 1)
                 if embedded >= 0 and embedded < end:
                     end = embedded

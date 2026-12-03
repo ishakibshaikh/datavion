@@ -97,10 +97,10 @@ class Reference:
 
 
 class CanonicalParser:
-    def __init__(self, text: str | Source, dialect: Dialect, limits: Limits, deadline: float | None):
+    def __init__(self, text: str | Source | None, dialect: Dialect, limits: Limits, deadline: float | None):
         self.dialect, self.limits, self.deadline = dialect, limits, deadline
-        self.source: Source | EvidenceWindow | None = text if isinstance(text, Source) else Source(text, limits, deadline)
-        self.document_id = self.source.id
+        self.source: Source | EvidenceWindow | None = Source(text, limits, deadline) if isinstance(text, str) else text
+        self.document_id = self.source.id if isinstance(self.source, Source) else ""
         self.path: tuple[str | None, ...] = (None,)
         self.namespaces: dict[str, dict] = {}
         self.mysql_spellings: dict[tuple, set[str]] = defaultdict(set)
@@ -139,6 +139,15 @@ class CanonicalParser:
         assert isinstance(self.source, Source)
         for statement in scan(self.source.text, self.dialect, self.limits, self.deadline):
             self.statement(statement)
+        return self.finish()
+
+    def read_windows(self, windows):
+        for statement, source in windows:
+            self.source = source
+            self.statement(statement)
+        return self.finish()
+
+    def finish(self):
         self.source = None
         for statement, parts, items, context, window in self.alters:
             self.source = window
@@ -186,7 +195,7 @@ class CanonicalParser:
             parts, end = name_at(tokens, index, self.dialect)
             if parts and word(tokens, end) == "ADD":
                 self.consume(statement.end - statement.start)
-                assert isinstance(self.source, Source)
+                assert self.source is not None
                 window = EvidenceWindow.capture(self.source, statement)
                 self.alters.append((statement, parts, tokens[end + 1:], self.path, window))
                 return

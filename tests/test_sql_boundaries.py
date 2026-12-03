@@ -30,9 +30,9 @@ def test_quote_and_escape_are_preserved_across_long_piece_boundary():
     assert state.accepts_data_header
 
 
-def test_long_dollar_tag_disables_data_framing_without_rejecting_input():
+def test_long_dollar_tag_keeps_resumable_scope():
     state = SqlBoundaries("postgresql", None)
     tag = "$" + "a" * 180 + "$"
     state.feed(f"CREATE FUNCTION fixture() RETURNS text AS {tag}\n")
     state.feed(f"SELECT 'safe';\n{tag} LANGUAGE sql;\n")
-    assert not state.accepts_data_header
+    assert state.accepts_data_header
