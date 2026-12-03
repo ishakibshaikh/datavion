@@ -1,5 +1,15 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-203 SQLite coverage (2026-12-03)
+
+- **Merged previous increment:** [PR #16](https://github.com/ishakibshaikh/datavion/pull/16) (offline MariaDB 11.4 schema-only exports) is merged into `develop`. This does not close DV-203 or enable a MariaDB live connector.
+- **Current branch:** `feature/dv-203-sqlite-coverage-diagnostics`. A dedicated draft PR will hold the next independently verified increment.
+- **Scope:** preserve existing SQLite legacy object IDs, immutable read-only schema extraction, source-file integrity and no-row policy. Add explicit `dialect: sqlite`, structured `partial_analysis`/diagnostics, virtual-table unsupported warnings and protection against mistaking FTS shadow tables for ordinary business entities.
+- **Tests:** synthetic on-disk SQLite table, view, index, trigger and FTS fixture; API project persistence; row-data exclusion; immutable source bytes; schema limits and malformed-input rejection. CI results **pending**.
+- **Remaining DV-203 work:** canonical cross-engine SQLite identity/evidence, SQL Server/Oracle increments, broad MariaDB/live compatibility and unsupported object-specific coverage. This PR is **not** full DV-203 acceptance.
+- **Next action:** complete CI and security gates, correct any failures on the same branch and request owner merge approval. No automatic merge, release or public deployment.
+
+
 ## Active engineering checkpoint — DV-203 (2026-12-03)
 
 - **Merged baseline:** DV-202S [PR #15](https://github.com/ishakibshaikh/datavion/pull/15) merged into `develop` at `71ece793794ade45086deee224b4a43e9b8f2c4c`. Native archive import remains disabled by default; Linux-only limits unchanged.
