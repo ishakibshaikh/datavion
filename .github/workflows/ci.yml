@@ -255,6 +255,47 @@ jobs:
           DV_LIVE_BROWSER_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python -m pytest -v tests/browser/test_connect_live.py -k postgresql
 
+  mariadb-dump:
+    name: MariaDB 11.4 schema-only dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-ci-bootstrap
+          MARIADB_DATABASE: datavion_fixture
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mariadb-admin ping -h 127.0.0.1 --silent"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'requirements*.txt'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Generate schema-only export using the real MariaDB CLI
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          docker exec -i -e MYSQL_PWD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" mariadb -u root datavion_fixture < integration/mariadb_fixture.sql
+          docker exec -e MYSQL_PWD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" mariadb --version
+          docker exec -e MYSQL_PWD=synthetic-ci-bootstrap "$FIXTURE_CONTAINER" mariadb-dump -u root --no-data --skip-comments datavion_fixture > "$RUNNER_TEMP/dv203-mariadb.sql"
+          test -s "$RUNNER_TEMP/dv203-mariadb.sql"
+      - name: Verify MariaDB dump is parsed, bounded and data-free
+        env:
+          DV_MARIADB_DUMP_FIXTURE: ${{ runner.temp }}/dv203-mariadb.sql
+        run: python -m pytest -v -s integration/test_mariadb_dump.py
+
   mysql-live:
     needs: frontend
     name: MySQL live catalog
