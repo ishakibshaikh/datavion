@@ -136,7 +136,7 @@ def test_native_sandbox_timeout_terminates_descendant_processes(tmp_path):
     archive, config = configured(tmp_path)
     fake_restore = tmp_path / "pg_restore"
     marker = "8.357919"
-    fake_restore.write_text(f"#!/bin/sh\\nprintf 'STARTED\\n'\\n/bin/sleep {marker} &\\nwait\\n")
+    fake_restore.write_text(f"#!/bin/sh\nprintf STARTED\n/bin/sleep {marker} &\nwait\n")
     fake_restore.chmod(0o700)
     config.archive_tool = fake_restore
     config.limits = Limits(archive_seconds=1)
