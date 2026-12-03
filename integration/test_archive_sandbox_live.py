@@ -6,6 +6,8 @@ with bubblewrap and pg_restore, not be silently treated as synthetic proofs.
 
 import io
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 import socket
 import subprocess
 import sys
@@ -14,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from backend import archive as archive_adapter
 from backend.archive import archive_schema
 from backend.archive_sandbox import ARCHIVE_ENV, isolated_archive_command
 from backend.errors import ImportRejected, LimitExceeded
@@ -168,3 +171,39 @@ def test_native_sandbox_timeout_terminates_descendant_processes(tmp_path):
             break
         time.sleep(0.1)
     assert not leaked, f"Sandbox descendants survived native timeout: {leaked}"
+
+
+def test_real_tracked_archive_cancel_aborts_without_persistence(tmp_path, monkeypatch):
+    archive, config = configured(tmp_path)
+    fake_restore = tmp_path / "pg_restore"
+    fake_restore.write_text("#!/bin/sh\nprintf STARTED\nexec /bin/sleep 15\n")
+    fake_restore.chmod(0o700)
+    config.archive_tool = fake_restore
+    started, release = Event(), Event()
+    original_checkpoint = archive_adapter.checkpoint
+
+    def paused_checkpoint():
+        started.set()
+        assert release.wait(8), "Cancellation fixture never released"
+        original_checkpoint()
+
+    monkeypatch.setattr(archive_adapter, "checkpoint", paused_checkpoint)
+    with TestClient(create_app(config), base_url="http://127.0.0.1") as client:
+        job_id = client.post("/api/import-jobs").json()["id"]
+        uri = "/api/import-jobs/" + job_id
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(
+                client.post, "/api/import", params={"job_id": job_id},
+                files={"file": ("synthetic.dump", archive.read_bytes())},
+            )
+            try:
+                assert started.wait(8), "Native archive processing never reached a checkpoint"
+                response = client.delete(uri)
+                assert response.status_code == 200, response.text
+                assert response.json()["state"] in {"cancelling", "cancelled"}
+            finally:
+                release.set()
+            cancelled = pending.result(timeout=12)
+        assert cancelled.status_code == 409, cancelled.text
+        assert client.get(uri).json()["state"] == "cancelled"
+        assert client.get("/api/projects").json() == []
