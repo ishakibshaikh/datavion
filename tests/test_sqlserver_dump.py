@@ -82,11 +82,13 @@ def test_sqlserver_go_repetition_is_rejected_without_persistence(client, line):
     assert client.get("/api/projects").json() == []
 
 
-def test_sqlserver_import_does_not_execute_dml_or_treat_literals_as_tables():
+def test_sqlserver_import_does_not_execute_dml_or_treat_literals_as_tables(tmp_path):
     sql = ("CREATE TABLE [dbo].[Accounts] ([id] int);\nGO\n"
            "INSERT INTO [dbo].[Accounts] VALUES (1);\nGO\n"
            "CREATE VIEW [dbo].[Safe] AS SELECT 'FROM imaginary' AS message;\nGO\n")
-    result = parse(sql)
+    source = tmp_path / "no-data.sql"
+    source.write_text(sql)
+    result = read_file(source, source.name, dialect="sqlserver", config=Configuration(tmp_path))
     assert {o["identity"]["name"] for o in result["objects"]} == {"Accounts", "Safe"}
     assert not result["edges"]
 
@@ -95,4 +97,4 @@ def test_sqlserver_explicit_format_rejects_binary_archive(client):
     response = client.post("/api/import?dialect=sqlserver",
                            files={"file": ("db.bak", b"not a SQL script")})
     assert response.status_code == 422
-    assert "Explicit dialect" in response.text
+    assert "Unsupported format" in response.text
