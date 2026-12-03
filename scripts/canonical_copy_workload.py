@@ -92,6 +92,8 @@ def main():
     parser.add_argument("--gzip", action="store_true")
     parser.add_argument("--mib", type=int, choices=(8, 9, 32, 128), default=9)
     parser.add_argument("--schema", action="store_true")
+    parser.add_argument("--insert", choices=("postgresql", "mysql"))
+    parser.add_argument("--mixed", action="store_true")
     parser.add_argument("--concurrent", action="store_true")
     args = parser.parse_args()
     import resource
@@ -102,13 +104,20 @@ def main():
             f"CREATE TABLE t{i}(id int PRIMARY KEY, prior int REFERENCES t{i - 1}(id));\n".encode()
             for i in range(1, 300)
         )
+    elif args.insert:
+        item = b"('" + b"x" * 4090 + b";'),\n"
+        raw = b"CREATE TABLE fixture(id text);\nINSERT INTO fixture VALUES " + item * (rows - 1)
+        raw += item[:-2] + b";\nALTER TABLE fixture ADD CONSTRAINT fixture_check CHECK (id <> '');\n"
+    elif args.mixed:
+        routine = b"CREATE FUNCTION sample() RETURNS text AS $SELECT 'INSERT INTO fixture VALUES (1);'$ LANGUAGE sql;\n"
+        raw = routine + HEADER + ROW * rows + FOOTER
     else:
         raw = HEADER + ROW * rows + FOOTER
     if args.concurrent:
         measure_overlap(raw)
         return
     wire = gzip.compress(raw, mtime=0) if args.gzip else raw
-    filename = ("schema" if args.schema else "copy") + (".sql.gz" if args.gzip else ".sql")
+    filename = ("schema" if args.schema else args.insert or ("mixed" if args.mixed else "copy")) + (".sql.gz" if args.gzip else ".sql")
     samples, peaks, stages, stored = [], [], [], []
     with tempfile.TemporaryDirectory() as root:
         root_path = Path(root)
@@ -136,7 +145,7 @@ def main():
                     tracemalloc.start()
                     started = perf_counter()
                     try:
-                        response = client.post("/api/import", params={"dialect": "postgresql"},
+                        response = client.post("/api/import", params={"dialect": args.insert or "postgresql"},
                                                files={"file": (filename, wire)})
                         samples.append(perf_counter() - started)
                         peaks.append(tracemalloc.get_traced_memory()[1])
@@ -147,7 +156,8 @@ def main():
                     if args.schema:
                         assert len(project["objects"]) == 300 and len(project["edges"]) == 299
                     else:
-                        assert project["objects"][0]["constraints"][0]["kind"] == "check"
+                        table = next(obj for obj in project["objects"] if obj["kind"] == "table")
+                        assert table["constraints"][0]["kind"] == "check"
                     assert client.get("/api/projects/" + project["id"]).status_code == 200
                 assert temporary_bytes(staging) == 0
             finally:
@@ -160,6 +170,7 @@ def main():
                       "median_mib_per_second": round(len(raw) / (1 << 20) / median(samples), 3),
                       "peak_python_bytes": max(peaks), "rss_high_water_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                       "temporary_bytes_before_parse": max(stages), "sqlite_file_bytes": max(stored),
+                      "objects": len(project["objects"]), "dependencies": len(project["edges"]),
                       "metadata_json_bytes": len(json.dumps(project).encode())}))
 
 

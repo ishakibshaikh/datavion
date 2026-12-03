@@ -58,6 +58,9 @@ jobs:
           .venv/bin/python -m scripts.canonical_copy_workload
           .venv/bin/python -m scripts.canonical_copy_workload --gzip
           .venv/bin/python -m scripts.canonical_copy_workload --schema
+          .venv/bin/python -m scripts.canonical_copy_workload --insert postgresql
+          .venv/bin/python -m scripts.canonical_copy_workload --insert mysql --gzip
+          .venv/bin/python -m scripts.canonical_copy_workload --mixed --gzip
           for size in 8 32 128; do
             .venv/bin/python -m scripts.canonical_copy_workload --mib "$size"
             .venv/bin/python -m scripts.canonical_copy_workload --mib "$size" --gzip
