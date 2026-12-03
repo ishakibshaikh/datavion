@@ -15,8 +15,7 @@ import uvicorn
 
 from backend.config import Configuration
 from backend.main import create_app
-from scripts.canonical_copy_workload import temporary_bytes
-from scripts.canonical_input_benchmark import build_fixture
+from scripts.canonical_copy_workload import FOOTER, HEADER, ROW, temporary_bytes
 
 
 def serve(channel, root):
@@ -76,7 +75,12 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         fixture = root / "fixture.sql"
-        build_fixture(fixture, 128 << 20, False)
+        with fixture.open("wb") as output:
+            output.write(HEADER)
+            for _ in range(512):
+                output.write(ROW * 64)
+            output.write(FOOTER)
+        fixture_size = fixture.stat().st_size
         for index in range(3):
             run = root / str(index)
             run.mkdir()
@@ -95,7 +99,8 @@ def main():
                                            files={"file": ("fixture.sql", data)})
                     elapsed = perf_counter() - started
                     assert response.status_code == 200, response.text[:200]
-                    assert len(response.json()["objects"]) == 2
+                    project = response.json()
+                    assert project["objects"][0]["constraints"][0]["kind"] == "check"
                 parent.send("stop")
                 assert parent.poll(15), "Isolated server did not return measurements."
                 sample = parent.recv()
@@ -108,7 +113,7 @@ def main():
                     process.terminate()
                     process.join(timeout=5)
             assert process.exitcode == 0
-    print(json.dumps({"decoded_bytes": 128 << 20, "samples": samples, "median_seconds": median(
+    print(json.dumps({"decoded_bytes": fixture_size, "samples": samples, "median_seconds": median(
         item["seconds"] for item in samples), "median_mib_per_second": 128 / median(item["seconds"] for item in samples)}))
 
 
