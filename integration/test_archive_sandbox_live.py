@@ -9,6 +9,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -129,3 +130,41 @@ def test_real_native_archive_upload_api_persists_only_schema(tmp_path, env_name,
         assert any("dv_archive_fixture" in obj.get("name", "") for obj in project["objects"])
         assert "never-copy-this-synthetic-data-row" not in response.text
         assert client.get("/api/projects/" + project["id"]).json() == project
+
+
+def test_native_sandbox_timeout_terminates_descendant_processes(tmp_path):
+    archive, config = configured(tmp_path)
+    fake_restore = tmp_path / "pg_restore"
+    marker = "8.357919"
+    fake_restore.write_text(f"#!/bin/sh\\nprintf 'STARTED\\n'\\n/bin/sleep {marker} &\\nwait\\n")
+    fake_restore.chmod(0o700)
+    config.archive_tool = fake_restore
+    config.limits = Limits(archive_seconds=1)
+    output = io.BytesIO()
+    start = time.monotonic()
+    with pytest.raises(LimitExceeded, match="time limit"):
+        archive_schema(archive, output, config)
+    elapsed = time.monotonic() - start
+    assert b"STARTED" in output.getvalue()
+    assert elapsed < 4, "Native child held stdout open after timeout"
+
+    def descendants():
+        found = []
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                command = (entry / "cmdline").read_bytes()
+            except (OSError, PermissionError):
+                continue
+            if b"/bin/sleep" in command and marker.encode() in command:
+                found.append(int(entry.name))
+        return found
+
+    leaked = []
+    for _ in range(15):
+        leaked = descendants()
+        if not leaked:
+            break
+        time.sleep(0.1)
+    assert not leaked, f"Sandbox descendants survived native timeout: {leaked}"
