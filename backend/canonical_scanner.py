@@ -2,13 +2,15 @@
 
 import re
 from array import array
+from codecs import getincrementaldecoder
 from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Iterator, Literal, TypedDict
+from typing import BinaryIO, Iterator, Literal, TypedDict
 
 from .config import Limits
 from .errors import ImportRejected, LimitExceeded
+from .import_jobs import checkpoint
 from .scanner import deadline_check
 
 Dialect = Literal["postgresql", "mysql"]
@@ -60,8 +62,44 @@ class Source:
             raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
         if "\x00" in text:
             raise ImportRejected("SQL must be plain text.")
+        self._initialize(text, sha256(data).hexdigest(), deadline)
+
+    @classmethod
+    def from_binary(cls, stream: BinaryIO, limits: Limits, deadline: float | None,
+                    *, chunk_size: int = 64 << 10) -> "Source":
+        """Decode and hash bounded chunks while preserving the original text coordinates."""
+        decoder = getincrementaldecoder("utf-8-sig")()
+        digest = sha256()
+        pieces: list[str] = []
+        received = 0
+        budget = min(limits.expanded_bytes, SOURCE_BYTES)
+        try:
+            while True:
+                deadline_check(deadline)
+                chunk = stream.read(min(chunk_size, budget + 1 - received))
+                received += len(chunk)
+                if received > budget:
+                    raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
+                checkpoint(processed=len(chunk))
+                text = decoder.decode(chunk, final=not chunk)
+                if "\x00" in text:
+                    raise ImportRejected("SQL must be plain text.")
+                if text:
+                    digest.update(text.encode("utf-8"))
+                    pieces.append(text)
+                if not chunk:
+                    break
+        except UnicodeError:
+            raise ImportRejected("SQL must be UTF-8 text.") from None
+        source = cls.__new__(cls)
+        text = "".join(pieces)
+        pieces.clear()
+        source._initialize(text, digest.hexdigest(), deadline)
+        return source
+
+    def _initialize(self, text: str, document_id: str, deadline: float | None) -> None:
         self.text = text
-        self.id = sha256(data).hexdigest()
+        self.id = document_id
         self.lines = array("I", [0])
         for index, match in enumerate(LINE.finditer(text)):
             if index % 4096 == 0:

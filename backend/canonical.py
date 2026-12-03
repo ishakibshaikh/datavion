@@ -94,9 +94,9 @@ class Reference:
 
 
 class CanonicalParser:
-    def __init__(self, text: str, dialect: Dialect, limits: Limits, deadline: float | None):
+    def __init__(self, text: str | Source, dialect: Dialect, limits: Limits, deadline: float | None):
         self.dialect, self.limits, self.deadline = dialect, limits, deadline
-        self.source = Source(text, limits, deadline)
+        self.source = text if isinstance(text, Source) else Source(text, limits, deadline)
         self.path: tuple[str | None, ...] = (None,)
         self.namespaces: dict[str, dict] = {}
         self.mysql_spellings: dict[tuple, set[str]] = defaultdict(set)
@@ -695,5 +695,5 @@ class CanonicalParser:
         return result
 
 
-def parse_canonical(text: str, dialect: Dialect, limits: Limits, deadline: float | None = None):
+def parse_canonical(text: str | Source, dialect: Dialect, limits: Limits, deadline: float | None = None):
     return CanonicalParser(text, dialect, limits, deadline).read()

@@ -51,6 +51,8 @@ jobs:
           .venv/bin/python -m pytest tests --ignore=tests/browser -v -ra \
             --junitxml=ci-reports/backend.xml --cov=backend \
             --cov-report=term-missing --cov-report=xml:ci-reports/coverage.xml
+      - name: Measure bounded canonical input preparation
+        run: .venv/bin/python -m scripts.canonical_input_benchmark --mib 1
       - name: Summarize backend verification
         if: ${{ !cancelled() && hashFiles('ci-reports/backend.xml') != '' && hashFiles('ci-reports/coverage.xml') != '' }}
         run: .venv/bin/python scripts/ci_summary.py coverage ci-reports >> "$GITHUB_STEP_SUMMARY"
