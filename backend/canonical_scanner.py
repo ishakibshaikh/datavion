@@ -1,19 +1,24 @@
 """Bounded source framing for explicit dump dialects; uploaded SQL is never executed."""
 
+from __future__ import annotations
+
 import re
 from array import array
+from codecs import getincrementaldecoder
 from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Iterator, Literal, TypedDict
+from typing import BinaryIO, Iterator, Literal, TypedDict
 
 from .config import Limits
 from .errors import ImportRejected, LimitExceeded
+from .import_jobs import checkpoint
 from .scanner import deadline_check
 
 Dialect = Literal["postgresql", "mysql"]
 SOURCE_BYTES = 8 << 20
 TOKEN_LIMIT = 24_000
+PENDING_DOCUMENT_ID = "0" * 64
 WORD = re.compile(r"[\w$]+", re.UNICODE)
 DOLLAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$")
 BLOCK = re.compile(r"/\*|\*/")
@@ -60,13 +65,52 @@ class Source:
             raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
         if "\x00" in text:
             raise ImportRejected("SQL must be plain text.")
+        self._initialize(text, sha256(data).hexdigest(), deadline)
+
+    @classmethod
+    def from_binary(cls, stream: BinaryIO, limits: Limits, deadline: float | None,
+                    *, chunk_size: int = 64 << 10) -> "Source":
+        """Decode and hash bounded chunks while preserving the original text coordinates."""
+        decoder = getincrementaldecoder("utf-8-sig")()
+        digest = sha256()
+        pieces: list[str] = []
+        received = 0
+        budget = min(limits.expanded_bytes, SOURCE_BYTES)
+        try:
+            while True:
+                deadline_check(deadline)
+                chunk = stream.read(min(chunk_size, budget + 1 - received))
+                received += len(chunk)
+                if received > budget:
+                    raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
+                checkpoint(processed=len(chunk))
+                text = decoder.decode(chunk, final=not chunk)
+                if "\x00" in text:
+                    raise ImportRejected("SQL must be plain text.")
+                if text:
+                    digest.update(text.encode("utf-8"))
+                    pieces.append(text)
+                if not chunk:
+                    break
+        except UnicodeError:
+            raise ImportRejected("SQL must be UTF-8 text.") from None
+        source = cls.__new__(cls)
+        text = "".join(pieces)
+        pieces.clear()
+        source._initialize(text, digest.hexdigest(), deadline)
+        return source
+
+    def _initialize(self, text: str, document_id: str, deadline: float | None) -> None:
         self.text = text
-        self.id = sha256(data).hexdigest()
+        self.id = document_id
         self.lines = array("I", [0])
         for index, match in enumerate(LINE.finditer(text)):
             if index % 4096 == 0:
                 deadline_check(deadline)
             self.lines.append(match.end())
+
+    def excerpt(self, start: int, end: int) -> str:
+        return self.text[start:end]
 
     def span(self, statement: Statement, start: int | None = None, end: int | None = None) -> Span:
         low = statement.start if start is None else start
@@ -75,6 +119,43 @@ class Source:
         return {"document_id": self.id, "statement": statement.number, "start_offset": low, "end_offset": high,
                 "start_line": first, "start_column": low - self.lines[first - 1] + 1,
                 "end_line": last, "end_column": high - self.lines[last - 1] + 1}
+
+
+@dataclass(frozen=True)
+class EvidenceWindow:
+    """One retained statement with the coordinates of its original source."""
+
+    text: str
+    origin: Span
+    lines: array
+
+    @classmethod
+    def capture(cls, source: Source | "EvidenceWindow", statement: Statement) -> "EvidenceWindow":
+        text = source.excerpt(statement.start, statement.end)
+        line_offsets = array("I", [0])
+        line_offsets.extend(match.end() for match in LINE.finditer(text))
+        return cls(text, source.span(statement), line_offsets)
+
+    def excerpt(self, start: int, end: int) -> str:
+        offset = self.origin["start_offset"]
+        return self.text[start - offset:end - offset]
+
+    def span(self, statement: Statement, start: int | None = None, end: int | None = None) -> Span:
+        low = statement.start if start is None else start
+        high = statement.end if end is None else end
+        offset = self.origin["start_offset"]
+
+        def coordinates(position: int) -> tuple[int, int]:
+            local = position - offset
+            line = bisect_right(self.lines, local) - 1
+            column = local - self.lines[line] + (1 if line else self.origin["start_column"])
+            return self.origin["start_line"] + line, column
+
+        first, first_col = coordinates(low)
+        last, last_col = coordinates(high)
+        return {"document_id": self.origin["document_id"], "statement": statement.number,
+                "start_offset": low, "end_offset": high, "start_line": first, "start_column": first_col,
+                "end_line": last, "end_column": last_col}
 
 
 def quoted_end(text: str, start: int, quote: str, escapes: bool, deadline: float | None) -> int | None:
@@ -122,7 +203,7 @@ def skip_copy(text: str, offset: int, deadline: float | None) -> int | None:
 
 
 def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
-         *, directives: bool = True, offset: int = 0) -> Iterator[Statement]:
+         *, directives: bool = True, offset: int = 0, framed_terminator: str | None = None) -> Iterator[Statement]:
     i = number = 0
     start = None
     tokens: list[Token] = []
@@ -158,10 +239,11 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
         if char.isspace():
             i += 1
             continue
-        if text.startswith(delimiter, i):
-            end = i + len(delimiter)
+        ends_frame = framed_terminator is not None and bool(framed_terminator) and i == len(text) - len(framed_terminator)
+        if ends_frame or framed_terminator is None and text.startswith(delimiter, i):
+            end = i + len(delimiter) if framed_terminator is None else len(text)
             if tokens:
-                is_copy = dialect == "postgresql" and tokens[0].keyword == "COPY" and any(
+                is_copy = framed_terminator is None and dialect == "postgresql" and tokens[0].keyword == "COPY" and any(
                     a.keyword == "FROM" and b.keyword == "STDIN" for a, b in zip(tokens, tokens[1:])
                 )
                 if is_copy:
@@ -211,7 +293,9 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
         else:
             word = WORD.match(text, i)
             end, kind = (word.end(), "word") if word else (i + 1, "punctuation")
-            if word and delimiter != ";":
+            if word and framed_terminator:
+                end = min(end, len(text) - len(framed_terminator))
+            elif word and delimiter != ";":
                 embedded = text.find(delimiter, i + 1, end + len(delimiter) - 1)
                 if embedded >= 0 and embedded < end:
                     end = embedded

@@ -26,3 +26,5 @@ A future file source can register a signature-validation and extraction function
 File uploads can be tracked through the additive [import lifecycle API](IMPORT_LIFECYCLE.md). The original synchronous upload and parser adapters remain available.
 
 DV-202A covers file ingestion and tracked uploads. DV-202B owns live catalog extensions, DV-202C owns streaming and workload measurement, and DV-202S owns OS isolation for native conversion.
+
+The explicit PostgreSQL/MySQL adapters decode and hash incrementally, discard supported data blocks, and preserve original source evidence. The retained schema still uses the existing canonical scanner. [Streaming SQL](STREAMING_INGESTION.md)

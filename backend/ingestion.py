@@ -9,14 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .archive import archive_schema
-from .canonical import parse_canonical
-from .canonical_scanner import SOURCE_BYTES, Dialect
+from .canonical_scanner import Dialect
 from .config import Configuration
-from .errors import ImportRejected, LimitExceeded
-from .import_jobs import checkpoint
+from .copy_stream import read_data_stream
+from .errors import ImportRejected
 from .models import AnalysisResult
 from .parser import Parser, analyze
-from .scanner import bounded_lines, deadline_check, statements
+from .scanner import bounded_lines, statements
 from .sqlite_source import read_sqlite
 
 SQLITE_HEADER = b"SQLite format 3\x00"
@@ -47,24 +46,7 @@ def _sql(upload: FileSource, config: Configuration, parser: Parser, *, compresse
     try:
         with opener(path, "rb") as source:
             if dialect is not None:
-                cap = min(limits.expanded_bytes, SOURCE_BYTES)
-                data = bytearray()
-                while len(data) <= cap:
-                    deadline_check(deadline)
-                    chunk = source.read(min(64 << 10, cap + 1 - len(data)))
-                    if not chunk:
-                        break
-                    data.extend(chunk)
-                    checkpoint(processed=len(chunk))
-                deadline_check(deadline)
-                if len(data) > cap:
-                    raise LimitExceeded("Canonical SQL exceeds the decoded source byte limit.")
-                try:
-                    text = data.decode("utf-8-sig")
-                except UnicodeError:
-                    raise ImportRejected("SQL must be UTF-8 text.") from None
-                del data
-                return parse_canonical(text, dialect, limits, deadline)
+                return read_data_stream(source, limits, deadline, dialect)
             return parser(statements(bounded_lines(source, deadline, limits), deadline=deadline, strict=True, limits=limits),
                           deadline=deadline, limits=limits)
     except (OSError, EOFError, zlib.error):

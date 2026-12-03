@@ -53,7 +53,7 @@ Store API keys in a trusted process environment. Keep SQLite workspaces, uploade
 
 The [V1.1.0 security release audit](verification/DV-106.md#security-and-ci) records the applicable regression and scanner results. The local-only operating policy still applies.
 
-The explicit dialect path adds an 8 MiB decoded SQL cap and a 24,000-token statement cap alongside existing upload, deadline and metadata limits. See [parser architecture](architecture/PARSER_ARCHITECTURE.md).
+The explicit dialect upload path caps retained decoded SQL at 8 MiB and each canonical statement at 24,000 tokens. Discarded data still counts against the expanded-input budget. Upload, deadline and metadata limits continue to apply. See [streaming SQL ingestion](architecture/STREAMING_INGESTION.md).
 
 ## Reporting
 
