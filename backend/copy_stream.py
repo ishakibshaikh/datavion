@@ -184,12 +184,15 @@ def read_data_stream(stream: BinaryIO, limits: Limits, deadline: float, dialect:
     document_id = digest.hexdigest()
     restore_evidence(result, gaps, [gap.offset for gap in gaps], document_id, deadline)
     result["source_document"]["id"] = document_id
-    rendered_bytes = 0
-    for piece in json.JSONEncoder().iterencode(result):
-        deadline_check(deadline)
-        rendered_bytes += len(piece)
-        if rendered_bytes > limits.metadata_bytes:
-            raise LimitExceeded("Canonical metadata exceeds the serialized byte limit.")
+    if gaps:
+        # The parser budget includes a same-width document ID placeholder.
+        # Only offset/line restoration can increase the serialized size.
+        rendered_bytes = 0
+        for piece in json.JSONEncoder().iterencode(result):
+            deadline_check(deadline)
+            rendered_bytes += len(piece)
+            if rendered_bytes > limits.metadata_bytes:
+                raise LimitExceeded("Canonical metadata exceeds the serialized byte limit.")
     return result
 
 

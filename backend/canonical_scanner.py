@@ -18,6 +18,7 @@ from .scanner import deadline_check
 Dialect = Literal["postgresql", "mysql"]
 SOURCE_BYTES = 8 << 20
 TOKEN_LIMIT = 24_000
+PENDING_DOCUMENT_ID = "0" * 64
 WORD = re.compile(r"[\w$]+", re.UNICODE)
 DOLLAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$")
 BLOCK = re.compile(r"/\*|\*/")

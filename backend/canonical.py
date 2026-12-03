@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .canonical_models import ColumnMetadata, Constraint, Diagnostic, Evidence, Identifier, Identity, identifier, object_id
-from .canonical_scanner import Dialect, EvidenceWindow, Source, Statement, Token, scan
+from .canonical_scanner import PENDING_DOCUMENT_ID, Dialect, EvidenceWindow, Source, Statement, Token, scan
 from .config import Limits
 from .errors import LimitExceeded
 from .scanner import deadline_check
@@ -100,7 +100,7 @@ class CanonicalParser:
     def __init__(self, text: str | Source | None, dialect: Dialect, limits: Limits, deadline: float | None):
         self.dialect, self.limits, self.deadline = dialect, limits, deadline
         self.source: Source | EvidenceWindow | None = Source(text, limits, deadline) if isinstance(text, str) else text
-        self.document_id = self.source.id if isinstance(self.source, Source) else ""
+        self.document_id = self.source.id if isinstance(self.source, Source) else PENDING_DOCUMENT_ID
         self.path: tuple[str | None, ...] = (None,)
         self.namespaces: dict[str, dict] = {}
         self.mysql_spellings: dict[tuple, set[str]] = defaultdict(set)

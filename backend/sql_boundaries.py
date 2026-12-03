@@ -4,7 +4,7 @@ import re
 from array import array
 from dataclasses import dataclass
 
-from .canonical_scanner import DIRECTIVE, DOLLAR, Dialect, EvidenceWindow, LINE, Span, Statement, scan
+from .canonical_scanner import DIRECTIVE, DOLLAR, PENDING_DOCUMENT_ID, Dialect, EvidenceWindow, LINE, Span, Statement, scan
 from .errors import LimitExceeded
 from .scanner import deadline_check
 
@@ -161,7 +161,7 @@ class StatementWindows:
         end_line = self.line + len(offsets) - 1
         end_column = 1 + len(text) - offsets[-1] if len(offsets) > 1 else self.column + len(text)
         origin: Span = {
-            "document_id": "", "statement": 0,
+            "document_id": PENDING_DOCUMENT_ID, "statement": 0,
             "start_offset": self.offset, "end_offset": self.offset + len(text),
             "start_line": self.line, "start_column": self.column, "end_line": end_line, "end_column": end_column,
         }
