@@ -27,4 +27,4 @@ File uploads can be tracked through the additive [import lifecycle API](IMPORT_L
 
 DV-202A covers file ingestion and tracked uploads. DV-202B owns live catalog extensions, DV-202C owns streaming and workload measurement, and DV-202S owns OS isolation for native conversion.
 
-Canonical file adapters now decode and hash incrementally before joining the decoded source for the existing scanner. This preserves document IDs and source spans. [Streaming assessment](STREAMING_INGESTION.md)
+The explicit PostgreSQL/MySQL adapters decode and hash incrementally, discard supported data blocks, and preserve original source evidence. The retained schema still uses the existing canonical scanner. [Streaming SQL](STREAMING_INGESTION.md)

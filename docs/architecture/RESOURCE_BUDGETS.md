@@ -12,4 +12,4 @@ Canonical PostgreSQL consumes named cursor batches of at most 64 rows. It retain
 
 MySQL uses an unbuffered cursor. The default connection, read and write timeout is 8 seconds, capped by the configured processing timeout at connection setup. MAX_EXECUTION_TIME defaults to 5 seconds for supported read statements. Existing catalog row, object and metadata limits apply. One received field may be allocated before validation. Deadlines are checked between operations. These controls do not establish a hard memory or total wall-clock bound.
 
-DV-202C input preparation decodes and hashes bounded chunks. The existing canonical scanner still requires the decoded text and its line index, so the 8 MiB cap, statement/token budgets, and expanded-input guard remain unchanged. [Streaming assessment](STREAMING_INGESTION.md)
+DV-202C retains up to 8 MiB of canonical source before schema parsing and permits eligible discarded data under the existing expanded-input ceiling. Statement/token, object and serialized metadata budgets remain in force. [Streaming SQL](STREAMING_INGESTION.md)
