@@ -585,3 +585,29 @@ def test_v4_browser_shows_cited_extracts_and_rejects_invented_ai_answer(page):
     expect(panel.locator("blockquote")).to_have_text(quote)
     panel.get_by_role("button", name="Inspect cited object").click()
     expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE")
+
+
+def test_v4_citation_navigation_handles_redacted_provider_id(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    project=page.request.get("/api/projects").json()[0]
+    detail=page.request.get(f"/api/projects/{project['id']}").json()
+    obj=next(o for o in detail["objects"] if o["id"]=="bookings.flights")
+    quote=obj["sql"][:64]
+    page.get_by_role("button", name="Ask Datavion").click()
+    page.locator("textarea").fill("flights")
+    page.route("**/api/projects/*/ask",lambda route:route.fulfill(
+        status=200,content_type="application/json",body=json.dumps({
+            "mode":"LLM (validated source extracts; interpretation unverified)",
+            "answer":quote+" [masked]",
+            "evidence":[{"id":"masked","sql":obj["sql"]}],
+            "claims":[{"text":quote,"citations":[{"id":"masked","quote":quote}]}],
+            "citations":[{"id":"masked","quote":quote}],
+            "retrieval":[{"id":obj["id"],"score":1.0,"lexical_score":1.0,
+                         "vector_score":1.0,"support":"exact_token_overlap"}],
+        })))
+    page.get_by_role("button", name="Analyze question").click()
+    panel=page.get_by_label("AI evidence and citations")
+    panel.get_by_role("button", name="Inspect cited object").click()
+    expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE bookings.flights")
