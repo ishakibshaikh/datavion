@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
+import type {SourceSpan} from './SourceInspector';
 
-type Proof={level:string;span?:{document_id:string;start_offset:number;end_offset:number;start_line?:number};catalog?:string;attribute?:string;excerpt?:string}|null;
+type Proof={level:string;span?:SourceSpan;catalog?:string;attribute?:string;excerpt?:string}|null;
 type ObjectLink={id:string;source:string;target:string;type:string;lineage_level:string;excerpt:string;evidence:Proof};
 type ColumnLink={source:string;source_column:string;target:string;target_column:string;relation:string;lineage_level:string;evidence:Proof};
 type Projection={source:string;output_column:string;target:string;source_column:string;lineage_level:string;relation:string;evidence:Proof};
@@ -17,7 +18,7 @@ type Lineage={
 
 export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
   projectId:string;selected:string;labels:Record<string,string>;
-  onInspect:(id:string)=>void;onSelect:(id:string)=>void;
+  onInspect:(id:string,span?:SourceSpan|null)=>void;onSelect:(id:string)=>void;
 }){
   const [result,setResult]=useState<Lineage|null>(null);
   const [loading,setLoading]=useState(true);
@@ -63,7 +64,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <small>{source(edge.evidence)} · object dependency, not confirmed dataflow</small>
         {edge.excerpt && <p className="muted">{edge.excerpt}</p>}
         <button type="button" onClick={()=>onSelect(edge.source)}>Explore source object</button>
-        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect source definition</button>
+        <button type="button" onClick={()=>onInspect(edge.source,edge.evidence?.span)}>Inspect source definition</button>
       </div>)}
       {result.omitted_object_dependencies>0 &&
         <p role="status">{result.omitted_object_dependencies} object relationships omitted.</p>}
@@ -76,7 +77,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <p><strong>{display(item.source)}.{item.output_column}</strong> ←
           {' '}{display(item.target)}.{item.source_column}</p>
         <small>{item.lineage_level.replaceAll("_"," ")} · {source(item.evidence)}</small>
-        <button type="button" onClick={()=>onInspect(item.source)}>Inspect view definition</button>
+        <button type="button" onClick={()=>onInspect(item.source,item.evidence?.span)}>Inspect view definition</button>
       </div>)}
       {result.omitted_direct_column_projections>0 &&
         <p role="status">{result.omitted_direct_column_projections} direct projections omitted.</p>}
@@ -93,7 +94,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <ol>{path.steps.map((step,index)=><li key={path.id+index}>
           {display(step.view)}.{step.output_column} ← {display(step.source)}.{step.source_column}
           {' '}({step.lineage_level.replaceAll('_',' ')}, {source(step.evidence)})
-          <button type="button" onClick={()=>onInspect(step.view)}>Inspect step definition</button>
+          <button type="button" onClick={()=>onInspect(step.view,step.evidence?.span)}>Inspect step definition</button>
         </li>)}</ol>
       </details>)}
       {result.omitted_column_paths>0&&<p role="status">{result.omitted_column_paths} verified paths omitted.</p>}
@@ -108,7 +109,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <p><strong>{display(edge.source)}.{edge.source_column}</strong> →
           {' '}{display(edge.target)}.{edge.target_column}</p>
         <small>Foreign-key reference, not dataflow · {source(edge.evidence)}</small>
-        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect constraint owner</button>
+        <button type="button" onClick={()=>onInspect(edge.source,edge.evidence?.span)}>Inspect constraint owner</button>
       </div>)}
       {result.omitted_column_relationships>0 &&
         <p role="status">{result.omitted_column_relationships} column relationships omitted.</p>}
