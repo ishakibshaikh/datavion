@@ -145,3 +145,13 @@ def test_ai_api_safe_abstention_no_project_leakage(client, monkeypatch):
     declined = client.post(url, json={"question":"customer_orders","use_ai":True}).json()
     assert declined["mode"] == "Insufficient evidence"
     assert declined["claims"] == [] and declined["citations"] == []
+
+
+def test_offline_retrieval_and_citation_evaluation_meets_phase_gate():
+    from scripts.v4_offline_eval import report
+    result = report()
+    assert result["hybrid"]["recall_at_3"] >= result["lexical"]["recall_at_3"]
+    assert result["hybrid"]["precision_at_1"] >= result["lexical"]["precision_at_1"]
+    assert result["hybrid"]["abstained_unrelated"] == 3
+    assert result["citation_validation"]["invalid_rejected"] == result[
+        "citation_validation"]["invalid_total"]
