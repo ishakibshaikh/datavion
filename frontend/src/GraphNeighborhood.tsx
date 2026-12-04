@@ -5,7 +5,7 @@ type GraphNode = {id: string; label: string; kind: string; evidence?: {span?: {
   start_line: number; start_column: number; end_line: number; end_column: number;
 }} | null};
 type GraphEdge = {id: string; source: string; target: string; type: string;
-  evidence: string; source_evidence?: {span?: SourceSpan}[] | null};
+  evidence: string; source_evidence?: {span?: SourceSpan}[] | {span?: SourceSpan} | null};
 type Graph = {version: number; project_id: string; center: string; nodes: GraphNode[];
   edges: GraphEdge[]; omitted_nodes: number; omitted_edges: number; limit: number};
 
@@ -57,7 +57,9 @@ export function GraphNeighborhood({projectId, selected, onSelect, onInspect}: {
           : <p>Source position is unavailable for this relationship.</p>}
       </details>
       <button type="button" className="graph-source-button" onClick={() =>
-        onInspect(edge.source, edge.source_evidence?.find(item => item.span)?.span)}>
+        onInspect(edge.source, Array.isArray(edge.source_evidence)
+          ? edge.source_evidence.find(item => item.span)?.span
+          : edge.source_evidence?.span)}>
         Inspect source
       </button>
     </li>;
