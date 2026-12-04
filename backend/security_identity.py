@@ -82,6 +82,8 @@ class IdentityStore:
                   org_id TEXT NOT NULL,expires REAL NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS auth_project_scope(
                   project_id TEXT PRIMARY KEY,org_id TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS auth_project_scope_org
+                  ON auth_project_scope(org_id,project_id);
                 CREATE TABLE IF NOT EXISTS auth_audit(
                   id INTEGER PRIMARY KEY AUTOINCREMENT,created REAL NOT NULL,
                   org_id TEXT NOT NULL,actor_id TEXT NOT NULL,
