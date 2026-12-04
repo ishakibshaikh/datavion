@@ -386,7 +386,7 @@ def test_canonical_lineage_separates_foreign_keys_from_column_dataflow(page):
                    b"CREATE VIEW public.order_view AS SELECT customer_id FROM public.orders;"),
     })
     expect(page.get_by_role("heading", name="lineage.sql", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Lineage", exact=True).click()
+    page.get_by_role("button", name="Lineage").click()
     page.get_by_role("button", name="table public.orders", exact=True).click()
     lineage = page.get_by_label("Evidence lineage")
     expect(lineage.get_by_role("heading", name="Foreign-key column relationships", exact=False)).to_be_visible()
@@ -407,7 +407,7 @@ def test_canonical_lineage_does_not_invent_view_column_transformations(page):
                    b"CREATE VIEW public.account_view AS SELECT id FROM public.accounts;"),
     })
     expect(page.get_by_role("heading", name="view-lineage.sql", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Lineage", exact=True).click()
+    page.get_by_role("button", name="Lineage").click()
     page.get_by_role("button", name="view public.account_view", exact=True).click()
     lineage = page.get_by_label("Evidence lineage")
     expect(lineage).to_contain_text("public.accounts")
