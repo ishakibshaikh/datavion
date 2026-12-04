@@ -1,0 +1,80 @@
+import React,{useEffect,useState} from 'react';
+
+type Proof={level:string;span?:{document_id:string;start_offset:number;end_offset:number;start_line?:number};catalog?:string;attribute?:string;excerpt?:string}|null;
+type ObjectLink={id:string;source:string;target:string;type:string;lineage_level:string;excerpt:string;evidence:Proof};
+type ColumnLink={source:string;source_column:string;target:string;target_column:string;relation:string;lineage_level:string;evidence:Proof};
+type Lineage={
+  version:number;project_id:string;center:string;object_dependencies:ObjectLink[];
+  column_relationships:ColumnLink[];omitted_object_dependencies:number;
+  omitted_column_relationships:number;unresolved_foreign_key_candidates:number;
+  dataflow_status:string;notice:string;
+};
+
+export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
+  projectId:string;selected:string;labels:Record<string,string>;
+  onInspect:(id:string)=>void;onSelect:(id:string)=>void;
+}){
+  const [result,setResult]=useState<Lineage|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    const controller=new AbortController();
+    setResult(null);setLoading(true);setError('');
+    fetch('/api/projects/'+encodeURIComponent(projectId)+'/lineage?object='+
+      encodeURIComponent(selected)+'&limit=50',{signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw new Error('Lineage evidence could not be loaded.');
+        return await response.json() as Lineage;
+      })
+      .then(data=>{
+        if(!controller.signal.aborted && data.project_id===projectId && data.center===selected)
+          setResult(data);
+      })
+      .catch(()=>{
+        if(!controller.signal.aborted)setError('Lineage evidence could not be loaded.');
+      })
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+    return ()=>controller.abort();
+  },[projectId,selected]);
+  if(loading)return <p role="status">Loading lineage evidence…</p>;
+  if(error)return <p role="alert">{error}</p>;
+  if(!result)return null;
+  const display=(id:string)=>labels[id]??id;
+  const source=(proof:Proof)=>proof?.span
+    ? 'Source line '+(proof.span.start_line??'unknown')
+    : proof?.level==='catalog' ? 'Recorded catalog metadata' : 'Exact source unavailable';
+  return <div aria-label="Evidence lineage">
+    <section className="hero">
+      <h2>Evidence-backed lineage — {display(selected)}</h2>
+      <p>{result.notice}</p>
+      <p><strong>Column dataflow: not derived.</strong> Do not interpret foreign-key references as transformations.</p>
+    </section>
+    <section><h2>Recorded object dependencies ({result.object_dependencies.length})</h2>
+      {result.object_dependencies.length===0 && <p>No resolved object dependencies for this object.</p>}
+      {result.object_dependencies.map(edge=><div className="lineage-entry" key={edge.id}>
+        <p><strong>{display(edge.source)}</strong> → {display(edge.target)} · {edge.type}</p>
+        <small>{source(edge.evidence)} · object dependency, not confirmed dataflow</small>
+        {edge.excerpt && <p className="muted">{edge.excerpt}</p>}
+        <button type="button" onClick={()=>onSelect(edge.source)}>Explore source object</button>
+        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect source definition</button>
+      </div>)}
+      {result.omitted_object_dependencies>0 &&
+        <p role="status">{result.omitted_object_dependencies} object relationships omitted.</p>}
+    </section>
+    <section><h2>Foreign-key column relationships ({result.column_relationships.length})</h2>
+      {result.column_relationships.length===0 &&
+        <p>No evidence-backed foreign-key column pairs for this object.</p>}
+      {result.column_relationships.map((edge,index)=><div className="lineage-entry"
+        key={edge.source+edge.source_column+edge.target+edge.target_column+index}>
+        <p><strong>{display(edge.source)}.{edge.source_column}</strong> →
+          {' '}{display(edge.target)}.{edge.target_column}</p>
+        <small>Foreign-key reference, not dataflow · {source(edge.evidence)}</small>
+        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect constraint owner</button>
+      </div>)}
+      {result.omitted_column_relationships>0 &&
+        <p role="status">{result.omitted_column_relationships} column relationships omitted.</p>}
+      {result.unresolved_foreign_key_candidates>0 &&
+        <p role="status">{result.unresolved_foreign_key_candidates} FK candidates could not be proven and are omitted.</p>}
+    </section>
+  </div>;
+}
