@@ -1,6 +1,6 @@
 # V4.0 — AI Intelligence phase verification and user handover
 
-**Status:** draft phase candidate on [PR #30](https://github.com/ishakibshaikh/datavion/pull/30). Not merged until [the full-phase acceptance gate](V4-FULL-PHASE-GATE.md) closes with all ten exact-final-HEAD GitHub checks green.
+**Status:** V4 supported-scope acceptance is verified on executable candidate `d2c3609eae5624e1e28d11d2859c4887d75f2277` (10/10 required GitHub checks successful). [PR #30](https://github.com/ishakibshaikh/datavion/pull/30) remains unmerged until the final documentation-only HEAD also passes all ten checks.
 
 ## Supported AI workflow
 
@@ -16,7 +16,9 @@ Run `python -m scripts.v4_offline_eval` (no keys, no network) to compare lexical
 
 `tests/test_v4_intelligence.py` adds direct API positive/negative cases, isolated project scope, mocked provider adapters, citation validation and no-evidence cancellation. `tests/test_v4_scale.py` exercises a 10,000-object project with 10,000 positive hits while capping returned evidence to eight, measuring elapsed time and peak transient allocations with a 20-second / 64-MiB synthetic gate. Chromium `tests/browser/test_e2e.py` checks source-linked ranking and validated citations. Existing V3 SQL import, graph, workflow-review, provenance and lineage regression suites must remain passing.
 
-**Pending exact-head results:** record final SHA, 10/10 Application CI+Security conclusions, backend test count/coverage, browser suite, live PostgreSQL/MySQL/MariaDB integration, synthetic hybrid and prior graph/lineage scale measurements here before merge. Windows runtime itself is **not certified** by Linux CI.
+**Observed GitHub CI on executable candidate `d2c3609eae5624e1e28d11d2859c4887d75f2277`:** 10/10 required checks passed. Backend 325 tests passed at 93% statement coverage. Chromium browser suite passed, along with frontend build, Python quality, repository hygiene, static security, dependency audit and live PostgreSQL/MySQL/MariaDB. The deterministic offline eight-question synthetic benchmark produced lexical and hybrid precision@1=1.0, recall@3=1.0, MRR=1.0 (no observed improvement), 3/3 unrelated abstentions, and 5/5 invalid citation rejections. Synthetic 10k-object hybrid ranking measured 6,024.2 ms and 4.6 MiB transient memory; V3 graph 55.1 ms/1.9 MiB and lineage 532.5 ms/6.8 MiB. One source-backed GraphRAG comparison showed synthetic reference-discovery recall 0.0→1.0, not sufficient to enable graph expansion for AI evidence.
+
+**Remaining release gate:** the final documentation-only commit must rerun the same ten checks and PR #30 must capture its exact final SHA. This is not a Windows-real-machine or customer-database certification.
 
 ## Security and commercial boundaries
 
