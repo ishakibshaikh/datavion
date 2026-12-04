@@ -1,6 +1,15 @@
 # DV-203 — Oracle offline schema-only SQL compatibility
 
-## Status — first Oracle increment, verification pending
+## Status — first Oracle increment verified, owner merge review pending
+
+**Last executable commit:** `16643b4c6e2b619c9db61ed5b64356aa4a85a6e2`.
+
+- [Application CI 47267984393](https://github.com/ishakibshaikh/datavion/actions/runs/47267984393) — **success**, including **261 backend tests passed**, 94% backend statement coverage and the existing strict DV-401 xfail; Chromium regressions, live PostgreSQL/MySQL catalog and browser checks, MariaDB 11.4 generated schema-only dump, frontend build, Python quality and streaming workload benchmarks passed.
+- [Security checks 47267984408](https://github.com/ishakibshaikh/datavion/actions/runs/47267984408) — **success** for repository hygiene, static security and Python/npm dependency audits.
+- New synthetic Oracle cases verified unquoted uppercase folding, case-sensitive quoted identifiers, basic table/view/sequence/FK identities, exact source spans, standalone slash framing, slash inside literals, gzip/plain equality, API persistence, safe format rejection and unsupported-object diagnostics.
+- Two earlier attempts exposed only a mistaken **test assertion** about the established column display contract: displayed quoted names include literal double quotes. Corrected the test without changing production output; the final executable CI above passed.
+
+**Evidence qualification:** This is a **synthetic Oracle-style SQL fixture**, not a genuine Oracle-generated dump or Oracle database/version certification. No Oracle engine was contacted; no uploaded SQL was executed.
 
 The first Oracle compatibility increment adds an **explicit** `oracle` dialect for bounded UTF-8 `.sql` and `.sql.gz` inputs. It reuses Datavion's lexical metadata scanner and streaming import limits but stores Oracle-specific canonical identities and evidence. Uploaded SQL is **never executed**.
 
