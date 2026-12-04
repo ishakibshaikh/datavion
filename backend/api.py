@@ -1,14 +1,14 @@
 """The existing API contract, delegated to instance-scoped services."""
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile\nfrom fastapi.responses import PlainTextResponse
 
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
 from .import_jobs import ImportJobs
-from .models import Connection, KnowledgeReview, Question
+from .models import ChangeScenario, Connection, KnowledgeReview, Question\nfrom .change_reports import markdown_report
 from .services import IngestionService, ProjectService
 
 
@@ -121,6 +121,39 @@ def review_knowledge(k: str, review: KnowledgeReview, services: CurrentServices)
 def lineage(k: str, object: str, services: CurrentServices,
             limit: int = Query(50, ge=1, le=100)):
     return services.projects.lineage(k, object, limit)
+
+
+@analysis_routes.get("/api/projects/{k}/diff")
+def compare_projects(k: str, services: CurrentServices,
+                     baseline: str = Query(min_length=1, max_length=128),
+                     limit: int = Query(100, ge=1, le=100)):
+    return services.projects.compare(k, baseline, limit)
+
+
+@analysis_routes.post("/api/projects/{k}/what-if")
+def simulate_change(k: str, scenario: ChangeScenario, services: CurrentServices,
+                    limit: int = Query(50, ge=1, le=100)):
+    return services.projects.simulate(k, scenario, limit)
+
+
+@analysis_routes.get("/api/projects/{k}/health")
+def assess_schema_health(k: str, services: CurrentServices,
+                         limit: int = Query(100, ge=1, le=100)):
+    return services.projects.health(k, limit)
+
+
+@analysis_routes.get("/api/projects/{k}/modernization/report")
+def modernization_report(k: str, services: CurrentServices,
+                         baseline: str | None = Query(default=None, max_length=128),
+                         format: Literal["json", "markdown"] = "json",
+                         limit: int = Query(100, ge=1, le=100)):
+    result = services.projects.modernization_report(k, baseline=baseline, limit=limit)
+    if format == "markdown":
+        return PlainTextResponse(
+            markdown_report(result), media_type="text/markdown",
+            headers={"Content-Disposition": 'attachment; filename="datavion-modernization.md"'},
+        )
+    return result
 
 
 @analysis_routes.get("/api/projects/{k}/impact")
