@@ -10,6 +10,7 @@ from typing import Literal
 from uuid import uuid4
 
 from .errors import ImportCancelled, ImportJobBusy, ImportJobConflict, ImportJobNotFound
+from .security_identity import PRINCIPAL
 
 Stage = Literal[
     "queued", "validating", "preparing", "extracting", "persisting",
@@ -31,6 +32,8 @@ class ImportJob:
     diagnostics: int = 0
     project_id: str | None = None
     error_code: str | None = None
+    owner_id: str | None = None
+    org_id: str | None = None
     cancelled: Event = field(default_factory=Event, repr=False)
 
     def snapshot(self, now: float) -> dict:
@@ -61,9 +64,14 @@ class ImportJobs:
             del self.records[key]
 
     def _get(self, key: str) -> ImportJob:
-        if key not in self.records:
+        job = self.records.get(key)
+        if job is None:
             raise ImportJobNotFound("Import job not found.")
-        return self.records[key]
+        actor = PRINCIPAL.get()
+        if job.owner_id is not None and (
+                actor is None or actor.user_id != job.owner_id or actor.org_id != job.org_id):
+            raise ImportJobNotFound("Import job not found.")
+        return job
 
     def reserve(self) -> dict:
         with self.lock:
@@ -78,7 +86,10 @@ class ImportJobs:
                     del self.records[oldest.id]
             if len(self.records) >= self.capacity:
                 raise ImportJobBusy("Import status capacity reached. Try again later.")
-            job = ImportJob(uuid4().hex, now)
+            actor = PRINCIPAL.get()
+            job = ImportJob(uuid4().hex, now,
+                            owner_id=actor.user_id if actor else None,
+                            org_id=actor.org_id if actor else None)
             self.records[job.id] = job
             return job.snapshot(now)
 
