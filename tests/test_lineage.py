@@ -16,7 +16,11 @@ CREATE VIEW sales.audit AS SELECT child.parent_id FROM sales.child;
     objects = {obj["identity"]["name"]: obj for obj in project["objects"]}
     result = lineage_view(project, objects["child"]["id"])
     assert result["version"] == 1
-    assert result["dataflow_status"] == "not_derived"
+    # The neighboring single-source audit view now has provable direct
+    # projection lineage. That does not turn the FK itself into dataflow.
+    assert result["dataflow_status"] == "direct_projection_only"
+    assert result["direct_column_projections"][0]["source"] == objects["audit"]["id"]
+    assert result["direct_column_projections"][0]["target"] == objects["child"]["id"]
     assert result["center"] == objects["child"]["id"]
     pairs = result["column_relationships"]
     assert [(p["source_column"], p["target_column"]) for p in pairs] == [
