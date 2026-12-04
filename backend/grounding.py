@@ -5,8 +5,11 @@ exact extraction deliberately refuses unsupported human-sounding inferences.
 """
 import json
 
+from .hybrid import terms
 
-def validate_claims(raw: str, evidence: list[dict], *, max_chars: int) -> dict | None:
+
+def validate_claims(raw: str, evidence: list[dict], *, max_chars: int,
+                    question: str | None = None) -> dict | None:
     if not isinstance(raw, str) or len(raw) > max_chars:
         return None
     try:
@@ -19,6 +22,7 @@ def validate_claims(raw: str, evidence: list[dict], *, max_chars: int) -> dict |
     if not isinstance(claims, list) or not 1 <= len(claims) <= 6:
         return None
     allowed = {obj["id"]: obj["sql"] for obj in evidence}
+    topic = set(terms(question)) if question is not None else set()
     validated = []
     cited = set()
     for claim in claims:
@@ -28,6 +32,8 @@ def validate_claims(raw: str, evidence: list[dict], *, max_chars: int) -> dict |
         if not isinstance(statement, str) or not isinstance(links, list):
             return None
         if not 12 <= len(statement) <= 500 or not 1 <= len(links) <= 3:
+            return None
+        if topic and not topic.intersection(terms(statement)):
             return None
         if "\x00" in statement or "[redacted]" in statement.lower():
             return None
@@ -69,6 +75,7 @@ EXTRACTIVE_PROMPT = (
     "exact contiguous excerpt copied verbatim from a supplied evidence object's "
     "redacted sql, length 12 to 500 characters. Each claim has 1–3 citations, "
     "each exactly {'id': object ID, 'quote': the EXACT same excerpt as text}. "
+    "Each quote must contain a meaningful exact term from the question. "
     "Every citation ID must be one of the supplied evidence IDs. Never paraphrase, "
     "never add facts, numbers, runtime outcomes or business meaning; no markdown. "
     "If the evidence does not support an exact extract, return {'claims': []}. "
