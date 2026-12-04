@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-301 graph search (2026-12-04)
+
+- **Merged baseline:** [PR #21](https://github.com/ishakibshaikh/datavion/pull/21), source navigation and synthetic 10k-object benchmark, merged to `develop` at `a0720ab0ea50c57093a40da3c8204a3e8b045dc4`.
+- **Current branch:** `feature/dv-301-graph-discovery`; adds scoped, bounded graph object name search and accessible jump-to-neighborhood UI.
+- **Verification:** [DV-301-SEARCH](verification/DV-301-SEARCH.md); mandatory GitHub CI pending. No completed test evidence claimed yet.
+- **Next:** inspect CI, fix failures, and merge to `develop` only after all mandatory checks pass under the owner's current explicit merge authorization. Keep `main`, releases, security restrictions and deployment unchanged.
+- **Unfinished product:** spatial graph navigation, DV-302/303/401/501/502, DV-601 authentication/tenant isolation and DV-701 commercial production readiness.
+
 ## Active engineering checkpoint — DV-301 source navigation and graph scale (2026-12-04)
 
 - **Verified merged baseline:** [PR #20](https://github.com/ishakibshaikh/datavion/pull/20) merged to `develop` at `1896e6c04e18db83f0292a6bb2ae1516c948d7fc`. First evidence-backed graph neighborhood is accepted; full DV-301 is not.

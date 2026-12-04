@@ -17,3 +17,11 @@
 .source-inspector mark{background:#ffe5a4;color:#18263b;outline:2px solid #b77e08;border-radius:2px}
 .graph-source-button{margin-top:8px;background:#f4f7fc;color:#2457a6;border:1px solid #abc4ee}
 .graph-source-button:hover,.graph-source-button:focus-visible{background:#dbeaff;outline:2px solid #2457a6}
+
+.graph-search{margin:14px 0 20px;padding:14px;border:1px solid #d6e2f2;border-radius:10px}
+.graph-search label{display:block;font-weight:600;margin-bottom:8px}
+.graph-search-controls{display:flex;gap:8px;flex-wrap:wrap}
+.graph-search-controls input{flex:1;min-width:180px}
+.graph-search ul{list-style:none;padding:0;margin:12px 0 0;max-height:240px;overflow-y:auto}
+.graph-search li{margin-bottom:4px}
+.graph-search li button{text-align:left;width:100%}

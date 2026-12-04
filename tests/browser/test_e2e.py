@@ -293,3 +293,25 @@ def test_graph_source_inspection_clears_when_switching_objects(page):
     expect(page.get_by_label("Source definition").locator("mark")).to_have_count(1)
     page.get_by_role("button", name="table public.parent", exact=True).click()
     expect(page.get_by_label("Source definition").locator("mark")).to_have_count(0)
+
+
+
+def test_graph_search_finds_objects_outside_current_neighborhood(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "search.sql", "mimeType": "text/plain",
+        "buffer": (b"CREATE TABLE public.parent(id integer);\n"
+                   b"CREATE TABLE public.child(id integer REFERENCES public.parent(id));\n"
+                   b"CREATE TABLE public.unrelated(id integer);"),
+    })
+    expect(page.get_by_role("heading", name="search.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    page.get_by_role("button", name="table public.parent", exact=True).click()
+    page.get_by_role("searchbox", name="Find an object in this project").fill("UNRELATED")
+    page.get_by_role("button", name="Find", exact=True).click()
+    results = page.get_by_label("Graph search results")
+    expect(results).to_contain_text("public.unrelated")
+    results.get_by_role("button", name="table public.unrelated").click()
+    expect(page.get_by_role("heading", name="public.unrelated", exact=True)).to_be_visible()
+    expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text("public.unrelated")

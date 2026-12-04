@@ -100,6 +100,13 @@ def graph(k: str, object: str, services: CurrentServices, limit: int = Query(40,
     return services.projects.graph(k, object, limit)
 
 
+@analysis_routes.get("/api/projects/{k}/graph-search")
+def search_graph(k: str, services: CurrentServices,
+                 q: str = Query(min_length=1, max_length=128, pattern=r".*\S.*"),
+                 limit: int = Query(20, ge=1, le=50)):
+    return services.projects.graph_search(k, q, limit)
+
+
 @analysis_routes.get("/api/projects/{k}/impact")
 def impacts(k: str, object: str, services: CurrentServices):
     return services.projects.impacted(k, object)

@@ -109,3 +109,42 @@ def test_graph_endpoint_does_not_leak_other_project_or_allow_invalid_limits(clie
 def test_missing_center_is_rejected_without_guessing():
     with pytest.raises(ObjectNotFound):
         graph_neighborhood({"id": "p", "objects": [], "edges": []}, "missing")
+
+
+def test_graph_search_scoped_deterministic_and_no_sql_payload(client):
+    first = client.post("/api/import?dialect=postgresql", files={
+        "file": ("catalog.sql", b"""CREATE TABLE public.customers(id integer);
+CREATE TABLE public.customer_orders(customer_id integer REFERENCES public.customers(id));
+CREATE VIEW public.customer_report AS SELECT customer_id FROM public.customer_orders;
+""")}).json()
+    second = client.post("/api/import?dialect=postgresql", files={
+        "file": ("other.sql", b"CREATE TABLE public.private_customer(id integer);")}).json()
+    endpoint = f'/api/projects/{first["id"]}/graph-search'
+    response = client.get(endpoint, params={"q": "CUSTOMER", "limit": 2})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["version"] == 1 and body["project_id"] == first["id"]
+    assert len(body["results"]) == 2 and body["omitted_results"] == 1
+    assert body == client.get(endpoint, params={"q": "CUSTOMER", "limit": 2}).json()
+    assert all(set(hit) == {"id", "label", "kind"} for hit in body["results"])
+    assert all("sql" not in hit and "evidence" not in hit for hit in body["results"])
+    assert not {hit["id"] for hit in body["results"]}.intersection(
+        {o["id"] for o in second["objects"]}
+    )
+    assert client.get(endpoint, params={"q": "no-match"}).json()["results"] == []
+    assert client.get(f'/api/projects/{second["id"]}/graph-search',
+                      params={"q": "customers"}).json()["results"] == []
+    assert client.get("/api/projects/nonexistent/graph-search",
+                      params={"q": "customers"}).status_code == 404
+
+
+def test_graph_search_rejects_unbounded_input(client):
+    project = client.post("/api/import?dialect=postgresql", files={
+        "file": ("one.sql", b"CREATE TABLE public.alpha(id integer);")}).json()
+    endpoint = f'/api/projects/{project["id"]}/graph-search'
+    for params in (
+        {"q": ""}, {"q": "   "}, {"q": "a" * 129},
+        {"q": "alpha", "limit": 0}, {"q": "alpha", "limit": 51},
+        {"q": "alpha", "limit": "bad"},
+    ):
+        assert client.get(endpoint, params=params).status_code == 422

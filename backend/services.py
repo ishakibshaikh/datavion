@@ -10,7 +10,7 @@ from .analysis import impact
 from .canonical_scanner import Dialect
 from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
-from .graph_view import graph_neighborhood
+from .graph_view import graph_neighborhood, graph_search
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
 from .mysql import read_mysql_catalog
@@ -45,6 +45,9 @@ class ProjectService:
 
     def graph(self, key: str, object_id: str, limit: int = 40) -> dict:
         return graph_neighborhood(self.get(key), object_id, limit)
+
+    def graph_search(self, key: str, query: str, limit: int = 20) -> dict:
+        return graph_search(self.get(key), query, limit)
 
     def impacted(self, key: str, object_id: str) -> list[ImpactResult]:
         analysis = self.get(key)
