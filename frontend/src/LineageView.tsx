@@ -4,8 +4,12 @@ type Proof={level:string;span?:{document_id:string;start_offset:number;end_offse
 type ObjectLink={id:string;source:string;target:string;type:string;lineage_level:string;excerpt:string;evidence:Proof};
 type ColumnLink={source:string;source_column:string;target:string;target_column:string;relation:string;lineage_level:string;evidence:Proof};
 type Projection={source:string;output_column:string;target:string;source_column:string;lineage_level:string;relation:string;evidence:Proof};
+type Path={id:string;view:string;output_column:string;base_object:string;
+  base_column:string;hop_count:number;lineage_level:string;resolution:string;
+  steps:{view:string;output_column:string;source:string;source_column:string;
+    lineage_level:string;evidence:Proof}[]};
 type Lineage={
-  version:number;project_id:string;center:string;object_dependencies:ObjectLink[];
+  version:number;project_id:string;center:string;column_paths:Path[];omitted_column_paths:number;unresolved_path_candidates:number;object_dependencies:ObjectLink[];
   column_relationships:ColumnLink[];direct_column_projections:Projection[];omitted_direct_column_projections:number;omitted_object_dependencies:number;
   omitted_column_relationships:number;unresolved_foreign_key_candidates:number;
   dataflow_status:string;notice:string;
@@ -76,6 +80,23 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       </div>)}
       {result.omitted_direct_column_projections>0 &&
         <p role="status">{result.omitted_direct_column_projections} direct projections omitted.</p>}
+    </section>
+    <section>
+      <h2>Verified column ancestry paths ({result.column_paths?.length??0})</h2>
+      {!result.column_paths?.length && <p>No independently proven multi-hop column ancestry for this object.</p>}
+      {result.column_paths?.map(path=><details key={path.id}>
+        <summary>{display(path.view)}.{path.output_column} ←
+          {' '}{display(path.base_object)}.{path.base_column} · {path.hop_count} hop(s)</summary>
+        <p>Resolution: {path.resolution}; each recorded hop has its own source evidence.</p>
+        <ol>{path.steps.map((step,index)=><li key={path.id+index}>
+          {display(step.view)}.{step.output_column} ← {display(step.source)}.{step.source_column}
+          {' '}({step.lineage_level.replaceAll('_',' ')}, {source(step.evidence)})
+          <button type="button" onClick={()=>onInspect(step.view)}>Inspect step definition</button>
+        </li>)}</ol>
+      </details>)}
+      {result.omitted_column_paths>0&&<p role="status">{result.omitted_column_paths} verified paths omitted.</p>}
+      {result.unresolved_path_candidates>0&&
+        <p role="status">{result.unresolved_path_candidates} ancestry candidates could not be verified.</p>}
     </section>
     <section><h2>Foreign-key column relationships ({result.column_relationships.length})</h2>
       {result.column_relationships.length===0 &&
