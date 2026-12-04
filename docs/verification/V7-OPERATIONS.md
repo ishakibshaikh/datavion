@@ -66,6 +66,20 @@ Record recovery time objective (RTO), recovery point objective (RPO), data
 retention and operator responsibilities with pilot stakeholders.
 
 Synthetic regression source: `tests/test_v7_workspace_recovery.py`.
+It includes a real V6 secure FastAPI workspace fixture with two organizations
+and saved schema projects; a recovery test verifies the saved owner login,
+both isolated project lists and direct-ID denial after restoring into a
+separate workspace. Additional V7 suites are
+`tests/test_v7_operational_health.py`,
+`tests/test_v7_operational_metrics.py` and
+`tests/test_v7_peer_policy.py`. Repeatable targeted check:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m pytest -q tests/test_v7_workspace_recovery.py tests/test_v7_operational_health.py tests/test_v7_operational_metrics.py tests/test_v7_peer_policy.py
+```
+
+These targeted tests **do not replace** the complete V1–V6 backend,
+Chromium, frontend, live catalog, dependency and security gates.
 No execution is claimed while GitHub Actions cannot allocate runners.
 See [V7 full-phase gate](V7-FULL-PHASE-GATE.md).
 
