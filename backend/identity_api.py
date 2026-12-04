@@ -144,6 +144,14 @@ def change_password(request: Request, body: PasswordChange):
     return {"revoked_all_sessions":True}
 
 
+@router.get("/api/auth/operations")
+def operational_counters(request: Request):
+    """Admin-only local aggregate; no request labels, paths or credentials."""
+    _store(request)
+    require("admin")
+    return request.app.state.operational_counters.snapshot()
+
+
 @router.get("/api/auth/audit")
 def audit(request: Request, limit: int = Query(100,ge=1,le=200)):
     return _store(request).audit_events(limit)
