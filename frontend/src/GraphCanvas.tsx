@@ -91,7 +91,7 @@ export function GraphCanvas({graph,onSelect}:{
           if(!position)return null;
           const focused=node.id===graph.center;
           return <g key={node.id} transform={`translate(${position.x} ${position.y})`}
-            role="button" aria-label={'Explore '+node.label} tabIndex={0}
+            role="button" aria-label={'Map node '+node.label} tabIndex={0}
             onClick={()=>onSelect(node.id)}
             onKeyDown={event=>{
               if(event.key==='Enter'||event.key===' ') {
