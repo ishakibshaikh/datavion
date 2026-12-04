@@ -63,6 +63,27 @@ class SQLiteProjectRepository:
                 "SELECT id,name,created FROM projects ORDER BY created DESC"
             )]
 
+
+    def list_for_org(self, org_id: str) -> list[ProjectSummary]:
+        """SQL join prevents other organization records entering this result."""
+        with self.connection() as db:
+            rows = db.execute(
+                "SELECT p.id,p.name,p.created FROM projects p "
+                "INNER JOIN auth_project_scope a ON a.project_id=p.id "
+                "WHERE a.org_id=? ORDER BY p.created DESC", (org_id,)).fetchall()
+        return [{"id": key, "name": name, "created": created}
+                for key,name,created in rows]
+
+    def get_for_org(self, key: str, org_id: str) -> Project | None:
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT p.name,p.analysis FROM projects p "
+                "INNER JOIN auth_project_scope a ON a.project_id=p.id "
+                "WHERE p.id=? AND a.org_id=?", (key,org_id)).fetchone()
+        if row is None:
+            return None
+        return {"id": key, "name": row[0], **json.loads(row[1])}
+
     def delete(self, key: str) -> None:
         with self.connection() as connection:
             connection.execute("DELETE FROM knowledge_reviews WHERE project_id=?", (key,))
