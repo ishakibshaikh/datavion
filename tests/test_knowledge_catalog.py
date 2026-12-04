@@ -29,7 +29,8 @@ CREATE TABLE hr.staff(id integer PRIMARY KEY);
     assert {x["object_id"] for x in result["glossary_candidates"]} == {
         x["id"] for x in project["objects"]
     }
-    assert all(x["review_state"] == "unreviewed" and x["source_span"] is None
+    assert all(x["review_state"] == "unreviewed" for x in result["rule_candidates"])
+    assert any(x["source_span"] and x["source_span"]["document_id"]
                for x in result["rule_candidates"])
     assert all("sql" not in x for x in result["glossary_candidates"])
     assert all(set(x) == {"id", "namespace", "origin", "object_count", "review_state",
