@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useRef, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 
@@ -35,7 +36,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
   useEffect(() => {
     const controller = new AbortController();
     setKnowledge(null); setError(''); setBusy(true);
-    fetch('/api/projects/'+encodeURIComponent(projectId)+'/knowledge?limit=100',
+    authenticatedFetch('/api/projects/'+encodeURIComponent(projectId)+'/knowledge?limit=100',
       {signal:controller.signal})
       .then(async response => {
         if(!response.ok) throw new Error('Knowledge catalog could not be loaded.');
@@ -57,7 +58,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
     const submittedProject = projectId;
     setSaving(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/projects/'+encodeURIComponent(submittedProject)+'/knowledge/review', {
+      const response = await authenticatedFetch('/api/projects/'+encodeURIComponent(submittedProject)+'/knowledge/review', {
         method:'PUT',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
