@@ -1,5 +1,7 @@
 """Persist existing project JSON in the original SQLite layout."""
 
+from __future__ import annotations
+
 import json
 import sqlite3
 import time
