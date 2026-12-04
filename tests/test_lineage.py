@@ -359,3 +359,29 @@ CREATE VIEW report AS SELECT id FROM customer;"""
         other["id"]="dialect"
         report=next(o for o in other["objects"] if o["kind"]=="view")
         assert lineage_view(other,report["id"])["direct_column_projections"]==[]
+
+
+def test_cross_schema_join_and_view_ancestry_never_bind_same_named_other_schema():
+    sql="""CREATE TABLE alpha.orders(id integer, amount integer);
+CREATE TABLE beta.orders(id integer, amount integer);
+CREATE VIEW reports.order_join AS SELECT a.id AS alpha_id, b.amount AS beta_amount
+ FROM alpha.orders a JOIN beta.orders b ON a.id=b.id;
+CREATE VIEW reports.order_alias AS SELECT alpha_id FROM reports.order_join;
+"""
+    data=parse_canonical(sql,"postgresql",Limits())
+    data["id"]="scope"
+    inventory={obj["identity"]["name"]+":"+str(obj["identity"]["namespace"]):obj
+               for obj in data["objects"]}
+    joined=inventory["order_join:reports"]
+    response=lineage_view(data,joined["id"])
+    rows=response["direct_column_projections"]
+    assert len(rows)==2
+    assert {(item["output_column"],item["target"]) for item in rows}=={
+        ("alpha_id",inventory["orders:alpha"]["id"]),
+        ("beta_amount",inventory["orders:beta"]["id"])}
+    alias=inventory["order_alias:reports"]
+    paths=lineage_view(data,alias["id"])["column_paths"]
+    assert len(paths)==1
+    assert paths[0]["base_object"]==inventory["orders:alpha"]["id"]
+    assert paths[0]["hop_count"]==2
+    assert paths[0]["base_column"]=="id"
