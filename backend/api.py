@@ -41,6 +41,19 @@ def health(services: CurrentServices):
     return {"status": "ok", "ai": services.assistant.enabled()}
 
 
+@status_routes.get("/api/ready")
+def ready(request: Request):
+    """Private-local readiness; never expose workspace internals."""
+    from fastapi.responses import JSONResponse
+    from .operational_health import workspace_ready
+
+    ok = workspace_ready(request.app.state.config)
+    return JSONResponse(
+        {"status": "ready" if ok else "not_ready"},
+        status_code=200 if ok else 503,
+    )
+
+
 @project_routes.get("/api/projects")
 def projects(services: CurrentServices):
     return services.projects.list_projects()
