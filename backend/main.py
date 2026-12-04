@@ -35,6 +35,19 @@ def create_app(
 ) -> FastAPI:
     config = config if config is not None else Configuration.from_environment()
     repository = repository if repository is not None else SQLiteProjectRepository(config.data_directory)
+    # Fail closed against downgrading a workspace after org accounts exist.
+    # Otherwise the legacy local repository would expose every V6 org project.
+    if not config.auth_required and isinstance(repository, SQLiteProjectRepository):
+        with repository.connection() as database:
+            table = database.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_users'"
+            ).fetchone()
+            if table and database.execute("SELECT 1 FROM auth_users LIMIT 1").fetchone():
+                raise RuntimeError(
+                    "This workspace contains authenticated organizations; "
+                    "DATAVION_AUTH_REQUIRED=1 is mandatory. "
+                    "Use a separate data directory for legacy local mode."
+                )
     identity = None
     if config.auth_required:
         if config.bootstrap_token and len(config.bootstrap_token) < 32:
