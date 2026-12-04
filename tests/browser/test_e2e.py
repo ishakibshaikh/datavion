@@ -492,3 +492,50 @@ def test_join_and_arithmetic_lineage_browser_source_navigation(page):
     expect(root).to_contain_text("expression dependency")
     root.get_by_role("button",name="Inspect view definition").first.click()
     expect(page.get_by_label("Source definition")).to_contain_text("t.total + 1 AS adjusted")
+
+
+def test_v3_full_phase_browser_journey_graph_review_workflow_lineage_restart(page):
+    page.goto("/")
+    page.get_by_role("combobox",name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name":"v3-phase-browser.sql","mimeType":"text/plain",
+        "buffer":(
+            b"CREATE TABLE operations.orders(id integer PRIMARY KEY,total integer CHECK(total>=0));\n"
+            b"CREATE TABLE operations.payments(order_id integer REFERENCES operations.orders(id),amount integer);\n"
+            b"CREATE VIEW operations.summary AS SELECT o.id AS order_id, "
+            b"p.amount + 1 AS adjusted FROM operations.orders o "
+            b"JOIN operations.payments p ON o.id=p.order_id;\n"
+            b"CREATE FUNCTION operations.audit() RETURNS integer LANGUAGE SQL "
+            b"AS $$ SELECT id FROM operations.orders $$;"
+        ),
+    })
+    expect(page.get_by_role("heading",name="v3-phase-browser.sql",exact=True)).to_be_visible()
+    page.get_by_role("button",name="Dependencies").click()
+    spatial=page.get_by_label("Interactive spatial graph")
+    expect(spatial.get_by_role("button",name="Zoom in graph")).to_be_visible()
+    expect(page.get_by_label("Dependency graph neighborhood")).to_be_visible()
+    page.get_by_role("button",name="Knowledge catalog").click()
+    knowledge=page.locator(".knowledge-catalog")
+    expect(knowledge.get_by_role("heading",name="Workflow assumptions",exact=False)).to_be_visible()
+    expect(knowledge.get_by_role("button",name="Review workflow assumption").first).to_be_visible()
+    knowledge.get_by_role("button",name="Review workflow assumption").first.click()
+    editor=page.get_by_label("Knowledge candidate review")
+    editor.get_by_label("Review decision").select_option("confirmed")
+    editor.get_by_label("Reviewer note or business meaning (optional)").fill(
+        "Local human-reviewed dependency; business sequence unknown"
+    )
+    editor.get_by_role("button",name="Save review").click()
+    expect(knowledge.get_by_text("Local human-reviewed dependency",exact=False)).to_be_visible()
+
+    page.get_by_role("button",name="Lineage").click()
+    page.get_by_role("button",name="view operations.summary",exact=True).click()
+    lineage=page.get_by_label("Evidence lineage")
+    expect(lineage).to_contain_text("operations.summary.adjusted")
+    expect(lineage).to_contain_text("expression dependency")
+    expect(lineage).to_contain_text("Verified column ancestry paths")
+
+    page.reload()
+    page.get_by_role("combobox",name="Project").select_option(label="v3-phase-browser.sql")
+    expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
+    page.get_by_role("button",name="Knowledge catalog").click()
+    expect(page.get_by_text("Local human-reviewed dependency",exact=False)).to_be_visible()
