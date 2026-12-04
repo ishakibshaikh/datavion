@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, UploadFile\nfrom f
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
 from .import_jobs import ImportJobs
-from .models import ChangeScenario, Connection, KnowledgeReview, Question\nfrom .change_reports import markdown_report
+from .models import ChangeScenario, Connection, KnowledgeReview, ModernizationReview, Question\nfrom .change_reports import markdown_report
 from .services import IngestionService, ProjectService
 
 
@@ -140,6 +140,11 @@ def simulate_change(k: str, scenario: ChangeScenario, services: CurrentServices,
 def assess_schema_health(k: str, services: CurrentServices,
                          limit: int = Query(100, ge=1, le=100)):
     return services.projects.health(k, limit)
+
+
+@analysis_routes.put("/api/projects/{k}/modernization/review")
+def review_modernization(k: str, review: ModernizationReview, services: CurrentServices):
+    return services.projects.review_modernization(k, review)
 
 
 @analysis_routes.get("/api/projects/{k}/modernization/report")
