@@ -332,3 +332,30 @@ CREATE VIEW public.second AS SELECT id FROM public.first;
     assert body["column_paths"][0]["hop_count"]==2
     assert body["omitted_column_paths"]==0
     assert "sql" not in body["column_paths"][0]
+
+
+def test_mysql_and_mariadb_direct_view_lineage_is_explicit_case_sensitive_subset():
+    for dialect in ("mysql","mariadb"):
+        sql="""USE commerce;
+CREATE TABLE orders(id integer, total integer);
+CREATE VIEW order_export AS SELECT id AS order_id, total FROM orders;
+"""
+        data=parse_canonical(sql,dialect,Limits())
+        data["id"]="dialect"
+        view=next(o for o in data["objects"] if o["kind"]=="view")
+        response=lineage_view(data,view["id"])
+        rows=response["direct_column_projections"]
+        assert [(x["output_column"],x["source_column"]) for x in rows]==[
+            ("order_id","id"),("total","total")
+        ], (dialect,response)
+        assert all(x["evidence"]["span"]["document_id"]==view["evidence"]["span"]["document_id"] for x in rows)
+        assert len(response["column_paths"])==2
+        # The subset uses exactly resolved canonical names. It never guesses
+        # platform-specific case-folding behavior.
+        unknown_sql="""USE commerce;
+CREATE TABLE Customer(id integer);
+CREATE VIEW report AS SELECT id FROM customer;"""
+        other=parse_canonical(unknown_sql,dialect,Limits())
+        other["id"]="dialect"
+        report=next(o for o in other["objects"] if o["kind"]=="view")
+        assert lineage_view(other,report["id"])["direct_column_projections"]==[]
