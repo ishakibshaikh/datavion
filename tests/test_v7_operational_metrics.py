@@ -62,3 +62,20 @@ def test_operations_route_admin_only_and_legacy_denied(tmp_path):
         assert response.json()["requests"] >= 4
         assert "Synthetic org" not in response.text
         assert login.json()["access_token"] not in response.text
+
+
+def test_high_cardinality_project_ids_do_not_expand_metric_labels():
+    import tracemalloc
+
+    counters = OperationalCounters()
+    tracemalloc.start()
+    for i in range(10_000):
+        counters.record(f"/api/projects/synthetic-private-{i}/health", 200, 0.01)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    report = counters.snapshot()
+    assert report["requests"] == 10_000
+    assert report["by_category_and_status"] == [
+        {"category": "analysis", "status": "2xx", "count": 10_000}
+    ]
+    assert peak < (2 << 20)
