@@ -69,7 +69,7 @@ def test_switch_two_real_projects_and_show_only_current_source(page):
 def test_release_banking_details_rules_and_diagnostics(page):
     page.set_viewport_size({"width": 1024, "height": 768})
     page.goto("/")
-    expect(page.get_by_text("Local workspace · v1.1.0")).to_be_visible()
+    expect(page.get_by_text("Local workspace · V3.0 candidate")).to_be_visible()
     expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
     page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
