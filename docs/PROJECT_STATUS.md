@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-401 positive evidence gate (2026-12-04)
+
+- **Merged baseline:** DV-301 graph object search [PR #23](https://github.com/ishakibshaikh/datavion/pull/23) merged to `develop` at `be05e4e4cf7362583d3cac13cd9195e439d1ee3a`.
+- **Current branch:** `feature/dv-401-grounded-abstention`; reject zero-score retrieval evidence, abstain from unsupported local/AI questions and avoid needless provider requests. This fixes the previously strict DV-401 expected failure.
+- **Verification:** [DV-401 grounding record](verification/DV-401-GROUNDING.md). Required GitHub checks pending; exact executable SHA and CI results to be recorded after completion.
+- **Remaining:** hybrid retrieval, citation validation, answer-evaluation corpus, DV-302/303 lineage/glossary, DV-501/502 analysis, DV-601 auth/tenant and DV-701 production hardening. No public deployment or main/release changes.
+- **Next:** green Application CI, Security and existing live/browser suites on exact head; merge only under the owner's explicit authorization and without bypassing failures.
+
 ## Active checkpoint — DV-301 graph search (2026-12-04)
 
 - **Merged baseline:** [PR #21](https://github.com/ishakibshaikh/datavion/pull/21), source navigation and synthetic 10k-object benchmark, merged to `develop` at `a0720ab0ea50c57093a40da3c8204a3e8b045dc4`.

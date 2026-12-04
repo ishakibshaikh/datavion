@@ -35,6 +35,14 @@ class AssistantService:
     def ask(self, key: str, request: Question) -> AssistantResponse:
         limits = self.config.limits
         selected = select_objects(self.projects.get(key), request.question, limits)
+        if not selected:
+            return {
+                "mode": "Insufficient evidence",
+                "answer": "No matching schema evidence was found for this question. "
+                          "Try an object or column name, or import a schema that contains "
+                          "the relevant definitions. No external AI request was made.",
+                "evidence": [],
+            }
         if not request.use_ai:
             return {
                 "mode": "Local evidence search",

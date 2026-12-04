@@ -25,11 +25,45 @@ def test_local_evidence_is_ranked_and_matches_source(client):
     assert all(sources[e["id"]].startswith(e["sql"]) for e in answer["evidence"])
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DV-401: zero-score excerpts are included")
 def test_unrelated_question_returns_no_evidence(client):
     _, path = sample_ask(client)
     answer = client.post(path, json={"question": "zxqirrelevantword"}).json()
     assert answer["evidence"] == []
+    assert answer["mode"] == "Insufficient evidence"
+    assert "No matching schema evidence" in answer["answer"]
+
+
+def test_unrelated_ai_question_abstains_without_provider_call(client, monkeypatch):
+    _, path = sample_ask(client)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic")
+    monkeypatch.setenv("OPENAI_MODEL", "synthetic-model")
+
+    def forbidden(**kwargs):
+        pytest.fail("No AI provider should be invoked without positive schema evidence")
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(
+        OpenAI=lambda **kwargs: SimpleNamespace(chat=SimpleNamespace(
+            completions=SimpleNamespace(create=forbidden)
+        ))
+    ))
+    response = client.post(path, json={"question": "zxqirrelevantword", "use_ai": True})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["mode"] == "Insufficient evidence"
+    assert result["evidence"] == []
+    assert "No external AI request was made" in result["answer"]
+
+
+def test_mixed_question_returns_only_positive_evidence(client):
+    project, path = sample_ask(client)
+    response = client.post(path, json={"question": "flight_manifest"})
+    assert response.status_code == 200
+    hits = response.json()["evidence"]
+    assert hits[0]["id"] == "bookings.flight_manifest"
+    assert 0 < len(hits) <= 8
+    assert all("flight_manifest" in next(
+        o["sql"] for o in project["objects"] if o["id"] == hit["id"]
+    ).lower() or "flight_manifest" in hit["id"].lower() for hit in hits)
 
 
 def test_no_api_keys_returns_configuration_error(client):
