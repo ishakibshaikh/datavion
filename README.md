@@ -1,8 +1,8 @@
-# Datavion — local database intelligence workspace (V5.0 candidate)
+# Datavion — local database intelligence workspace (V6.0 candidate)
 
-Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
+Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. Legacy mode remains unauthenticated. V6 adds opt-in local organization authentication with roles and audit controls; neither mode is approved for public deployment. Bind only to localhost.
 
-[V5.0 phase acceptance](docs/verification/V5-FULL-PHASE-GATE.md) · [V4.0 AI validation](docs/verification/V4-FULL-PHASE-GATE.md) · [V3.0 acceptance](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
+[V6.0 security acceptance](docs/verification/V6-FULL-PHASE-GATE.md) · [V6 setup and evidence](docs/verification/V6-IMPLEMENTATION.md) · [V5.0 phase acceptance](docs/verification/V5-FULL-PHASE-GATE.md) · [V4.0 AI validation](docs/verification/V4-FULL-PHASE-GATE.md) · [V3.0 acceptance](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
 
 ## Windows setup (PowerShell)
 Use Python 3.12 and Node.js 22 or 24 for the documented baseline. Open PowerShell in this folder and confirm the runtime versions with `py -3.12 --version`, `node --version`, and `npm --version`.
@@ -19,6 +19,34 @@ cd ..
 The frontend uses the tracked `frontend/package-lock.json`. Use `npm ci` for a clean install. `npm run build` checks TypeScript and generates the production bundle.
 
 Open http://127.0.0.1:8000. API docs: http://127.0.0.1:8000/docs. Stop with Ctrl+C. Build before starting backend. Internet is needed for dependency installation.
+
+## V6.0 — optional authenticated local organizations
+
+By default Datavion retains the original **unauthenticated local single-user
+mode** for compatibility. This is not enterprise-secure. To use the new V6
+security boundary, set `DATAVION_AUTH_REQUIRED=1` before launching the local
+server and supply a randomly generated, secret one-time
+`DATAVION_BOOTSTRAP_TOKEN` (at least 32 characters) on the first run. The
+browser then shows **Initialize secure workspace** for the first
+owner/password/organization; afterwards remove the setup token and restart.
+Do not use your personal account password as the setup token or commit secrets.
+
+V6 secure mode introduces hashed, expiring, revocable bearer sessions,
+owner/admin/editor/viewer roles, scoped organizations, member administration,
+project and tracked import job isolation, audit and retention, and an
+authenticated React UI. Once a workspace has been initialized with V6 accounts, Datavion **refuses to
+start with authentication disabled** to prevent an accidental downgrade that
+would disclose its projects. Use a separate data directory for legacy mode.
+Existing imported projects from earlier unauthenticated
+mode are **not automatically assigned to an organization**; they remain
+inaccessible under V6 until an authorized schema-only re-import.
+Do not discard a legacy workspace expecting the new mode to migrate it.
+
+The new browser token lives only in memory, so refreshing signs out. The
+application remains **loopback-only**; V6 does not provide internet-facing TLS,
+SSO, MFA, managed infrastructure or an independently certified multi-tenant
+SaaS deployment. See [Windows bootstrap, API and safety guide](docs/verification/V6-IMPLEMENTATION.md).
+Public operations and security hardening are deferred to V7.
 
 ## First run
 Load synthetic airline sample, open Explorer, select bookings.flights, open Dependencies, then Impact analysis and Analyze impact. Ask Datavion searches source evidence locally. Documentation exports Markdown/JSON. Projects persist in data/projects.sqlite. Delete via Diagnostics.

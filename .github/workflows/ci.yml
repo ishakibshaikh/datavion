@@ -55,6 +55,8 @@ jobs:
         run: .venv/bin/python -m pytest -q -s tests/test_graph_scale.py
       - name: Evaluate V4 offline hybrid retrieval and citation validation
         run: .venv/bin/python -m scripts.v4_offline_eval
+      - name: Measure V6 10k-project organization scope and denial budget
+        run: .venv/bin/python -m pytest -q -s tests/test_v6_scale.py
       - name: Measure V5 synthetic 10k-object version/impact/health budgets
         run: .venv/bin/python -m pytest -q -s tests/test_v5_scale.py
       - name: Measure V4 10k-object bounded hybrid ranking

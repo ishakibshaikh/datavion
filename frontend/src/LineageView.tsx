@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React,{useEffect,useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 
@@ -26,7 +27,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
   useEffect(()=>{
     const controller=new AbortController();
     setResult(null);setLoading(true);setError('');
-    fetch('/api/projects/'+encodeURIComponent(projectId)+'/lineage?object='+
+    authenticatedFetch('/api/projects/'+encodeURIComponent(projectId)+'/lineage?object='+
       encodeURIComponent(selected)+'&limit=50',{signal:controller.signal})
       .then(async response=>{
         if(!response.ok)throw new Error('Lineage evidence could not be loaded.');

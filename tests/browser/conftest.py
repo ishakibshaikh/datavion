@@ -86,3 +86,44 @@ def page(chromium, base_url, request):
                 context.tracing.stop()
     finally:
         context.close()
+
+
+@pytest.fixture
+def secure_page(chromium, tmp_path):
+    """Real production UI against a separately isolated secure V6 app."""
+    from backend.config import Configuration
+    from backend.main import create_app
+
+    bundle = Path(__file__).resolve().parents[2] / "frontend" / "dist" / "index.html"
+    if not bundle.is_file():
+        pytest.fail("Build frontend before V6 secure browser tests")
+    app = create_app(Configuration(
+        tmp_path / "secure-browser", auth_required=True,
+        bootstrap_token="synthetic-v6-bootstrap-token-for-ci-only-000000000000"))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        port=listener.getsockname()[1]
+        ready=Event()
+        class ReadyServer(uvicorn.Server):
+            async def startup(self, sockets=None):
+                await super().startup(sockets=sockets)
+                ready.set()
+        server=ReadyServer(uvicorn.Config(app,log_level="warning"))
+        thread=Thread(target=server.run,kwargs={"sockets":[listener]},daemon=True)
+        thread.start()
+        if not ready.wait(timeout=10) or not server.started:
+            pytest.fail("V6 secure loopback server did not start")
+        base=f"http://127.0.0.1:{port}"
+        context=chromium.new_context(base_url=base)
+        context.route("**/*",lambda route: (
+            route.continue_() if route.request.url.startswith(base + "/") else route.abort()))
+        context.set_default_timeout(5000)
+        try:
+            page=context.new_page()
+            yield page
+        finally:
+            context.close()
+            server.should_exit=True
+            thread.join(timeout=10)
+            if thread.is_alive():
+                pytest.fail("V6 secure server did not stop")

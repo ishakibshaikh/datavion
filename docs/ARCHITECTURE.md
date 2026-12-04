@@ -110,3 +110,16 @@ health are not measured.
 hops. CI benchmarks 10,000 objects/9,999 edges for diff/impact/health time
 and memory. The service remains loopback-only and unauthenticated until
 the independent V6 phase. See [V5 verification](verification/V5-IMPLEMENTATION.md).
+
+
+## V6.0 optional authenticated organization architecture
+
+| Module | Isolation and responsibility |
+| --- | --- |
+| `security_identity.py`, `identity_api.py` | SQLite `auth_users`, `auth_orgs`, `auth_members`, hashed `auth_sessions`, `auth_project_scope`, `auth_audit`; one-time setup; password verification; active role membership; session switch/revoke; org-scoped audit and retention. |
+| `auth_middleware.py` | ASGI bearer-token validation and route-role checks on every secure `/api/*` request, nested inside the existing localhost/Origin policy. Request identity travels via a request-scoped context variable, including sync API route worker calls; no ambient trusted default principal. |
+| `secured_repository.py`, `repository.py` | Secure-mode wrapper enforces project ownership on every project get/list and review operation; SQLite uses SQL JOIN with org ownership rather than fetching other org projects. Create/delete set mapping and audit event; legacy unclaimed projects are invisible, with no auto migration. |
+| `import_jobs.py` | Original job IDs are owner+org-bound in process memory; status, cancel and execution cannot be invoked through another authenticated principal. |
+| `AuthGate.tsx`, `auth_client.ts`, other React data views | Bootstrap, sign-in/out, role-aware disabled mutation controls, membership, org switching, audit and retention. Bearer lives in volatile JS memory, not browser storage or cookies. Project UI remounts on org switch; every nested graph, search, catalog, lineage and V5 change component uses authenticated Fetch; 401 invalidates the UI session. |
+
+The default `DATAVION_AUTH_REQUIRED=0` is intentional V1–V5 compatibility and remains unauthenticated. `DATAVION_AUTH_REQUIRED=1` activates the gate and requires a one-time setup secret prior to first user creation. **Neither mode is approved for public deployment.** V6 verifies a local organization boundary; TLS, SSO/MFA, data protection, incident response and recovery remain V7 prerequisites. See [V6 complete-phase gate](verification/V6-FULL-PHASE-GATE.md) and [V6 handover](verification/V6-IMPLEMENTATION.md).

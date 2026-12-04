@@ -94,3 +94,16 @@ of business correctness and have **no reviewer authentication**. Existing
 Host/Origin/loopback policy and backup cautions remain in force. V6 must
 introduce strong user/organization authorization, audit and isolation before
 multi-user/network access. See [V5 full-phase acceptance](verification/V5-FULL-PHASE-GATE.md).
+
+
+## V6.0 explicit local organization authentication
+
+**Secure mode is opt-in, not the default.** The existing V1–V5 default remains an unauthenticated localhost-only workspace. Operators must set `DATAVION_AUTH_REQUIRED=1` and a unique 32+-character one-time `DATAVION_BOOTSTRAP_TOKEN` before first bootstrap; the process refuses secure-mode first startup without it. On completion remove the setup token from the environment and restart. Existing legacy projects are not implicitly claimed for any tenant. See [V6 detailed operations](verification/V6-IMPLEMENTATION.md).
+
+The V6 gate adds salted PBKDF2-SHA256 password hashes (260k rounds), 12+-character passwords, in-memory local login throttling, random 12-hour opaque bearer credentials (only SHA-256 hashes retained in SQLite), revocation, org-bound scoped sessions, active membership/role checks on every request, owner/admin/editor/viewer RBAC, local-only React session handling without cookies or localStorage, and strict source-origin/host/body checks inherited from V1–V5. All /api routes except health/state/login/bootstrap require valid bearer in secure mode; editor/admin checks cover writes, paid provider opt-in and project deletion. Bearer lookup and SQL project list/get joins enforce organization IDs. Tracked imports carry the original actor+org identity. Out-of-scope project IDs return 404, not private object details. The stored credentials and token plaintext never appear in audit events.
+
+Audit records use only timestamp, random scope/actor IDs, allowlisted action and bounded target IDs—not uploaded SQL, real rows, secrets or prompts. Only org admins can query these logs or prune that org's expired records (minimum retention window 7 days); cross-org pruning is forbidden. Password change revokes all the user's sessions. The one-time bootstrap is single-use and transactional.
+
+**Fail-closed downgrade:** a workspace containing V6 accounts cannot be reopened with `DATAVION_AUTH_REQUIRED=0`, even on loopback. The application refuses startup instead of exposing existing tenant projects through the legacy repository. Create a separate workspace for unauthenticated demos. SQL-joined organization project lists have a dedicated `(org_id,project_id)` index and a synthetic 10k-project privacy/performance CI gate.
+
+**Security limitations:** no TLS termination, cloud deployment, SSO/OIDC, MFA, distributed rate limiting/sessions, account recovery, vault-integrated encryption keys, automated backup/DR, independent penetration-test assurance or compliance certification. Login throttling is process-local; public internet deployment remains strictly forbidden until V7 security and operations gates, even with auth enabled. Project storage and SQL definitions remain plaintext within the local SQLite workspace and should reside in a private directory protected by OS permissions. For all supported/unsupported controls and Windows setup use [V6 phase documentation](verification/V6-IMPLEMENTATION.md).

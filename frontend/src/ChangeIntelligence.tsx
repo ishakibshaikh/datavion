@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useRef, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 
@@ -34,7 +35,7 @@ const opOptions=[
 ];
 
 async function fetchJson<T>(path:string,options?:RequestInit):Promise<T>{
-  const response=await fetch('/api'+path,options);
+  const response=await authenticatedFetch('/api'+path,options);
   if(!response.ok){const body=await response.json();throw Error(
     typeof body.detail==='string'?body.detail:'Request failed');}
   return response.json() as Promise<T>;
@@ -47,8 +48,8 @@ function saveFile(name:string,text:string,type:string){
   URL.revokeObjectURL(url);
 }
 
-export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
-  projectId:string;objects:Obj[];projects:Item[];
+export function ChangeIntelligence({projectId,objects,projects,onInspect,canReview=true}:{
+  projectId:string;objects:Obj[];projects:Item[];canReview?:boolean;
   onInspect:(id:string,span?:SourceSpan|null)=>void;
 }){
   const [baseline,setBaseline]=useState('');
@@ -119,7 +120,7 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
       if(scenario.new_type)params.set('new_type',scenario.new_type);
     }
     const url=endpoint+'/modernization/report?'+params.toString();
-    const response=await fetch('/api'+url);
+    const response=await authenticatedFetch('/api'+url);
     if(!response.ok){const body=await response.json();throw Error(body.detail??'Report failed');}
     const text=await response.text();
     if(epoch.current!==id)return;
@@ -261,7 +262,7 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
           {finding.review_notes&&<p>{finding.review_notes}</p>}
           <button type="button" onClick={()=>onInspect(finding.object,
             finding.evidence?.span)}>Inspect recorded source</button>
-          <button type="button" onClick={()=>{setReviewCandidate(finding.id);
+          <button type="button" disabled={!canReview} onClick={()=>{setReviewCandidate(finding.id);
             setReviewState(finding.review_state);setReviewNote(finding.review_notes??'');}}>
             Review modernization candidate
           </button>
@@ -269,7 +270,7 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
         {health.omitted_findings>0&&<p role="status">
           {health.omitted_findings} health findings omitted.</p>}
       </>}
-      {reviewCandidate&&<section aria-label="Modernization candidate review">
+      {reviewCandidate&&canReview&&<section aria-label="Modernization candidate review">
         <h4>Review modernization candidate</h4>
         <label>Review decision
           <select aria-label="Modernization review decision" value={reviewState}

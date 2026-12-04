@@ -106,3 +106,12 @@ budget) alongside the full prior suite. Windows compatibility of the
 runtime must be manually checked; GitHub Actions primarily tests Linux.
 Review [V5 verification](verification/V5-IMPLEMENTATION.md) for supported
 scope and limitations. V6/V7 remain independent phases.
+
+
+## V6.0 authenticated Windows local smoke
+
+Keep Uvicorn restricted to `127.0.0.1` with `--no-proxy-headers`. Enable `DATAVION_AUTH_REQUIRED=1` in the current PowerShell process, locally generate a random `DATAVION_BOOTSTRAP_TOKEN` at least 32 characters, and start the server. See [complete Windows bootstrap commands](verification/V6-IMPLEMENTATION.md). Initialize one owner organization and immediately remove the bootstrap secret from the process environment on restart. Never commit real passwords or connection strings.
+
+Create editor and viewer accounts, import synthetic schema-only SQL as the owner, verify viewer can see the same organization's project but cannot import, delete, write knowledge reviews or call paid AI. Create a second organization, switch into it (the UI clears previous project state) and verify the previous organization's project cannot be listed, selected, guessed by ID, compared as a baseline, used in a report, source query, lineage graph or AI request. Attempt to read or cancel a tracked import job with another account: it must return 404. Revoke a user's membership and check that the existing bearer immediately fails. Change a password, restart the same `DATAVION_DATA` and verify sessions have revoked while project scopes persist. Audit list/retention must remain organization-only. There is no automatic import of unauthenticated legacy projects.
+
+Run `.\\.venv\\Scripts\\python.exe -m pytest -q tests/test_v6_security.py` and the complete pytest/Chromium/TypeScript suite. All ten exact-final-HEAD GitHub checks including three live databases, Python/static security, dependency auditing and hygiene are mandatory. Tests use disposable synthetic users, schema fixtures and no paid provider credentials. Production rollout remains blocked until V7.

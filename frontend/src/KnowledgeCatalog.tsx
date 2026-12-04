@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useRef, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 
@@ -19,8 +20,8 @@ type Knowledge = {
 type Editor = {kind:'domain'|'glossary'|'rule'|'workflow'; candidate_id:string; label:string;
   state:ReviewState; meaning:string};
 
-export function KnowledgeCatalog({projectId, onInspect}: {
-  projectId:string; onInspect:(id:string,span?:SourceSpan|null)=>void;
+export function KnowledgeCatalog({projectId, onInspect, canReview=true}: {
+  projectId:string; onInspect:(id:string,span?:SourceSpan|null)=>void; canReview?:boolean;
 }) {
   const [knowledge,setKnowledge] = useState<Knowledge|null>(null);
   const [busy,setBusy] = useState(true);
@@ -35,7 +36,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
   useEffect(() => {
     const controller = new AbortController();
     setKnowledge(null); setError(''); setBusy(true);
-    fetch('/api/projects/'+encodeURIComponent(projectId)+'/knowledge?limit=100',
+    authenticatedFetch('/api/projects/'+encodeURIComponent(projectId)+'/knowledge?limit=100',
       {signal:controller.signal})
       .then(async response => {
         if(!response.ok) throw new Error('Knowledge catalog could not be loaded.');
@@ -57,7 +58,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
     const submittedProject = projectId;
     setSaving(true); setError(''); setNotice('');
     try {
-      const response = await fetch('/api/projects/'+encodeURIComponent(submittedProject)+'/knowledge/review', {
+      const response = await authenticatedFetch('/api/projects/'+encodeURIComponent(submittedProject)+'/knowledge/review', {
         method:'PUT',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
@@ -99,7 +100,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
         <span><strong>{domain.namespace}</strong> <small>({domain.origin.replaceAll('_',' ')})</small>
           <small> · {domain.review_state}{domain.business_domain ? ' · '+domain.business_domain : ''}</small></span>
         <span>{domain.object_count} objects
-          <button type="button" onClick={()=>setEditor({
+          <button type="button" disabled={!canReview} onClick={()=>setEditor({
             kind:'domain',candidate_id:domain.id,label:domain.namespace,
             state:domain.review_state,meaning:domain.business_domain??'',
           })}>Review namespace</button>
@@ -115,7 +116,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
         <span><strong>{term.term}</strong><small> · {term.kind} · {term.review_state}
           {term.meaning ? ' · '+term.meaning : ' · meaning unknown'}</small></span>
         <span><button type="button" onClick={()=>onInspect(term.object_id)}>Inspect definition</button>
-          <button type="button" onClick={()=>setEditor({
+          <button type="button" disabled={!canReview} onClick={()=>setEditor({
             kind:'glossary',candidate_id:term.object_id,label:term.term,
             state:term.review_state,meaning:term.meaning??'',
           })}>Review term</button></span>
@@ -131,7 +132,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
         <p>{rule.evidence}</p>
         {rule.review_notes && <p>Reviewer note: {rule.review_notes}</p>}
         <button type="button" onClick={()=>onInspect(rule.object_id,rule.source_span)}>Inspect source object</button>
-        <button type="button" onClick={()=>setEditor({
+        <button type="button" disabled={!canReview} onClick={()=>setEditor({
           kind:'rule',candidate_id:rule.id,label:rule.evidence,
           state:rule.review_state,meaning:rule.review_notes??'',
         })}>Review rule</button>
@@ -150,7 +151,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
           {workflow.evidence?.span?.start_line?' · source line '+workflow.evidence.span.start_line:''}</small>
         {workflow.review_notes&&<p>Reviewer note: {workflow.review_notes}</p>}
         <button type="button" onClick={()=>onInspect(workflow.object_id,workflow.evidence?.span)}>Inspect routine definition</button>
-        <button type="button" onClick={()=>setEditor({
+        <button type="button" disabled={!canReview} onClick={()=>setEditor({
           kind:'workflow',candidate_id:workflow.id,label:workflow.object_name+' → '+workflow.related_name,
           state:workflow.review_state,meaning:workflow.review_notes??'',
         })}>Review workflow assumption</button>
@@ -158,7 +159,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
       {(knowledge.omitted.workflow_candidates??0)>0 &&
         <p role="status">{knowledge.omitted.workflow_candidates} workflow assumptions omitted.</p>}
     </section>
-    {editor && <section aria-label="Knowledge candidate review">
+    {editor && canReview && <section aria-label="Knowledge candidate review">
       <h2>Review candidate</h2>
       <p>{editor.kind}: {editor.label}</p>
       <form onSubmit={event=>void submitReview(event)}>
