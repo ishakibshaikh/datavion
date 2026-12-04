@@ -373,3 +373,43 @@ def test_knowledge_review_persists_in_browser_after_reload(page):
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
     page.get_by_role("button", name="Knowledge catalog").click()
     expect(page.get_by_text("Reviewed locally: airline definition", exact=False)).to_be_visible()
+
+
+
+def test_canonical_lineage_separates_foreign_keys_from_column_dataflow(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "lineage.sql", "mimeType": "text/plain",
+        "buffer": (b"CREATE TABLE public.customers(id integer PRIMARY KEY);\n"
+                   b"CREATE TABLE public.orders(customer_id integer REFERENCES public.customers(id));\n"
+                   b"CREATE VIEW public.order_view AS SELECT customer_id FROM public.orders;"),
+    })
+    expect(page.get_by_role("heading", name="lineage.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Lineage", exact=True).click()
+    page.get_by_role("button", name="table public.orders", exact=True).click()
+    lineage = page.get_by_label("Evidence lineage")
+    expect(lineage.get_by_role("heading", name="Foreign-key column relationships", exact=False)).to_be_visible()
+    expect(lineage).to_contain_text("public.orders.customer_id")
+    expect(lineage).to_contain_text("public.customers.id")
+    expect(lineage).to_contain_text("not dataflow")
+    lineage.get_by_role("button", name="Inspect constraint owner").click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_label("Source definition")).to_contain_text("REFERENCES public.customers")
+
+
+def test_canonical_lineage_does_not_invent_view_column_transformations(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "view-lineage.sql", "mimeType": "text/plain",
+        "buffer": (b"CREATE TABLE public.accounts(id integer);\n"
+                   b"CREATE VIEW public.account_view AS SELECT id FROM public.accounts;"),
+    })
+    expect(page.get_by_role("heading", name="view-lineage.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Lineage", exact=True).click()
+    page.get_by_role("button", name="view public.account_view", exact=True).click()
+    lineage = page.get_by_label("Evidence lineage")
+    expect(lineage).to_contain_text("public.accounts")
+    expect(lineage).to_contain_text("No evidence-backed foreign-key column pairs")
+    expect(lineage).to_contain_text("Column dataflow: not derived")
