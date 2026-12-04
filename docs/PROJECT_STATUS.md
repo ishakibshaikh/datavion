@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-303 evidence-backed lineage (2026-12-04)
+
+- **Verified merged baseline:** DV-302 local review persistence [PR #26](https://github.com/ishakibshaikh/datavion/pull/26) merged into `develop` at `511067dc92c50ef988a2f06ff3199ef56c4c46c1`.
+- **Assignment:** `feature/dv-303-evidence-lineage`; project-scoped bounded lineage view, existing provenance-backed object dependencies and resolved foreign-key column relationships, no inferred view transformations, accessible UI and synthetic API/browser tests.
+- **Verification:** [DV-303 lineage record](verification/DV-303-LINEAGE.md). Mandatory GitHub checks pending; no unverified compatibility claimed.
+- **Remaining:** full verified column expression/transform lineage, DV-301 spatial layout, DV-302 workflows, DV-401 retrieval/citation assessment, DV-501/502 modernization, DV-601 auth/tenant isolation, DV-701 operational release hardening.
+- **Next:** fix any CI findings, require final HEAD backend/browser/live integration/security green, merge to `develop` under founder authorization. Do not modify `main`, deploy publicly or change SQL execution/connectors.
+
 ## Active checkpoint — DV-302 local review persistence (2026-12-04)
 
 - **Merged baseline:** [PR #25](https://github.com/ishakibshaikh/datavion/pull/25) merged at `5ea160fa7059e2b79987c0a3dc8e3affda38a1be` after ten successful checks, delivering namespace/glossary/rule candidate discovery.

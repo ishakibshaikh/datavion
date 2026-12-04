@@ -12,6 +12,7 @@ from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
 from .graph_view import graph_neighborhood, graph_search
 from .knowledge import candidate_exists, knowledge_catalog
+from .lineage import lineage_view
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
 from .mysql import read_mysql_catalog
@@ -67,6 +68,9 @@ class ProjectService:
         return {"kind": request.kind, "candidate_id": request.candidate_id,
                 "state": request.state, "meaning": request.meaning.strip()
                 if request.meaning is not None else None}
+
+    def lineage(self, key: str, object_id: str, limit: int = 50) -> dict:
+        return lineage_view(self.get(key), object_id, limit)
 
     def impacted(self, key: str, object_id: str) -> list[ImpactResult]:
         analysis = self.get(key)
