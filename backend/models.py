@@ -101,6 +101,13 @@ class Question(BaseModel):
     use_ai: bool = False
 
 
+class ChangeScenario(BaseModel):
+    operation: Literal["drop_object", "drop_column", "change_column_type", "add_column"]
+    object_id: str = Field(min_length=1, max_length=256)
+    column: str | None = Field(default=None, max_length=128)
+    new_type: str | None = Field(default=None, max_length=128)
+
+
 class KnowledgeReview(BaseModel):
     kind: Literal["domain", "glossary", "rule", "workflow"]
     candidate_id: str = Field(min_length=1, max_length=256)
