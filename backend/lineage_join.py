@@ -4,7 +4,7 @@ Only explicitly qualified PostgreSQL INNER JOIN source columns and a single
 bounded arithmetic expression are accepted. This parser does not execute SQL,
 infer join output columns, or assign business meaning to calculations.
 """
-from .canonical import name_at, symbol, word
+from .canonical import symbol, word
 from .canonical_scanner import scan
 from .config import Limits
 from .errors import LimitExceeded
