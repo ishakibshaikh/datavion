@@ -214,3 +214,39 @@ def test_v5_cross_dialect_and_legacy_mixed_comparison_rejected(client):
     path = f'/api/projects/{pg["id"]}/diff'
     assert client.get(path, params={"baseline": mysql["id"]}).status_code == 422
     assert client.get(path, params={"baseline": legacy["id"]}).status_code == 422
+
+
+def test_v5_modernization_review_is_project_scoped_persistent_and_resettable(client, application):
+    sql=b"CREATE TABLE public.audit_review_candidate(id integer, value text);"
+    first=client.post("/api/import?dialect=postgresql",files={
+        "file":("a.sql",sql)}).json()
+    second=client.post("/api/import?dialect=postgresql",files={
+        "file":("b.sql",sql)}).json()
+    url=f'/api/projects/{first["id"]}/health'
+    health=client.get(url).json()
+    assert health["findings"]
+    entry=next(x for x in health["findings"] if x["kind"]=="unrecorded_primary_key")
+    review=f'/api/projects/{first["id"]}/modernization/review'
+    response=client.put(review,json={"candidate_id":entry["id"],
+        "state":"confirmed","meaning":"Review with schema owner; not a measured defect"})
+    assert response.status_code==200,response.text
+    confirmed=client.get(url).json()
+    updated=next(x for x in confirmed["findings"] if x["id"]==entry["id"])
+    assert updated["review_state"]=="confirmed"
+    assert updated["review_notes"]=="Review with schema owner; not a measured defect"
+    other=client.get(f'/api/projects/{second["id"]}/health').json()
+    assert other["findings"][0]["review_state"]=="unreviewed"
+    with TestClient(create_app(application.state.services.ingestion.config),
+                    base_url="http://127.0.0.1") as restarted:
+        assert restarted.get(url).json()==confirmed
+        export=restarted.get(f'/api/projects/{first["id"]}/modernization/report').json()
+        assert export["health"]["findings"][0]["review_state"]=="confirmed"
+    assert client.put(review,json={"candidate_id":"foreign-candidate","state":"confirmed"}).status_code==404
+    assert client.put(review,json={"candidate_id":entry["id"],
+        "state":"unreviewed","meaning":"must be null"}).status_code==422
+    assert client.put(review,json={"candidate_id":entry["id"],
+        "state":"unreviewed","meaning":None}).status_code==200
+    assert client.get(url).json()["findings"][0]["review_state"]=="unreviewed"
+    assert client.put(review,json={"candidate_id":entry["id"],
+        "state":"confirmed","meaning":"x"*501}).status_code==422
+    assert client.get(f'/api/projects/{second["id"]}/health').json()==other
