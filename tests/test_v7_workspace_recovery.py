@@ -95,6 +95,27 @@ def test_invalid_or_fake_backup_denied(tmp_path):
         backup_workspace(tmp_path / "missing", tmp_path / "unused")
 
 
+
+def test_interrupted_restore_keeps_target_absent(tmp_path, monkeypatch):
+    import shutil
+
+    workspace = make_workspace(tmp_path)
+    backup = tmp_path / "backup"
+    backup_workspace(workspace, backup)
+    original = shutil.copyfileobj
+
+    def interrupt_copy(source, target, length):
+        original(source, target, length)
+        raise OSError("synthetic interrupted copy")
+
+    monkeypatch.setattr("scripts.workspace_backup.shutil.copyfileobj", interrupt_copy)
+    restored = tmp_path / "restored"
+    with pytest.raises(OSError, match="interrupted"):
+        restore_workspace(backup, restored)
+    assert not restored.exists()
+    assert not list(tmp_path.glob(".datavion-restore-*"))
+
+
 def test_symlinked_backup_content_denied(tmp_path):
     workspace = make_workspace(tmp_path)
     backup = tmp_path / "backup"
