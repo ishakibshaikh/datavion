@@ -69,6 +69,20 @@ Synthetic regression source: `tests/test_v7_workspace_recovery.py`.
 No execution is claimed while GitHub Actions cannot allocate runners.
 See [V7 full-phase gate](V7-FULL-PHASE-GATE.md).
 
+## Local peer-boundary hardening
+
+V7's `LocalRequests` gate now checks the ASGI socket peer address
+**in addition to** the request Host/Origin policy. A request from a non-loopback
+IP is rejected even if it forges `Host: 127.0.0.1`; in-process Starlette
+test transport is explicitly allowed for synthetic tests. The regression
+`tests/test_v7_peer_policy.py` covers loopback acceptance and remote
+peer spoofing. These tests have **not** run in hosted CI yet.
+
+This is defense in depth against accidentally binding Uvicorn to a public
+interface. It **cannot** prove proxy safety: a public reverse proxy on the
+same host can forward traffic from a loopback source. Do not configure a
+public proxy, expose the app or trust arbitrary forwarded headers.
+
 ## No public networking
 
 The present server still rejects non-loopback Host headers, does not provide
