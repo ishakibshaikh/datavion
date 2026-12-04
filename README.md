@@ -1,8 +1,8 @@
-# Datavion Intelligence 1.1.0 — local release candidate
+# Datavion — local database intelligence workspace (V3.0 candidate)
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
 
-[Release notes and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
+[V3.0 phase acceptance and limitations](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
 
 ## Windows setup (PowerShell)
 Use Python 3.12 and Node.js 22 or 24 for the documented baseline. Open PowerShell in this folder and confirm the runtime versions with `py -3.12 --version`, `node --version`, and `npm --version`.
@@ -23,11 +23,34 @@ Open http://127.0.0.1:8000. API docs: http://127.0.0.1:8000/docs. Stop with Ctrl
 ## First run
 Load synthetic airline sample, open Explorer, select bookings.flights, open Dependencies, then Impact analysis and Analyze impact. Ask Datavion searches source evidence locally. Documentation exports Markdown/JSON. Projects persist in data/projects.sqlite. Delete via Diagnostics.
 
+## V3.0 development capabilities (not a production release)
+
+The V3 branch adds an interactive bounded spatial dependency graph with
+keyboard-accessible object navigation, searchable neighborhoods, pan/zoom,
+source evidence and explicit unresolved references. **Knowledge catalog**
+separates schema-derived facts from unreviewed glossary, rule, namespace and
+routine-workflow candidates. A local reviewer can confirm/reject/reset a
+candidate and save an optional explanation in SQLite; confirmation is not
+independent verification of business logic.
+
+**Lineage** distinguishes recorded object dependencies, foreign-key column
+references (not dataflow), source-spanned direct SQL view projections, and a
+strict PostgreSQL two-table JOIN/single-column arithmetic dependency subset.
+Direct single-source view mappings are also supported for exact-identity
+MySQL/MariaDB canonical SQL where tested. Verified view-to-view column ancestry
+can traverse up to eight source-backed hops. Unresolved or unsupported SQL
+stays unknown; this is not an unrestricted SQL/ETL lineage analyzer.
+
+Use the synthetic sample or import explicit-dialect SQL, select an object in
+Explorer, and open Dependencies, Knowledge catalog or Lineage. Always review
+diagnostics and omitted-result counts before relying on analysis. See the
+[phase verification gate](docs/verification/V3-FULL-PHASE-GATE.md).
+
 ## Your actual airline database
 Prefer schema-only export: `pg_dump -U postgres -d demo --schema-only --no-owner --no-privileges -f airline_schema.sql` (run from PostgreSQL bin directory or add it to PATH). Upload this file. Alternatively import demo-20250901-3m.sql.gz directly (not tested against that actual file; large dumps may take time). Or connect to localhost, database demo, schema bookings, using a dedicated read-only account. Live extraction queries catalog metadata, not table rows; only selected schema is captured. Password is not stored. The default connector is loopback-only. Additional destinations require administrator pinning and certificate verification.
 
 ## Formats
-SQL and SQL.GZ: best effort PostgreSQL-style DDL, simple MySQL/SQL Server/SQLite DDL; no general dialect guarantee. PostgreSQL COPY payloads are skipped. Large INSERT statements may exceed 24 MiB statement cap; use schema-only export. SQLite .db/.sqlite/.sqlite3: read-only schema extraction, no WAL support (use a consistent backup). PostgreSQL custom/tar .dump/.backup/.tar: disabled by default. On Linux, conversion requires explicitly configured absolute trusted `DATAVION_PG_RESTORE` and `DATAVION_BWRAP` paths plus a host supporting the required Linux namespaces; it emits schema only, without a target database. DV-202S isolation remains under draft verification. Windows archive isolation is not supported. SQL Server .bak, Oracle .dmp, MySQL physical files: export schema using native engine first. Uploads and expanded data have independent byte limits. See the [local security policy](docs/SECURITY.md) for configuration, limits and supported environments.
+SQL and SQL.GZ: best effort PostgreSQL-style DDL, simple MySQL/SQL Server/SQLite DDL; no general dialect guarantee. PostgreSQL COPY payloads are skipped. Large INSERT statements may exceed 24 MiB statement cap; use schema-only export. SQLite .db/.sqlite/.sqlite3: read-only schema extraction, no WAL support (use a consistent backup). PostgreSQL custom/tar .dump/.backup/.tar: disabled by default. On Linux, conversion requires explicitly configured absolute trusted `DATAVION_PG_RESTORE` and `DATAVION_BWRAP` paths plus a host supporting the required Linux namespaces; it emits schema only, without a target database. DV-202S isolation requires supported Linux sandbox verification and remains disabled by default. Windows archive isolation is not supported. SQL Server .bak, Oracle .dmp, MySQL physical files: export schema using native engine first. Uploads and expanded data have independent byte limits. See the [local security policy](docs/SECURITY.md) for configuration, limits and supported environments.
 
 ## Optional real AI
 Before starting uvicorn, set environment variables in same PowerShell:
@@ -51,4 +74,4 @@ Select PostgreSQL or MySQL when importing SQL or SQL.GZ to enable [canonical met
 Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload`. Frontend separate terminal: `cd frontend; npm run dev` (Vite proxies API). Build for single-port use.
 
 ## Production gaps
-Authentication, tenant isolation, enterprise secrets management, per-user quotas, background jobs, full SQL dialect/AST parsing, robust identifier handling, dynamic SQL, column lineage, vector retrieval, evaluation, dependency pinning/security scans, backup/restore, observability and load testing are pending. Current graph uses deterministic object-level traversal; business rules are candidates. SQL definitions are stored locally in plaintext. Do not infer complete business logic from metadata alone.
+Authentication, tenant isolation, enterprise secrets management, per-user quotas, background jobs, full SQL dialect/AST parsing, robust identifier handling, dynamic SQL and full transformation/ETL column lineage, vector retrieval, evaluation, dependency pinning/security scans, backup/restore, observability and load testing are pending. Graph and bounded view/foreign-key lineage are available in documented subsets; business rules and workflow steps are reviewable candidates, not automatically verified facts. SQL definitions are stored locally in plaintext. Do not infer complete business logic from metadata alone.

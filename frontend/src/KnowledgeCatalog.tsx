@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import type {SourceSpan} from './SourceInspector';
 
 type ReviewState = 'unreviewed'|'confirmed'|'rejected';
 type Domain = {id:string; namespace:string; origin:string; object_count:number;
@@ -6,17 +7,20 @@ type Domain = {id:string; namespace:string; origin:string; object_count:number;
 type Term = {object_id:string; term:string; kind:string; namespace:string;
   review_state:ReviewState; meaning:string|null};
 type Rule = {id:string; object_id:string; type:string; evidence:string;
-  review_state:ReviewState; classification:string; source_span:null; review_notes?:string|null};
+  review_state:ReviewState; classification:string; source_span:SourceSpan|null; review_notes?:string|null};
+type Workflow = {id:string;object_id:string;related_object_id:string;object_name:string;
+  related_name:string;relation:string;classification:string;review_state:ReviewState;
+  review_notes:string|null;business_process:null;evidence:{span?:SourceSpan;catalog?:string}};
 type Knowledge = {
   version:number; project_id:string; domains:Domain[]; glossary_candidates:Term[];
-  rule_candidates:Rule[]; omitted:{domains:number; glossary_candidates:number; rule_candidates:number};
+  rule_candidates:Rule[]; workflow_candidates:Workflow[]; omitted:{domains:number; glossary_candidates:number; rule_candidates:number; workflow_candidates:number};
   notice:string;
 };
-type Editor = {kind:'domain'|'glossary'|'rule'; candidate_id:string; label:string;
+type Editor = {kind:'domain'|'glossary'|'rule'|'workflow'; candidate_id:string; label:string;
   state:ReviewState; meaning:string};
 
 export function KnowledgeCatalog({projectId, onInspect}: {
-  projectId:string; onInspect:(id:string)=>void;
+  projectId:string; onInspect:(id:string,span?:SourceSpan|null)=>void;
 }) {
   const [knowledge,setKnowledge] = useState<Knowledge|null>(null);
   const [busy,setBusy] = useState(true);
@@ -122,16 +126,37 @@ export function KnowledgeCatalog({projectId, onInspect}: {
       <h2>Rule candidates ({knowledge.rule_candidates.length})</h2>
       {knowledge.rule_candidates.length===0 && <p>No stored rule candidates found.</p>}
       {knowledge.rule_candidates.map(rule => <div className="rule" key={rule.id}>
-        <small>{rule.type} · {rule.review_state} · exact source offset unavailable</small>
+        <small>{rule.type} · {rule.review_state} · {rule.source_span
+          ? 'source line '+rule.source_span.start_line : 'exact source offset unavailable'}</small>
         <p>{rule.evidence}</p>
         {rule.review_notes && <p>Reviewer note: {rule.review_notes}</p>}
-        <button type="button" onClick={()=>onInspect(rule.object_id)}>Inspect source object</button>
+        <button type="button" onClick={()=>onInspect(rule.object_id,rule.source_span)}>Inspect source object</button>
         <button type="button" onClick={()=>setEditor({
           kind:'rule',candidate_id:rule.id,label:rule.evidence,
           state:rule.review_state,meaning:rule.review_notes??'',
         })}>Review rule</button>
       </div>)}
       {knowledge.omitted.rule_candidates>0 && <p role="status">{knowledge.omitted.rule_candidates} more rule candidates omitted.</p>}
+    </section>
+    <section>
+      <h2>Workflow assumptions ({knowledge.workflow_candidates?.length??0})</h2>
+      <p className="muted">Recorded routine references suggest possible process steps only.
+        SQL dependencies cannot prove business workflow order or user intent.</p>
+      {!knowledge.workflow_candidates?.length &&
+        <p>No evidence-backed routine workflow assumptions were identified. Business workflows remain unknown.</p>}
+      {knowledge.workflow_candidates?.map(workflow=><div className="rule" key={workflow.id}>
+        <strong>{workflow.object_name}</strong> → {workflow.related_name}
+        <small>Recorded {workflow.relation} reference · {workflow.review_state} · candidate, not verified process
+          {workflow.evidence?.span?.start_line?' · source line '+workflow.evidence.span.start_line:''}</small>
+        {workflow.review_notes&&<p>Reviewer note: {workflow.review_notes}</p>}
+        <button type="button" onClick={()=>onInspect(workflow.object_id,workflow.evidence?.span)}>Inspect routine definition</button>
+        <button type="button" onClick={()=>setEditor({
+          kind:'workflow',candidate_id:workflow.id,label:workflow.object_name+' → '+workflow.related_name,
+          state:workflow.review_state,meaning:workflow.review_notes??'',
+        })}>Review workflow assumption</button>
+      </div>)}
+      {(knowledge.omitted.workflow_candidates??0)>0 &&
+        <p role="status">{knowledge.omitted.workflow_candidates} workflow assumptions omitted.</p>}
     </section>
     {editor && <section aria-label="Knowledge candidate review">
       <h2>Review candidate</h2>

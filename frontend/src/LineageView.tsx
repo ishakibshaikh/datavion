@@ -1,11 +1,16 @@
 import React,{useEffect,useState} from 'react';
+import type {SourceSpan} from './SourceInspector';
 
-type Proof={level:string;span?:{document_id:string;start_offset:number;end_offset:number;start_line?:number};catalog?:string;attribute?:string;excerpt?:string}|null;
+type Proof={level:string;span?:SourceSpan;catalog?:string;attribute?:string;excerpt?:string}|null;
 type ObjectLink={id:string;source:string;target:string;type:string;lineage_level:string;excerpt:string;evidence:Proof};
 type ColumnLink={source:string;source_column:string;target:string;target_column:string;relation:string;lineage_level:string;evidence:Proof};
 type Projection={source:string;output_column:string;target:string;source_column:string;lineage_level:string;relation:string;evidence:Proof};
+type Path={id:string;view:string;output_column:string;base_object:string;
+  base_column:string;hop_count:number;lineage_level:string;resolution:string;
+  steps:{view:string;output_column:string;source:string;source_column:string;
+    lineage_level:string;evidence:Proof}[]};
 type Lineage={
-  version:number;project_id:string;center:string;object_dependencies:ObjectLink[];
+  version:number;project_id:string;center:string;column_paths:Path[];omitted_column_paths:number;unresolved_path_candidates:number;omitted_source_view_candidates:number;object_dependencies:ObjectLink[];
   column_relationships:ColumnLink[];direct_column_projections:Projection[];omitted_direct_column_projections:number;omitted_object_dependencies:number;
   omitted_column_relationships:number;unresolved_foreign_key_candidates:number;
   dataflow_status:string;notice:string;
@@ -13,7 +18,7 @@ type Lineage={
 
 export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
   projectId:string;selected:string;labels:Record<string,string>;
-  onInspect:(id:string)=>void;onSelect:(id:string)=>void;
+  onInspect:(id:string,span?:SourceSpan|null)=>void;onSelect:(id:string)=>void;
 }){
   const [result,setResult]=useState<Lineage|null>(null);
   const [loading,setLoading]=useState(true);
@@ -49,7 +54,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       <h2>Evidence-backed lineage — {display(selected)}</h2>
       <p>{result.notice}</p>
       <p><strong>{result.dataflow_status==='direct_projection_only'
-        ? 'Column lineage: verified direct projections only.'
+        ? 'Column lineage: verified supported projections/dependencies only.'
         : 'Column dataflow: not derived.'}</strong> Do not interpret foreign-key references as transformations.</p>
     </section>
     <section><h2>Recorded object dependencies ({result.object_dependencies.length})</h2>
@@ -59,23 +64,42 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <small>{source(edge.evidence)} · object dependency, not confirmed dataflow</small>
         {edge.excerpt && <p className="muted">{edge.excerpt}</p>}
         <button type="button" onClick={()=>onSelect(edge.source)}>Explore source object</button>
-        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect source definition</button>
+        <button type="button" onClick={()=>onInspect(edge.source,edge.evidence?.span)}>Inspect source definition</button>
       </div>)}
       {result.omitted_object_dependencies>0 &&
         <p role="status">{result.omitted_object_dependencies} object relationships omitted.</p>}
     </section>
-    <section><h2>Direct view column projections ({result.direct_column_projections?.length??0})</h2>
+    <section><h2>Verified view column dependencies ({result.direct_column_projections?.length??0})</h2>
       {!result.direct_column_projections?.length &&
-        <p>No verified direct view column projections for this object. Complex transformations remain unknown.</p>}
+        <p>No verified view column dependencies for this object. Unsupported transformations remain unknown.</p>}
       {result.direct_column_projections?.map((item,index)=><div className="lineage-entry"
         key={item.source+item.output_column+item.target+item.source_column+index}>
         <p><strong>{display(item.source)}.{item.output_column}</strong> ←
           {' '}{display(item.target)}.{item.source_column}</p>
-        <small>Direct single-source projection · {source(item.evidence)}</small>
-        <button type="button" onClick={()=>onInspect(item.source)}>Inspect view definition</button>
+        <small>{item.lineage_level.replaceAll("_"," ")} · {source(item.evidence)}</small>
+        <button type="button" onClick={()=>onInspect(item.source,item.evidence?.span)}>Inspect view definition</button>
       </div>)}
       {result.omitted_direct_column_projections>0 &&
         <p role="status">{result.omitted_direct_column_projections} direct projections omitted.</p>}
+      {result.omitted_source_view_candidates>0 &&
+        <p role="status">{result.omitted_source_view_candidates} connected view candidates not parsed because of the bounded analysis budget. This result is incomplete.</p>}
+    </section>
+    <section>
+      <h2>Verified column ancestry paths ({result.column_paths?.length??0})</h2>
+      {!result.column_paths?.length && <p>No independently proven multi-hop column ancestry for this object.</p>}
+      {result.column_paths?.map(path=><details key={path.id}>
+        <summary>{display(path.view)}.{path.output_column} ←
+          {' '}{display(path.base_object)}.{path.base_column} · {path.hop_count} hop(s)</summary>
+        <p>Resolution: {path.resolution}; each recorded hop has its own source evidence.</p>
+        <ol>{path.steps.map((step,index)=><li key={path.id+index}>
+          {display(step.view)}.{step.output_column} ← {display(step.source)}.{step.source_column}
+          {' '}({step.lineage_level.replaceAll('_',' ')}, {source(step.evidence)})
+          <button type="button" onClick={()=>onInspect(step.view,step.evidence?.span)}>Inspect step definition</button>
+        </li>)}</ol>
+      </details>)}
+      {result.omitted_column_paths>0&&<p role="status">{result.omitted_column_paths} verified paths omitted.</p>}
+      {result.unresolved_path_candidates>0&&
+        <p role="status">{result.unresolved_path_candidates} ancestry candidates could not be verified.</p>}
     </section>
     <section><h2>Foreign-key column relationships ({result.column_relationships.length})</h2>
       {result.column_relationships.length===0 &&
@@ -85,7 +109,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
         <p><strong>{display(edge.source)}.{edge.source_column}</strong> →
           {' '}{display(edge.target)}.{edge.target_column}</p>
         <small>Foreign-key reference, not dataflow · {source(edge.evidence)}</small>
-        <button type="button" onClick={()=>onInspect(edge.source)}>Inspect constraint owner</button>
+        <button type="button" onClick={()=>onInspect(edge.source,edge.evidence?.span)}>Inspect constraint owner</button>
       </div>)}
       {result.omitted_column_relationships>0 &&
         <p role="status">{result.omitted_column_relationships} column relationships omitted.</p>}

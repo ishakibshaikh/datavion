@@ -25,7 +25,11 @@ P0 tasks contain security or baseline risk. P1 tasks deliver milestone gates. P2
 | DV-601 | P0 | Auth, tenant isolation and collaboration | DV-105 | Verify authorization on every project path and job/retrieval boundary. Test cross-tenant denial, role grants, audits and retention. Gate shared deployment on this task. |
 | DV-701 | P1 | Deployment and pilots | DV-502, DV-601 | Agree and exercise SLOs, backups and recovery, incident procedures, load budgets, security controls and pilot sign-off before commercial release. |
 
-## Current V2.0 execution status (2026-12-03)
+## V3.0 founder-approved full-phase delivery (2026-12-04)
+
+Deliver DV-301, DV-302 and DV-303 **together** in [one V3 phase PR #29](https://github.com/ishakibshaikh/datavion/pull/29), based on merged PR #28. **No further partial V3 merges**. The phase's single acceptance source is [V3 full-phase gate](verification/V3-FULL-PHASE-GATE.md), supported by [V3 implementation and verification](verification/V3-IMPLEMENTATION.md). A check failing or a required behavior unsupported outside the documented conservative subset blocks completion; do not mark V3 done until fully verified. V4–V7 will follow this same complete-phase contract one phase at a time.
+
+## Historical V2.0 execution status (2026-12-03)
 
 - DV-201 and DV-202A: merged and verified for their documented scopes; see their verification records.
 - DV-202B: approved **local-only** connector scope merged in [PR #12](https://github.com/ishakibshaikh/datavion/pull/12). PostgreSQL pinned TLS and supported loopback MySQL cases were verified. Remote MySQL TLS and MySQL case mode 2 remain explicitly deferred, **not** certified.

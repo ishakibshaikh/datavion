@@ -99,7 +99,7 @@ class Question(BaseModel):
 
 
 class KnowledgeReview(BaseModel):
-    kind: Literal["domain", "glossary", "rule"]
+    kind: Literal["domain", "glossary", "rule", "workflow"]
     candidate_id: str = Field(min_length=1, max_length=256)
     state: Literal["confirmed", "rejected", "unreviewed"]
     meaning: str | None = Field(default=None, max_length=500)

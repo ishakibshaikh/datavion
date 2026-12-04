@@ -148,3 +148,24 @@ def test_graph_search_rejects_unbounded_input(client):
         {"q": "alpha", "limit": "bad"},
     ):
         assert client.get(endpoint, params=params).status_code == 422
+
+
+def test_unresolved_reference_never_creates_a_graph_edge_and_retains_source_span(client):
+    sql=b"""CREATE TABLE public.orders(id integer REFERENCES public.missing(id));
+CREATE VIEW public.v AS SELECT id FROM public.unavailable;
+"""
+    project=client.post("/api/import?dialect=postgresql",files={
+        "file":("unresolved.sql",sql)}).json()
+    for obj in project["objects"]:
+        graph=client.get(f'/api/projects/{project["id"]}/graph',
+                         params={"object":obj["id"]}).json()
+        assert graph["edges"]==[]
+        refs=graph["unresolved_references"]
+        assert refs
+        assert all(x["resolution"] in {"unresolved","ambiguous"} for x in refs)
+        assert all(x["source_evidence"] and x["source_evidence"]["span"]["document_id"]
+                   for x in refs)
+        assert graph["omitted_unresolved_references"]==0
+        assert graph["project_id"]==project["id"]
+    assert client.get("/api/projects/absent/graph",
+                      params={"object":project["objects"][0]["id"]}).status_code==404

@@ -31,3 +31,15 @@
 .knowledge-catalog label{display:block;font-weight:600;margin:14px 0 6px}
 .knowledge-catalog textarea{display:block;max-width:780px}
 .knowledge-review-actions{display:flex;gap:8px;margin-top:12px}
+
+.graph-spatial{padding:14px;margin:12px 0 20px;background:#f8fbff}
+.graph-spatial-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.graph-spatial-tools button{padding:7px 10px;font-size:12px}
+.graph-spatial-tools span{font-size:13px;color:#456086}
+.graph-spatial-svg{width:100%;height:auto;border:1px solid #d6e2f3;border-radius:10px;background:#f6f9fe;touch-action:none}
+.graph-node{fill:#fff;stroke:#7894bd;stroke-width:2}
+.graph-node-selected{fill:#dae8ff;stroke:#245cbd;stroke-width:3}
+.graph-spatial-svg g[role="button"]{cursor:pointer}
+.graph-spatial-svg g[role="button"]:focus-visible rect{stroke:#ef9b2d;stroke-width:4}
+.graph-node-label{font-size:10px;fill:#203d69;font-weight:600}
+.graph-node-kind{font-size:9px;fill:#677f9f}

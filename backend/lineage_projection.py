@@ -1,4 +1,4 @@
-"""Strict, source-spanned simple PostgreSQL view projection extraction.
+"""Strict, source-spanned single-source PostgreSQL/MySQL/MariaDB view projection extraction.
 
 Only direct identifiers from one resolved, inventoried source table qualify.
 Unsupported SQL is deliberately NOT partially interpreted as column dataflow.
@@ -11,8 +11,8 @@ from .config import Limits
 from .errors import LimitExceeded
 
 
-def _identity_parts(tokens, start):
-    parts, end = name_at(tokens, start, "postgresql")
+def _identity_parts(tokens, start, dialect="postgresql"):
+    parts, end = name_at(tokens, start, dialect)
     return [part["value"] for part in parts], end
 
 
@@ -58,13 +58,13 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
     """Return ALL proven projections, or none if any SQL is unsupported."""
     identity = view.get("identity")
     if (view.get("kind") != "view" or not isinstance(identity, dict)
-            or identity.get("dialect") != "postgresql"):
+            or identity.get("dialect") not in {"postgresql", "mysql", "mariadb"}):
         return []
     sql = view.get("sql", "")
     if not isinstance(sql, str) or len(sql) > (1 << 20):
         return []
     try:
-        statements = list(scan(sql, "postgresql", Limits(), None))
+        statements = list(scan(sql, identity["dialect"], Limits(), None))
     except (ValueError, RuntimeError, LimitExceeded):
         return []
     if len(statements) != 1 or statements[0].issue:
@@ -72,7 +72,7 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
     tokens = statements[0].tokens
     if len(tokens) < 8 or word(tokens, 0) != "CREATE" or word(tokens, 1) != "VIEW":
         return []
-    view_name, i = _identity_parts(tokens, 2)
+    view_name, i = _identity_parts(tokens, 2, identity["dialect"])
     if not view_name or view_name[-1] != identity.get("name"):
         return []
     if not word(tokens, i) == "AS" or word(tokens, i + 1) != "SELECT":
@@ -84,7 +84,7 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
     pivot = from_positions[0]
     if pivot <= start:
         return []
-    source_name, after = _identity_parts(tokens, pivot + 1)
+    source_name, after = _identity_parts(tokens, pivot + 1, identity["dialect"])
     if not source_name or len(source_name) > 2:
         return []
     if symbol(tokens, after, ";"):
@@ -93,7 +93,7 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
     if word(tokens, after) == "AS":
         after += 1
     if after < len(tokens) and tokens[after].kind in {"word", "quoted"}:
-        alias_name, alias_end = _identity_parts(tokens, after)
+        alias_name, alias_end = _identity_parts(tokens, after, identity["dialect"])
         if len(alias_name) != 1:
             return []
         qualifier = alias_name[0]
@@ -144,7 +144,7 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
     for group in groups:
         if not group:
             return []
-        names, pos = _identity_parts(group, 0)
+        names, pos = _identity_parts(group, 0, identity["dialect"])
         if not names or len(names) > 2:
             return []
         if len(names) == 2 and names[0] != qualifier:
@@ -156,7 +156,7 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
         if word(group, pos) == "AS":
             pos += 1
         if pos < len(group):
-            named, end = _identity_parts(group, pos)
+            named, end = _identity_parts(group, pos, identity["dialect"])
             if len(named) != 1 or end != len(group):
                 return []
             output_column = named[0]

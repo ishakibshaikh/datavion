@@ -25,3 +25,8 @@ Datavion helps organizations understand and modernize existing databases with ev
 6. **DV-106 Exit verification.** See the [1.1.0 candidate evidence](verification/DV-106.md) and [release notes](releases/V1.1.0.md). Merge and publication require explicit approval.
 
 See [backlog](BACKLOG.md) for dependencies, acceptance criteria, and the work deferred to later milestones.
+
+## Full-phase execution decision (2026-12-04)
+
+The founder requires completing and verifying each of V3.0, V4.0, V5.0, V6.0, V7.0 **as a complete phase** before the phase-level PR is merged into `develop`. Individual internal commits and test cycles are normal, but no small partial milestone is to be represented or merged as the completed phase. [V3.0 acceptance matrix](verification/V3-FULL-PHASE-GATE.md) and [V3 implementation verification](verification/V3-IMPLEMENTATION.md) are the current release gates. This instruction does not authorize releases to `main` or publicly reachable deployment, and it does not start work after a chat session ends.
+
