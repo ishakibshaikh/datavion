@@ -76,3 +76,33 @@ The V3 branch is NOT a deployable enterprise product. Keep the provider opt-in d
 After the Windows PowerShell setup above, run `python -m scripts.v4_offline_eval` with **no provider keys** to measure synthetic lexical/hybrid ranking and citation denials. Import a synthetic PostgreSQL schema or load the airline sample. In **Ask Datavion**, enter an exact object name such as `flight_manifest` with provider consent unchecked. Verify positive exact-token evidence, distinct lexical/subword scores, bounded excerpts and the source-inspector action. Enter a nonsense query and confirm `Insufficient evidence` and no external provider call.
 
 For optional **authorized, synthetic-only** provider testing, set a valid provider key/model in the server process and explicitly enable the checkbox. Expect only extractive quoted claims with valid source links; an unsupported free-form response must safely abstain. This strict contract intentionally sacrifices natural-language interpretive fluency rather than displaying unverified assertions. Existing V3 database graph, review and lineage smoke tests must also pass; the new hybrid/citation tests, frontend/Chromium and security/live database CI checks gate the full V4 phase. The app remains local-only until V6/V7. Review [V4 full acceptance](verification/V4-FULL-PHASE-GATE.md) for measurable exit criteria.
+
+## V5.0 phase smoke and offline verification
+
+Use the Windows PowerShell startup commands at the top of this document.
+Keep a private `DATAVION_DATA` directory and bind Uvicorn to `127.0.0.1`.
+Import two **synthetic** PostgreSQL schema-only snapshots with an explicit
+dialect: baseline with a primary-key table, foreign-key child and view;
+target with an added column, changed type and an additional table. Select
+the target project and open **Change intelligence**. Choose the older
+baseline, compare and verify counts plus exact source names. Reversing
+baseline/target changes the direction of additions and removals.
+
+Choose `Drop object`, then `Preview impact (no execution)` for an
+object referenced by another. Inspect direct and indirect evidence paths,
+and confirm the project and stored SQL are unchanged. Try `Drop column`
+for a recorded FK or supported V3 view projection; do **not** treat FKs as
+dataflow or unknown SQL as confirmed impact. Use the health inventory
+to confirm/reject/reset a candidate with a human note, restart and inspect
+persistence. Test missing baseline, unknown object/column, cross-dialect
+snapshots, new type containing SQL commands and truncated result counts.
+Download Markdown/JSON and confirm the former contains no raw SQL body.
+
+Run `.\\.venv\\Scripts\\python.exe -m pytest -q` and
+`npm --prefix frontend ci` then `npm --prefix frontend run build`.
+Run Playwright browser suites with the documented CI-equivalent commands.
+CI also runs `tests/test_v5_scale.py` (10k-object snapshot/graph/health
+budget) alongside the full prior suite. Windows compatibility of the
+runtime must be manually checked; GitHub Actions primarily tests Linux.
+Review [V5 verification](verification/V5-IMPLEMENTATION.md) for supported
+scope and limitations. V6/V7 remain independent phases.
