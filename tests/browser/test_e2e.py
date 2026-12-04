@@ -231,4 +231,5 @@ def test_graph_neighborhood_keyboard_navigation_and_scoping(page):
     expect(page.get_by_role("heading", name="public.customers", exact=True)).to_be_visible()
     expect(graph).to_contain_text("public.orders")
     graph.get_by_text("Relationship evidence").first.click()
-    expect(graph).to_contain_text("Source evidence is recorded")
+    expect(graph).to_contain_text("Source line 2")
+    expect(graph).not_to_contain_text("Source evidence is recorded")
