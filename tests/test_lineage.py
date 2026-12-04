@@ -258,3 +258,77 @@ def test_strict_expression_subsets_and_unsupported_negative_cases():
         project["id"]="scope"
         view=next(o for o in project["objects"] if o["kind"]=="view")
         assert lineage_view(project,view["id"])["direct_column_projections"]==[],query
+
+
+def test_multihop_view_column_ancestry_is_proven_and_stable():
+    sql="""CREATE TABLE public.accounts(id integer, amount integer);
+CREATE VIEW public.base_view AS SELECT id AS account_id, amount FROM public.accounts;
+CREATE VIEW public.second_view AS SELECT account_id AS identifier FROM public.base_view;
+CREATE VIEW public.third_view AS SELECT identifier AS final_id FROM public.second_view;
+"""
+    project=parse_canonical(sql,"postgresql",Limits())
+    project["id"]="project"
+    objects={o["identity"]["name"]:o for o in project["objects"]}
+    result=lineage_view(project,objects["third_view"]["id"],10)
+    paths=result["column_paths"]
+    assert len(paths)==1
+    path=paths[0]
+    assert path["output_column"]=="final_id"
+    assert path["base_object"]==objects["accounts"]["id"]
+    assert path["base_column"]=="id"
+    assert path["hop_count"]==3
+    assert path["resolution"]=="resolved"
+    assert path["id"].startswith("lp1_")
+    assert [x["source"] for x in path["steps"]]==[
+        objects["second_view"]["id"],objects["base_view"]["id"],objects["accounts"]["id"]]
+    for step in path["steps"]:
+        span=step["evidence"]["span"]
+        assert step["evidence"]["excerpt"]==sql[span["start_offset"]:span["end_offset"]]
+    assert result==lineage_view(project,objects["third_view"]["id"],10)
+
+
+def test_multi_hop_rejects_view_cycles_and_missing_source_evidence():
+    sql="""CREATE TABLE public.accounts(id integer);
+CREATE VIEW public.first AS SELECT id FROM public.accounts;
+CREATE VIEW public.second AS SELECT id FROM public.first;
+"""
+    project=parse_canonical(sql,"postgresql",Limits())
+    project["id"]="p"
+    by_name={x["identity"]["name"]:x for x in project["objects"]}
+    second=by_name["second"]
+    from backend.lineage_paths import column_paths
+    assert len(column_paths(project,second["id"])["column_paths"])==1
+    by_name["first"]["evidence"]=None
+    assert column_paths(project,second["id"])["column_paths"]==[]
+    assert column_paths(project,second["id"])["unresolved_path_candidates"]>0
+
+    # A synthetic persisted graph with an unresolved cycle cannot fabricate
+    # even one terminal table-column ancestry path.
+    cyclic={"id":"p","objects":[
+        {"id":"v1","identity":{"name":"v1","namespace":"public","dialect":"postgresql"},
+         "kind":"view","sql":"CREATE VIEW public.v1 AS SELECT id FROM public.v2;"},
+        {"id":"v2","identity":{"name":"v2","namespace":"public","dialect":"postgresql"},
+         "kind":"view","sql":"CREATE VIEW public.v2 AS SELECT id FROM public.v1;"},
+    ],"edges":[
+        {"source":"v1","target":"v2","type":"read"},
+        {"source":"v2","target":"v1","type":"read"},
+    ]}
+    assert column_paths(cyclic,"v1")["column_paths"]==[]
+
+
+def test_multihop_lineage_keeps_own_project_and_has_bounded_response(client):
+    sql=b"""CREATE TABLE public.parent(id integer);
+CREATE VIEW public.first AS SELECT id FROM public.parent;
+CREATE VIEW public.second AS SELECT id FROM public.first;
+"""
+    project=client.post("/api/import?dialect=postgresql",files={
+        "file":("paths.sql",sql)}).json()
+    view=next(o for o in project["objects"] if o.get("identity",{}).get("name")=="second")
+    endpoint=f'/api/projects/{project["id"]}/lineage'
+    result=client.get(endpoint,params={"object":view["id"],"limit":1})
+    assert result.status_code==200,result.text
+    body=result.json()
+    assert len(body["column_paths"])==1
+    assert body["column_paths"][0]["hop_count"]==2
+    assert body["omitted_column_paths"]==0
+    assert "sql" not in body["column_paths"][0]
