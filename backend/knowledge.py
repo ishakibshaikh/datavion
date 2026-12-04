@@ -83,8 +83,16 @@ def knowledge_catalog(project: dict, limit: int = 100,
             "evidence": rule["evidence"][:500],
             "review_state": "unreviewed",
             "classification": "stored_rule_candidate",
-            # Legacy candidates do not have reliable source-offset provenance.
-            "source_span": None,
+            # Use only parser-provided source coordinates; never calculate
+            # synthetic offsets for legacy or catalog-only evidence.
+            "source_span": (
+                rule.get("source_evidence", {}).get("span")
+                if isinstance(rule.get("source_evidence"), dict)
+                and isinstance(rule["source_evidence"].get("span"), dict)
+                and all(k in rule["source_evidence"]["span"]
+                        for k in ("document_id", "start_offset", "end_offset"))
+                else None
+            ),
         })
     rules.sort(key=lambda item: (item["object_id"], item["id"]))
 
