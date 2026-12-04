@@ -14,7 +14,12 @@ class SecuredProjectRepository:
         self.identity = identity
 
     def create(self, name, analysis):
-        require("editor")
+        actor = require("editor")
+        if isinstance(self.underlying, SQLiteProjectRepository):
+            return self.underlying.create_for_org(
+                name, analysis, actor.org_id, actor.user_id
+            )
+        # Fallback for injected non-SQLite repositories in existing tests.
         result = self.underlying.create(name, analysis)
         try:
             self.identity.assign_project(result["id"])
@@ -36,7 +41,12 @@ class SecuredProjectRepository:
         return [item for item in self.underlying.list() if item["id"] in scoped]
 
     def delete(self, key):
-        require("admin")
+        actor = require("admin")
+        if isinstance(self.underlying, SQLiteProjectRepository):
+            # Re-check ownership under the SQLite write lock, eliminating
+            # cross-org TOCTOU and partial deletion on audit failure.
+            self.underlying.delete_for_org(key, actor.org_id, actor.user_id)
+            return
         self.identity.assert_project(key)
         self.underlying.delete(key)
         self.identity.delete_project(key)
