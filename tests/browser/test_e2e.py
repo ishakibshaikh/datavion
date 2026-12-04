@@ -668,6 +668,7 @@ def test_v5_full_phase_compare_simulate_review_report_and_reload(page):
 
     page.reload()
     page.get_by_role("combobox",name="Project").select_option(label="after-v5.sql")
+    expect(page.get_by_role("heading",name="after-v5.sql",exact=True)).to_be_visible()
     page.get_by_role("button",name="Change intelligence").click()
     expect(page.get_by_label("Change and modernization intelligence")).to_contain_text(
         "Verify with the schema owner before changes")
