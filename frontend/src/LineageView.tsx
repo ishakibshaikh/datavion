@@ -49,7 +49,7 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       <h2>Evidence-backed lineage — {display(selected)}</h2>
       <p>{result.notice}</p>
       <p><strong>{result.dataflow_status==='direct_projection_only'
-        ? 'Column lineage: verified direct projections only.'
+        ? 'Column lineage: verified supported projections/dependencies only.'
         : 'Column dataflow: not derived.'}</strong> Do not interpret foreign-key references as transformations.</p>
     </section>
     <section><h2>Recorded object dependencies ({result.object_dependencies.length})</h2>
@@ -64,14 +64,14 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       {result.omitted_object_dependencies>0 &&
         <p role="status">{result.omitted_object_dependencies} object relationships omitted.</p>}
     </section>
-    <section><h2>Direct view column projections ({result.direct_column_projections?.length??0})</h2>
+    <section><h2>Verified view column dependencies ({result.direct_column_projections?.length??0})</h2>
       {!result.direct_column_projections?.length &&
-        <p>No verified direct view column projections for this object. Complex transformations remain unknown.</p>}
+        <p>No verified view column dependencies for this object. Unsupported transformations remain unknown.</p>}
       {result.direct_column_projections?.map((item,index)=><div className="lineage-entry"
         key={item.source+item.output_column+item.target+item.source_column+index}>
         <p><strong>{display(item.source)}.{item.output_column}</strong> ←
           {' '}{display(item.target)}.{item.source_column}</p>
-        <small>Direct single-source projection · {source(item.evidence)}</small>
+        <small>{item.lineage_level.replaceAll("_"," ")} · {source(item.evidence)}</small>
         <button type="button" onClick={()=>onInspect(item.source)}>Inspect view definition</button>
       </div>)}
       {result.omitted_direct_column_projections>0 &&
