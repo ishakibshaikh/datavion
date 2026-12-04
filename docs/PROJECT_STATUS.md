@@ -1,5 +1,15 @@
 # Datavion project status
 
+## Current execution checkpoint — V5.0 full-phase change intelligence (2026-12-04)
+
+- **Merged baseline:** V4.0 [PR #30](https://github.com/ishakibshaikh/datavion/pull/30), `develop` at `5e186e965267cbc19487d45f0ce460e0f8bd0129`; `main` unchanged. Older V3/V4 sections below are **historical checkpoints**, not live PR status.
+- **Active assignment:** DV-501 + DV-502 as **one complete V5 phase**, [draft PR #31](https://github.com/ishakibshaikh/datavion/pull/31), branch `feature/v5-complete-change-intelligence`. Do not merge a partially verified phase.
+- **Current implementation candidate:** exact-identity persisted schema comparison, added/removed/modified object/column/constraint/text-review deltas, bounded source-traced hypothetical object/column change impact paths, metadata-only health signals, project-scoped persistent modernization review state, JSON/Markdown report downloads and integrated React experience.
+- **Verification:** initial V5 integrated backend suite ran **334 passed / 1 test assertion failure** after fixing an import formatting error; the failing assertion contradicted the API's explicit *not confirmed failures* caveat and was corrected in `34e6d15536ef3f0deab18f9aaa1261f61eec18e7`. Chromium and security/quality/live job results must be verified for the **latest** branch HEAD. The [V5 acceptance matrix](verification/V5-FULL-PHASE-GATE.md) and [V5 verification record](verification/V5-IMPLEMENTATION.md) are authoritative. Any outstanding CI/error keeps PR #31 draft and unmerged.
+- **Security and limits:** no uploaded SQL execution, no real database mutation, no paid AI, no public deployment or `main` changes. Localhost-only and unauthenticated until future V6/V7.
+- **Next action:** get 10/10 exact-final-HEAD required CI jobs green, measure the 10k synthetic phase budget, finalize evidence and only then merge the one V5 PR under the founder's explicit standing phase-level merge authorization.
+
+
 
 ## Current development — V4.0 full-phase AI intelligence (2026-12-04)
 
