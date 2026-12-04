@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 import {GraphSearch} from './GraphSearch';
@@ -26,7 +27,7 @@ export function GraphNeighborhood({projectId, selected, onSelect, onInspect}: {
     setLoading(true);
     setError('');
     setGraph(null);
-    fetch('/api/projects/' + encodeURIComponent(projectId) + '/graph?object=' +
+    authenticatedFetch('/api/projects/' + encodeURIComponent(projectId) + '/graph?object=' +
       encodeURIComponent(selected) + '&limit=40', {signal: request.signal})
       .then(async response => {
         if (!response.ok) throw new Error('Could not load this graph neighborhood.');
