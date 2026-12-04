@@ -83,6 +83,24 @@ interface. It **cannot** prove proxy safety: a public reverse proxy on the
 same host can forward traffic from a loopback source. Do not configure a
 public proxy, expose the app or trust arbitrary forwarded headers.
 
+## Local operational metrics
+
+The V7 process holds a bounded in-memory counter map, grouped only by
+fixed categories (`auth`, `ingestion`, `projects`, `analysis`, `other`),
+coarse HTTP status class, and five fixed request latency buckets. It does
+not record URLs, parameters, identifiers, prompts, SQL text, usernames,
+tokens or connection strings. The `GET /api/auth/operations` endpoint
+requires an active **admin/owner** bearer in V6 secure mode and returns
+HTTP 404 in legacy unauthenticated mode. Counts are process-local and reset
+on restart; no collection service, export, persistence, dashboards or alerts
+are configured. Treat these as a local diagnostic prototype, not distributed
+observability, an SLO claim or a production audit trail.
+
+Synthetic tests: `tests/test_v7_operational_metrics.py`. They have not
+run in CI as of this checkpoint. Production observability must avoid sensitive
+attributes while validating request status, saturation, ingestion failures
+and latency under representative load.
+
 ## No public networking
 
 The present server still rejects non-loopback Host headers, does not provide
