@@ -90,7 +90,6 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
     finally{if(epoch.current===current)setLoading(false);}
   }
   const endpoint='/projects/'+encodeURIComponent(projectId);
-  const baselineQuery=baseline?'?baseline='+encodeURIComponent(baseline):'';
 
   const executeCompare=()=>void run(async()=>{
     if(!baseline)throw Error('Select a baseline snapshot.');
