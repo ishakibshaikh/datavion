@@ -9,6 +9,7 @@ import json
 from .errors import ObjectNotFound
 from .lineage_projection import direct_view_projections
 from .lineage_join import qualified_view_projections
+from .lineage_paths import column_paths
 
 
 def _provenance(raw: object) -> dict | None:
@@ -110,11 +111,13 @@ def lineage_view(project: dict, center: str, limit: int = 50) -> dict:
                    if item["source"] == center or item["target"] == center]
     projections.sort(key=lambda item: (
         item["source"], item["output_column"], item["target"], item["source_column"]))
+    paths = column_paths(project, center, limit)
     return {
         "version": 1, "project_id": project["id"], "center": center,
         "object_dependencies": raw_links[:limit],
         "column_relationships": pairs[:limit],
         "direct_column_projections": projections[:limit],
+        **paths,
         "omitted_direct_column_projections": max(0, len(projections)-limit),
         "omitted_object_dependencies": max(0, len(raw_links)-limit),
         "omitted_column_relationships": max(0, len(pairs)-limit),
