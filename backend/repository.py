@@ -17,6 +17,10 @@ class ProjectRepository(Protocol):
     def get(self, key: str) -> Project | None: ...
     def list(self) -> list[ProjectSummary]: ...
     def delete(self, key: str) -> None: ...
+    def list_reviews(self, key: str) -> dict[tuple[str, str], dict]: ...
+    def set_review(self, key: str, kind: str, candidate_id: str,
+                   state: str, meaning: str | None) -> None: ...
+
 
 
 class SQLiteProjectRepository:
@@ -29,6 +33,12 @@ class SQLiteProjectRepository:
         with closing(sqlite3.connect(self.path)) as connection, connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,name TEXT,created REAL,analysis TEXT)"
+            )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS knowledge_reviews("
+                "project_id TEXT NOT NULL, kind TEXT NOT NULL, candidate_id TEXT NOT NULL,"
+                "state TEXT NOT NULL, meaning TEXT, updated REAL NOT NULL,"
+                "PRIMARY KEY(project_id,kind,candidate_id))"
             )
             yield connection
 
@@ -55,4 +65,37 @@ class SQLiteProjectRepository:
 
     def delete(self, key: str) -> None:
         with self.connection() as connection:
+            connection.execute("DELETE FROM knowledge_reviews WHERE project_id=?", (key,))
             connection.execute("DELETE FROM projects WHERE id=?", (key,))
+
+
+    def list_reviews(self, key: str) -> dict[tuple[str, str], dict]:
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT kind,candidate_id,state,meaning FROM knowledge_reviews "
+                "WHERE project_id=?", (key,),
+            ).fetchall()
+        return {(kind, candidate_id): {"state": state, "meaning": meaning}
+                for kind, candidate_id, state, meaning in rows}
+
+    def set_review(self, key: str, kind: str, candidate_id: str,
+                   state: str, meaning: str | None) -> None:
+        with self.connection() as connection:
+            # Same-transaction project existence guard prevents orphan review writes.
+            exists = connection.execute("SELECT 1 FROM projects WHERE id=?", (key,)).fetchone()
+            if not exists:
+                from .errors import ProjectNotFound
+                raise ProjectNotFound("Project not found")
+            if state == "unreviewed":
+                connection.execute(
+                    "DELETE FROM knowledge_reviews WHERE project_id=? AND kind=? AND candidate_id=?",
+                    (key, kind, candidate_id),
+                )
+            else:
+                connection.execute(
+                    "INSERT INTO knowledge_reviews(project_id,kind,candidate_id,state,meaning,updated)"
+                    " VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,kind,candidate_id)"
+                    " DO UPDATE SET state=excluded.state,meaning=excluded.meaning,"
+                    "updated=excluded.updated",
+                    (key, kind, candidate_id, state, meaning, time.time()),
+                )
