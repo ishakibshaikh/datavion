@@ -7,7 +7,7 @@ from collections import Counter
 import hashlib
 import json
 
-from .workflows import workflow_candidates, workflow_key
+from .workflows import workflow_candidates
 
 
 def domain_key(namespace: str, origin: str) -> str:
