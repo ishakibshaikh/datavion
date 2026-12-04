@@ -96,7 +96,7 @@ dataflow or unknown SQL as confirmed impact. Use the health inventory
 to confirm/reject/reset a candidate with a human note, restart and inspect
 persistence. Test missing baseline, unknown object/column, cross-dialect
 snapshots, new type containing SQL commands and truncated result counts.
-Download Markdown/JSON and confirm the former contains no raw SQL body.
+Download Markdown/JSON and confirm both include the selected what-if scenario, and that neither contains raw SQL bodies.
 
 Run `.\\.venv\\Scripts\\python.exe -m pytest -q` and
 `npm --prefix frontend ci` then `npm --prefix frontend run build`.
