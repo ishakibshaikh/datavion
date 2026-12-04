@@ -46,3 +46,17 @@ For supervised task selection, PR handoff, checkpoints, and approval boundaries 
 ## V4.0 full-phase AI execution
 
 [Draft PR #30](https://github.com/ishakibshaikh/datavion/pull/30) delivers the **entire V4 phase** on `feature/v4-complete-ai-intelligence`, with no intermediate feature merges. [Frozen full-phase acceptance](verification/V4-FULL-PHASE-GATE.md) requires local bounded hybrid retrieval, exact-source citation validation, safe abstention, offline evaluation, UI/source links, privacy and all ten final-SHA CI gates. [Implementation record](verification/V4-IMPLEMENTATION.md) details honest limitations: local non-neural character-feature vectors rather than a pretrained semantic encoder, and exact quote evidence rather than arbitrary logical claim verification. Only after the gate closes is V5.0 DV-501/DV-502 eligible to start.
+
+## V5.0 complete-phase DV-501/DV-502 delivery (2026-12-04)
+
+All V5 scope is coordinated in **one** [draft phase PR #31](https://github.com/ishakibshaikh/datavion/pull/31)
+on `feature/v5-complete-change-intelligence`, derived from merged V4.
+The [full acceptance gate](verification/V5-FULL-PHASE-GATE.md) requires
+snapshot comparison, source-aware change categories, transitive evidence
+paths, bounded hypothetical scenarios, persistent human-reviewed
+modernization observations, Markdown/JSON exports, regression/resource
+tests and ten final-SHA CI checks. No partial DV-501/DV-502 PR merge.
+See [implementation and handover](verification/V5-IMPLEMENTATION.md).
+Only after completion/verified merge to `develop` does V6 auth/tenant
+isolation become the next full-phase assignment; `main`, releases,
+production hosting and paid AI remain untouched.
