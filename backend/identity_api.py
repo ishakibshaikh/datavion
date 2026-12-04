@@ -1,7 +1,7 @@
 """Authenticated local organization administration and audit API."""
 from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .security_identity import current, require
@@ -62,12 +62,16 @@ def state(request: Request):
 
 @router.post("/api/auth/bootstrap",status_code=201)
 def bootstrap(request: Request, body: Bootstrap):
+    if request.app.state.identity is None:
+        raise HTTPException(404, "Authentication is not configured.")
     return request.app.state.identity.bootstrap(
         body.setup_token,body.username,body.password,body.organization)
 
 
 @router.post("/api/auth/login")
 def login(request: Request, body: Credentials):
+    if request.app.state.identity is None:
+        raise HTTPException(404, "Authentication is not configured.")
     return request.app.state.identity.login(body.username,body.password)
 
 
