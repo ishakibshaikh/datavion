@@ -7,6 +7,8 @@ from collections import Counter
 import hashlib
 import json
 
+from .workflows import workflow_candidates, workflow_key
+
 
 def domain_key(namespace: str, origin: str) -> str:
     value = json.dumps([namespace, origin], ensure_ascii=False, separators=(",", ":"))
@@ -34,6 +36,8 @@ def candidate_exists(project: dict, kind: str, candidate_id: str) -> bool:
         rules = project["rules"]
         return (0 <= number < len(rules)
                 and any(obj["id"] == rules[number]["object"] for obj in project["objects"]))
+    if kind == "workflow":
+        return any(candidate["id"] == candidate_id for candidate in workflow_candidates(project))
     if kind == "domain":
         return any(domain_key(*object_namespace(obj)) == candidate_id
                    for obj in project["objects"])
@@ -84,9 +88,11 @@ def knowledge_catalog(project: dict, limit: int = 100,
         })
     rules.sort(key=lambda item: (item["object_id"], item["id"]))
 
+    workflows = workflow_candidates(project)
+
     # Human reviews are local annotations, not newly extracted database facts.
     reviews = reviews or {}
-    for kind, candidates in (("domain", domain_list), ("glossary", entries), ("rule", rules)):
+    for kind, candidates in (("domain", domain_list), ("glossary", entries), ("rule", rules), ("workflow", workflows)):
         for candidate in candidates:
             key = candidate["id"] if kind != "glossary" else candidate["object_id"]
             review = reviews.get((kind, key))
@@ -105,11 +111,13 @@ def knowledge_catalog(project: dict, limit: int = 100,
         "domains": domain_list[:limit],
         "glossary_candidates": entries[:limit],
         "rule_candidates": rules[:limit],
+        "workflow_candidates": workflows[:limit],
         "omitted": {
             "domains": max(0, len(domain_list) - limit),
             "glossary_candidates": max(0, len(entries) - limit),
             "rule_candidates": max(0, len(rules) - limit),
+            "workflow_candidates": max(0, len(workflows) - limit),
         },
         "limit": limit,
-        "notice": "Names and constraints are metadata, not verified business meanings or workflows.",
+        "notice": "Names, constraints and routine dependencies are recorded metadata. Workflow candidates are reviewable assumptions, not verified business processes.",
     }
