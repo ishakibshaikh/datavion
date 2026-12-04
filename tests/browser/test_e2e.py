@@ -323,9 +323,9 @@ def test_knowledge_catalog_shows_unreviewed_terms_and_navigates_to_real_source(p
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
     page.get_by_role("button", name="Knowledge catalog").click()
     expect(page.get_by_role("heading", name="Evidence-backed knowledge catalog")).to_be_visible()
-    expect(page.get_by_text("All terms and rules below are", exact=False)).to_be_visible()
+    expect(page.get_by_text("All terms and rules start as", exact=False)).to_be_visible()
     expect(page.get_by_role("heading", name="Glossary candidates", exact=False)).to_be_visible()
-    expect(page.get_by_role("heading", name="Unreviewed rule candidates", exact=False)).to_be_visible()
+    expect(page.get_by_role("heading", name="Rule candidates", exact=False)).to_be_visible()
     page.get_by_role("button", name="Inspect definition").first.click()
     expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
     expect(page.get_by_label("Source definition")).to_be_visible()
@@ -346,3 +346,27 @@ def test_knowledge_catalog_does_not_guess_business_domains(page):
     expect(page.get_by_text("meaning unknown", exact=False).first).to_be_visible()
     expect(page.get_by_text("A schema namespace is not automatically a confirmed business domain.",
                             exact=False)).to_be_visible()
+
+
+def test_knowledge_review_persists_in_browser_after_reload(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    page.get_by_role("button", name="Knowledge catalog").click()
+    expect(page.get_by_role("heading", name="Glossary candidates", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Review term").first.click()
+    editor = page.get_by_label("Knowledge candidate review")
+    editor.get_by_label("Review decision").select_option("confirmed")
+    editor.get_by_label("Reviewer note or business meaning (optional)").fill(
+        "Reviewed locally: airline definition"
+    )
+    editor.get_by_role("button", name="Save review").click()
+    expect(page.get_by_text("Review saved locally.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Reviewed locally: airline definition", exact=False)).to_be_visible()
+
+    page.reload()
+    page.get_by_role("combobox", name="Project").select_option(
+        label="Airline sample (synthetic)"
+    )
+    page.get_by_role("button", name="Knowledge catalog").click()
+    expect(page.get_by_text("Reviewed locally: airline definition", exact=False)).to_be_visible()
