@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
+import {GraphSearch} from './GraphSearch';
 
 type GraphNode = {id: string; label: string; kind: string; evidence?: {span?: {
   start_line: number; start_column: number; end_line: number; end_column: number;
@@ -67,6 +68,7 @@ export function GraphNeighborhood({projectId, selected, onSelect, onInspect}: {
   return <div className="graph-neighborhood" aria-label="Dependency graph neighborhood">
     <p className="muted">Graph v{graph.version} · arrows run from the referencing object toward its dependency.
       Use Tab and Enter to explore adjacent objects.</p>
+    <GraphSearch projectId={projectId} onSelect={onSelect}/>
     <div className="graph-grid">
       <div><h3>Depends on this object ({incoming.length})</h3>
         {incoming.length
