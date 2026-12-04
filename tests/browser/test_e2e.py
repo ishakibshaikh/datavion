@@ -1,6 +1,5 @@
 import gzip
 import json
-import re
 import sqlite3
 from pathlib import Path
 
@@ -453,7 +452,7 @@ def test_spatial_graph_controls_and_keyboard_navigation(page):
     spatial.get_by_role("button",name="Zoom in graph").click()
     expect(spatial.get_by_role("status")).to_contain_text("Zoom 125%")
     spatial.get_by_role("button",name="Pan graph right").click()
-    expect(spatial.locator("svg g[transform]").first).to_have_attribute("transform",re.compile(r"translate\\(90 0\\)"))
+    expect(spatial.locator("svg g[transform]").first).to_have_attribute("transform", "translate(90 0) translate(480 240) scale(1.25) translate(-480 -240)")
     spatial.get_by_role("button",name="Reset graph viewport").click()
     expect(spatial.get_by_role("status")).to_contain_text("Zoom 100%")
     expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text("bookings.tickets")
