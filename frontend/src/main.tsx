@@ -1,5 +1,5 @@
-import React,{useState,useEffect,useRef} from 'react';import{createRoot}from'react-dom/client';import './style.css';import {GraphNeighborhood} from './GraphNeighborhood';
-type Obj={id:string,name:string,kind:string,sql:string,display_name?:string,constraints?:{kind:string,columns:{display:string}[],resolution?:string}[],columns:{name:string,definition:string}[]};type Edge={source:string,target:string,type:string,evidence:string};type Project={id:string,name:string,objects:Obj[],edges:Edge[],rules:{object:string,evidence:string,type:string}[],warnings:string[],dialect?:string,metadata_schema_version?:number,partial_analysis?:boolean,diagnostics?:{code:string,message:string,span?:{start_line:number,start_column:number}}[]};type Item={id:string,name:string};type Answer={mode:string,answer:string,evidence:{id:string,sql:string}[]};
+import React,{useState,useEffect,useRef} from 'react';import{createRoot}from'react-dom/client';import './style.css';import {GraphNeighborhood} from './GraphNeighborhood';import {SourceInspector} from './SourceInspector';import type {SourceSpan} from './SourceInspector';
+type Obj={id:string,name:string,kind:string,sql:string,evidence?:{span?:SourceSpan}|null,display_name?:string,constraints?:{kind:string,columns:{display:string}[],resolution?:string}[],columns:{name:string,definition:string}[]};type Edge={source:string,target:string,type:string,evidence:string};type Project={id:string,name:string,objects:Obj[],edges:Edge[],rules:{object:string,evidence:string,type:string}[],warnings:string[],dialect?:string,metadata_schema_version?:number,partial_analysis?:boolean,diagnostics?:{code:string,message:string,span?:{start_line:number,start_column:number}}[]};type Item={id:string,name:string};type Answer={mode:string,answer:string,evidence:{id:string,sql:string}[]};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{const r=await fetch('/api'+path,init);const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));return j}const post=(x:unknown)=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});const pages=['Overview','Import database','Explorer','Business rules','Dependencies','Impact analysis','Ask Datavion','Documentation','Diagnostics'];
 type ImportStatus = {
   catalog_rows?: number;
@@ -15,6 +15,7 @@ function App(){const[p,setP]=useState<Project|null>(null),[items,setItems]=useSt
 const [engine, setEngine] = useState<'postgresql' | 'mysql'>('postgresql');
 const [catalogImport, setCatalogImport] = useState(false);
 const [dialect, setDialect] = useState('');
+const [sourceSelection, setSourceSelection] = useState<{id:string;span:SourceSpan|null}|null>(null);
 const [trackUpload, setTrackUpload] = useState(false);
 const [importStatus, setImportStatus] = useState<ImportStatus | null>(null);
 const [importActive, setImportActive] = useState(false);
@@ -56,6 +57,7 @@ async function run(task: (current: Current) => Promise<void>) {
 function load(project: Project) {
   setP(project);
   setSelected(project.objects[0]?.id || '');
+  setSourceSelection(null);
   setAnswer(null);
   setImp([]);
   setFilter('');
@@ -79,7 +81,19 @@ function selectObject(id: string) {
   setBusy(false);
   setErr('');
   setSelected(id);
+  setSourceSelection(null);
   setImp([]);
+}
+
+function inspectSource(id: string, span?: SourceSpan | null) {
+  if (!p?.objects.some(obj => obj.id === id)) return;
+  operation.current++;
+  setBusy(false);
+  setErr('');
+  setSelected(id);
+  setSourceSelection({id, span: span ?? null});
+  setImp([]);
+  setPage('Explorer');
 }
 
 function importProject(path: string, request: RequestInit, tracked = false) {
@@ -189,7 +203,7 @@ return <div className="shell"><aside><div className="brand">◈ Datavion<small>D
     onChange={e=>setConn({...conn,[k]:k==='port'?Number(e.target.value):e.target.value})}/></label>
 )}</div><button disabled={busy||importActive}>Connect and analyze</button></form></section></>:null}
 {p&&page==='Overview'&&<><section className="hero"><h2>{p.name}</h2><p>Schema intelligence workspace · evidence-first analysis</p></section><div className="metrics">{[['Objects',p.objects.length],['Tables',p.objects.filter(o=>o.kind==='table').length],['Dependencies',p.edges.length],['Rule candidates',p.rules.length]].map(([k,v])=><section key={k}><small>{k}</small><strong>{v}</strong></section>)}</div><section><h2>Object inventory</h2>{[...new Set(p.objects.map(o=>o.kind))].map(k=><div className="line" key={k}>{k}<b>{p.objects.filter(o=>o.kind===k).length}</b></div>)}</section></>}
-{p&&['Explorer','Dependencies','Impact analysis'].includes(page)&&<div className="split"><section><input placeholder="Search objects" value={filter} onChange={e=>setFilter(e.target.value)}/><div className="objects">{p.objects.filter(o=>(o.display_name??o.id).toLowerCase().includes(filter.toLowerCase())).map(o=><button className={o.id===selected?'chosen':''} key={o.id} onClick={()=>selectObject(o.id)}><small>{o.kind}</small>{o.display_name??o.id}</button>)}</div></section><section><h2>{obj?.display_name??obj?.id}</h2>{page==='Explorer'&&<>{obj?.columns.map(c=><div className="line" key={c.name}><b>{c.name}</b><span>{c.definition}</span></div>)}{obj?.constraints?.map((constraint,index)=><div className="line" key={index}><b>{constraint.kind}</b><span>{constraint.columns.map(column=>column.display).join(', ')} {constraint.resolution}</span></div>)}<pre>{obj?.sql}</pre></>}{page==='Dependencies'&&<GraphNeighborhood projectId={p.id} selected={selected} onSelect={selectObject}/>}{page==='Impact analysis'&&<><p>Find transitive dependents of the selected object. These are review candidates, not guaranteed failures.</p><button disabled={busy} onClick={()=>run(async current=>{const result=await api<{object:string,distance:number}[]>('/projects/'+encodeURIComponent(p.id)+'/impact?object='+encodeURIComponent(selected));if(current())setImp(result)})}>Analyze impact</button>{imp.map(i=><div className="line" key={i.object}>{showId(i.object)}<b>{i.distance===1?'Direct':`Indirect · ${i.distance} hops`}</b></div>)}<button onClick={()=>download('impact.json',JSON.stringify({object:selected,dependents:imp},null,2))}>Export impact</button></>}</section></div>}
+{p&&['Explorer','Dependencies','Impact analysis'].includes(page)&&<div className="split"><section><input placeholder="Search objects" value={filter} onChange={e=>setFilter(e.target.value)}/><div className="objects">{p.objects.filter(o=>(o.display_name??o.id).toLowerCase().includes(filter.toLowerCase())).map(o=><button className={o.id===selected?'chosen':''} key={o.id} onClick={()=>selectObject(o.id)}><small>{o.kind}</small>{o.display_name??o.id}</button>)}</div></section><section><h2>{obj?.display_name??obj?.id}</h2>{page==='Explorer'&&<>{obj?.columns.map(c=><div className="line" key={c.name}><b>{c.name}</b><span>{c.definition}</span></div>)}{obj?.constraints?.map((constraint,index)=><div className="line" key={index}><b>{constraint.kind}</b><span>{constraint.columns.map(column=>column.display).join(', ')} {constraint.resolution}</span></div>)}{obj && <SourceInspector object={obj} target={sourceSelection?.id===obj.id ? sourceSelection.span : null}/>}</>}{page==='Dependencies'&&<GraphNeighborhood projectId={p.id} selected={selected} onSelect={selectObject} onInspect={inspectSource}/>}{page==='Impact analysis'&&<><p>Find transitive dependents of the selected object. These are review candidates, not guaranteed failures.</p><button disabled={busy} onClick={()=>run(async current=>{const result=await api<{object:string,distance:number}[]>('/projects/'+encodeURIComponent(p.id)+'/impact?object='+encodeURIComponent(selected));if(current())setImp(result)})}>Analyze impact</button>{imp.map(i=><div className="line" key={i.object}>{showId(i.object)}<b>{i.distance===1?'Direct':`Indirect · ${i.distance} hops`}</b></div>)}<button onClick={()=>download('impact.json',JSON.stringify({object:selected,dependents:imp},null,2))}>Export impact</button></>}</section></div>}
 {p&&page==='Business rules'&&<section><h2>Extracted rule candidates</h2><p>SQL evidence, not confirmed business requirements.</p>{p.rules.map((r,i)=><div className="rule" key={i}><small>{r.type}</small><b>{showId(r.object)}</b><pre>{r.evidence}</pre></div>)}</section>}
 {p&&page==='Ask Datavion'&&<section><h2>Ask about your database</h2><textarea value={question} onChange={e=>setQuestion(e.target.value)}/><label className="check"><input type="checkbox" checked={ai} onChange={e=>setAI(e.target.checked)}/> Send my question and filtered schema excerpts to the configured external AI provider. Review the schema and question for sensitive information before enabling.</label><button disabled={busy} onClick={()=>run(async current=>{const result=await api<Answer>('/projects/'+encodeURIComponent(p.id)+'/ask',post({question,use_ai:ai}));if(current())setAnswer(result)})}>Analyze question</button>{answer&&<><h3>{answer.mode}</h3><p className="answer">{answer.answer}</p>{answer.evidence.map(e=><details key={e.id}><summary>{showId(e.id)}</summary><pre>{e.sql}</pre></details>)}</>}</section>}
 {p&&page==='Documentation'&&<section><button onClick={()=>download('database-documentation.md',docs)}>Download Markdown</button> <button onClick={()=>download('analysis.json',JSON.stringify(p,null,2))}>Download JSON</button><pre>{docs}</pre></section>}

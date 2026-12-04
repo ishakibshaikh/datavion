@@ -1,15 +1,17 @@
 import React, {useEffect, useState} from 'react';
+import type {SourceSpan} from './SourceInspector';
 
 type GraphNode = {id: string; label: string; kind: string; evidence?: {span?: {
   start_line: number; start_column: number; end_line: number; end_column: number;
 }} | null};
 type GraphEdge = {id: string; source: string; target: string; type: string;
-  evidence: string; source_evidence?: unknown};
+  evidence: string; source_evidence?: {span?: SourceSpan}[] | {span?: SourceSpan} | null};
 type Graph = {version: number; project_id: string; center: string; nodes: GraphNode[];
   edges: GraphEdge[]; omitted_nodes: number; omitted_edges: number; limit: number};
 
-export function GraphNeighborhood({projectId, selected, onSelect}: {
+export function GraphNeighborhood({projectId, selected, onSelect, onInspect}: {
   projectId: string; selected: string; onSelect: (id: string) => void;
+  onInspect: (id: string, span?: SourceSpan | null) => void;
 }) {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [error, setError] = useState('');
@@ -54,6 +56,12 @@ export function GraphNeighborhood({projectId, selected, onSelect}: {
           ? <p>Source evidence is recorded for this relationship.</p>
           : <p>Source position is unavailable for this relationship.</p>}
       </details>
+      <button type="button" className="graph-source-button" onClick={() =>
+        onInspect(edge.source, Array.isArray(edge.source_evidence)
+          ? edge.source_evidence.find(item => item.span)?.span
+          : edge.source_evidence?.span)}>
+        Inspect source
+      </button>
     </li>;
 
   return <div className="graph-neighborhood" aria-label="Dependency graph neighborhood">
@@ -67,6 +75,9 @@ export function GraphNeighborhood({projectId, selected, onSelect}: {
       <div className="graph-center">
         <small>Selected object</small>
         <strong>{labels.get(selected) ?? selected}</strong>
+        <button type="button" className="graph-source-button" onClick={() => onInspect(selected)}>
+          Inspect definition
+        </button>
         <small>{graph.nodes.find(n => n.id === selected)?.kind ?? 'object'}</small>
         {graph.nodes.find(n => n.id === selected)?.evidence?.span
           ? <p>Definition starts at line {graph.nodes.find(n => n.id === selected)?.evidence?.span?.start_line}</p>

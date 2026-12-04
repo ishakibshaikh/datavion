@@ -12,3 +12,8 @@
 .graph-center strong,.graph-center small{display:block}
 .graph-center p{margin:8px 0 0;font-size:12px}
 @media(max-width:1050px){.graph-grid{grid-template-columns:1fr}.graph-grid ul{max-height:220px}}
+
+.source-inspector pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.source-inspector mark{background:#ffe5a4;color:#18263b;outline:2px solid #b77e08;border-radius:2px}
+.graph-source-button{margin-top:8px;background:#f4f7fc;color:#2457a6;border:1px solid #abc4ee}
+.graph-source-button:hover,.graph-source-button:focus-visible{background:#dbeaff;outline:2px solid #2457a6}

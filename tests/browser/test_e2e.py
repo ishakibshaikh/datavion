@@ -232,3 +232,64 @@ def test_graph_neighborhood_keyboard_navigation_and_scoping(page):
     expect(graph).to_contain_text("public.orders")
     graph.get_by_text("Relationship evidence").first.click()
     expect(graph).to_contain_text("Source evidence is recorded")
+
+
+def test_graph_evidence_opens_retained_source_without_guessing_positions(page):
+    sql = (b"CREATE TABLE public.customers(id integer PRIMARY KEY);\n"
+           b"CREATE TABLE public.orders(customer_id integer REFERENCES public.customers(id));")
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "evidence.sql", "mimeType": "text/plain", "buffer": sql,
+    })
+    expect(page.get_by_role("heading", name="evidence.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    page.get_by_role("button", name="table public.orders", exact=True).click()
+    graph = page.get_by_label("Dependency graph neighborhood")
+    expect(graph).to_contain_text("public.customers")
+    graph.get_by_role("button", name="Inspect source").click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="public.orders", exact=True)).to_be_visible()
+    definition = page.get_by_label("Source definition")
+    expect(definition).to_contain_text("REFERENCES public.customers(id)")
+    expect(definition.locator("mark")).to_have_text("REFERENCES public.customers(id)")
+    expect(page.get_by_text("Retained definition starts at line 2", exact=False)).to_be_visible()
+
+    page.get_by_role("button", name="Dependencies").click()
+    graph = page.get_by_label("Dependency graph neighborhood")
+    graph.get_by_role("button", name="Inspect definition").click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_label("Source definition").locator("mark")).to_have_count(0)
+
+
+def test_legacy_graph_source_navigation_does_not_invent_a_span(page):
+    page.goto("/")
+    page.get_by_label("Database file").set_input_files({
+        "name": "legacy.sql", "mimeType": "text/plain",
+        "buffer": b"CREATE TABLE audit(id integer); CREATE TABLE record(audit_id integer REFERENCES audit(id));",
+    })
+    expect(page.get_by_role("heading", name="legacy.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    page.get_by_role("button", name="table record", exact=True).click()
+    graph = page.get_by_label("Dependency graph neighborhood")
+    graph.get_by_role("button", name="Inspect source").click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE record")
+    expect(page.get_by_label("Source definition").locator("mark")).to_have_count(0)
+    expect(page.get_by_text("exact SQL-file source positions are unavailable", exact=False)).to_be_visible()
+
+
+def test_graph_source_inspection_clears_when_switching_objects(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "switch.sql", "mimeType": "text/plain",
+        "buffer": b"CREATE TABLE public.parent(id int); CREATE TABLE public.child(id int REFERENCES public.parent(id));",
+    })
+    expect(page.get_by_role("heading", name="switch.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    page.get_by_role("button", name="table public.child", exact=True).click()
+    page.get_by_label("Dependency graph neighborhood").get_by_role("button", name="Inspect source").click()
+    expect(page.get_by_label("Source definition").locator("mark")).to_have_count(1)
+    page.get_by_role("button", name="table public.parent", exact=True).click()
+    expect(page.get_by_label("Source definition").locator("mark")).to_have_count(0)
