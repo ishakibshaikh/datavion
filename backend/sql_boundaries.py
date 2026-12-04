@@ -62,7 +62,7 @@ class SqlBoundaries:
                     if not self.comment and self.executable:
                         boundaries.append(Boundary(self.position + i + size))
                         self.executable = False
-                elif self.dialect in {"postgresql", "oracle"} and text.startswith("/*", i):
+                elif self.dialect == "postgresql" and text.startswith("/*", i):
                     self.comment += 1
                     size = 2
             elif self.quote:
@@ -100,7 +100,7 @@ class SqlBoundaries:
                 boundaries.append(Boundary(self.position + i + size))
                 self.started = False
             elif self.dialect == "oracle" and self.line_start and (
-                slash := re.match(r"/[ \\t]*(?:\\r\\n|\\n|\\r|$)", text[i:])
+                slash := re.match(r"/[ \t]*(?:\r\n|\n|\r|$)", text[i:])
             ):
                 # SQL*Plus' slash runs the previous buffer in a client. Here
                 # it is only a separator: never replay or execute uploaded SQL.
