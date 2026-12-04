@@ -175,7 +175,7 @@ def test_explicit_postgresql_keeps_display_names_and_diagnostics(page):
     page.get_by_role("button", name='table "account"', exact=True).click()
     expect(page.get_by_text("foreign_key", exact=True)).to_be_visible()
     page.get_by_role("button", name="Dependencies").click()
-    expect(page.locator(".graph")).to_contain_text('"Account"')
+    expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text('"Account"')
     page.get_by_role("button", name="Diagnostics").click()
     expect(page.get_by_text("postgresql metadata v1 · Partial analysis")).to_be_visible()
     expect(page.get_by_text("unsupported_construct", exact=False)).to_be_visible()
