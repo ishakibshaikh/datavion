@@ -81,3 +81,32 @@ Scope: PostgreSQL canonical SQL has strict direct and limited JOIN/expression vi
 - `scripts/v4_offline_eval.py`, `tests/test_v4_intelligence.py` and `tests/test_v4_scale.py` make retrieval/citation evaluation repeatable with eight labeled local cases, three unsupported questions and a 10,000-object bounded query benchmark. No provider API calls or paid requests in CI.
 
 This is a **single-user local-only** implementation. Uploaded schema content may be confidential. Human approval and review are mandatory for opt-in external transmission; V6 tenant permissions and V7 hosting are entirely separate release gates. The older `retrieval.py` lexical helper remains for compatibility tests, while V4 Ask orchestration is via the new bounded hybrid pipeline. See [V4 verification](verification/V4-IMPLEMENTATION.md) and [acceptance](verification/V4-FULL-PHASE-GATE.md).
+
+## V5.0 — deterministic change intelligence and modernization reporting
+
+V5 runs solely on already-persisted project JSON in the local FastAPI modular
+monolith. No separate database, cloud service, SQL execution engine or
+tenant-auth layer is introduced:
+
+| Component | Responsibility and provenance boundaries |
+| --- | --- |
+| `schema_diff.py` | Immutable snapshot-to-snapshot comparisons keyed by exact canonical dialect/catalog/namespace/kind/name/signature. Canonical table columns and constraints are compared without source-position noise. Legacy SQL text is only a change candidate. Output bounded to 100 with omitted counts. |
+| `change_scenarios.py` | In-memory drop-object/drop-column/add-column/change-type previews; validates project-local object and column identities. Stable BFS shortest transitive recorded-edge paths and limited V3 verified FK/view-column relationship evidence. No DDL, rows, database mutation, new migrations or automatic execution. |
+| `modernization.py` | Deterministic unreviewed metadata-derived candidates: unrecorded PK, unresolved references, partial parser coverage, legacy inventory uncertainty and strong recorded graph coupling. No runtime or compliance inferences. |
+| `repository.py` + `services.py` | Reuse project-scoped SQLite `knowledge_reviews` storage, including lifecycle deletion and restart survival, for `modernization` review kind. All queries derive from explicitly selected stored projects. |
+| `change_reports.py` | Bounded structured JSON and escaped Markdown, including optional validated current what-if scenario with source-traced impact paths, without raw SQL body exposure or executable migration script. |
+| `ChangeIntelligence.tsx` | Baseline/target comparison, what-if, path evidence, reviewed recommendations and local download; project-keyed component, stale-request guards and accessible error/empty states. |
+
+**Certainty:** Structural metadata differences are recorded inventory changes,
+not proven application behavior. A dependency is a candidate impact path,
+not a failed deployment. Source spans/catalog provenance are surfaced only if
+persisted. SQL expression lineage remains bounded as documented in V3 and
+dynamic/ambiguous behavior stays unknown. Renames are add/remove pairs, never
+invented. Runtime performance, business cost, migration outcomes and production
+health are not measured.
+
+**Resource envelope:** at most 100 returned changes, 100 impact objects and
+100 health findings, with explicit omitted counts; path proof capped at 12
+hops. CI benchmarks 10,000 objects/9,999 edges for diff/impact/health time
+and memory. The service remains loopback-only and unauthenticated until
+the independent V6 phase. See [V5 verification](verification/V5-IMPLEMENTATION.md).

@@ -1,8 +1,8 @@
-# Datavion — local database intelligence workspace (V4.0 candidate)
+# Datavion — local database intelligence workspace (V5.0 candidate)
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
 
-[V3.0 phase acceptance and limitations](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
+[V5.0 phase acceptance](docs/verification/V5-FULL-PHASE-GATE.md) · [V4.0 AI validation](docs/verification/V4-FULL-PHASE-GATE.md) · [V3.0 acceptance](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
 
 ## Windows setup (PowerShell)
 Use Python 3.12 and Node.js 22 or 24 for the documented baseline. Open PowerShell in this folder and confirm the runtime versions with `py -3.12 --version`, `node --version`, and `npm --version`.
@@ -72,6 +72,38 @@ limitations see [V4 acceptance](docs/verification/V4-FULL-PHASE-GATE.md) and
 [V4 implementation](docs/verification/V4-IMPLEMENTATION.md). Run
 `python -m scripts.v4_offline_eval` to reproduce local retrieval/citation
 evaluations without a provider.
+
+## V5.0 — schema changes & modernization (local metadata-only)
+
+**Change intelligence** compares two saved imported/read-only catalog snapshots.
+Choose the newer project and an older baseline. You receive deterministic
+**added, removed, modified, unchanged** object counts; changes to recorded
+columns, constraints and relevant definition text; source locations where
+available; and explicit partial-analysis, dialect and legacy metadata caveats.
+Cross-dialect and mixed canonical/legacy snapshots are rejected; names are
+matched exactly, **not heuristically renamed**.
+
+A **What-if** preview supports object removal, column removal, column addition
+and descriptive column-type changes. These are hypothetical metadata scenarios:
+**no DDL execution, no data mutation, no live connector updates**. Recorded
+reverse-dependency paths show candidate downstream review scope—not guaranteed
+breakages. Foreign keys remain references, not verified dataflow; supported
+view-column projections carry separate evidence. Incomplete/dynamic SQL stays
+unknown.
+
+**Health & modernization** displays reviewable, metadata-derived signals for
+unrecorded primary keys, unresolved references, partial inventory, legacy
+metadata and high dependency coupling. A user may confirm, reject or reset
+candidate annotations with a local note. Decisions survive restart in
+project-scoped SQLite storage. They do not constitute independent proof of
+performance, compliance or defects. The page downloads bounded **JSON and
+Markdown reports** without raw uploaded SQL bodies. See the
+[V5 acceptance criteria](docs/verification/V5-FULL-PHASE-GATE.md) and
+[V5 verification guide](docs/verification/V5-IMPLEMENTATION.md).
+
+**Still not public SaaS:** the application has no multi-user authentication
+or tenant isolation until V6, and no production-readiness/pilots until V7.
+Keep FastAPI on loopback only.
 
 ## Your actual airline database
 Prefer schema-only export: `pg_dump -U postgres -d demo --schema-only --no-owner --no-privileges -f airline_schema.sql` (run from PostgreSQL bin directory or add it to PATH). Upload this file. Alternatively import demo-20250901-3m.sql.gz directly (not tested against that actual file; large dumps may take time). Or connect to localhost, database demo, schema bookings, using a dedicated read-only account. Live extraction queries catalog metadata, not table rows; only selected schema is captured. Password is not stored. The default connector is loopback-only. Additional destinations require administrator pinning and certificate verification.

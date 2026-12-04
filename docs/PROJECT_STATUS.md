@@ -1,5 +1,15 @@
 # Datavion project status
 
+## Current execution checkpoint — V5.0 complete-phase verification (2026-12-04)
+
+- **Merged baseline:** V4.0 [PR #30](https://github.com/ishakibshaikh/datavion/pull/30), `develop` `5e186e965267cbc19487d45f0ce460e0f8bd0129`. Historical V3/V4 status headings below do **not** describe current branch state.
+- **V5 assignment:** DV-501 + DV-502 implemented as **one** phase in [PR #31](https://github.com/ishakibshaikh/datavion/pull/31), branch `feature/v5-complete-change-intelligence`; no partial merges.
+- **Features:** Exact canonical identity and persisted two-version schema delta; source-aware hypothetical object/column change impact paths; bounded metadata-only health and technical debt suggestions; persisted reviewer decisions; project-safe JSON/Markdown report including optional what-if results; integrated React workflow.
+- **Verified executable HEAD:** `dddc1ef8a964ca2f704d442d1e5ef837ce479053`, **10/10 CI jobs successful**. Backend **339 passed at 93% coverage**, Chromium **41 passed**; PostgreSQL, MySQL and MariaDB live integrations, frontend build, Python quality, static security, dependency audit, and hygiene all green.
+- **Synthetic 10k-object performance:** diff **666.1 ms**, impact **133.6 ms**, health **251.3 ms**, combined peak **6.5 MiB**. CI guard thresholds met. These measurements do not certify customer workloads.
+- **Acceptance:** All fifteen criteria reviewed and documented in [V5 phase gate](verification/V5-FULL-PHASE-GATE.md) and [V5 implementation verification](verification/V5-IMPLEMENTATION.md). A **final documentation-only HEAD** must still independently pass the ten required checks before PR #31 may merge.
+- **Safety and scope:** No DDL execution, database mutation, real row access, paid AI, `main` modifications or public deployment. V6 access control and V7 production/pilots remain separate phases; Windows manual runtime not certified by GitHub Ubuntu CI.
+- **Next action:** Verify final documentation-only SHA has all ten required green GitHub checks, mark the single V5 PR ready, merge into `develop` under the founder's explicit phase-level approval, then verify merge SHA, unchanged `main` and no open PRs.
 
 ## Current development — V4.0 full-phase AI intelligence (2026-12-04)
 

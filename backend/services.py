@@ -6,6 +6,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
+from .change_reports import report_data
+from .change_scenarios import preview_change
+from .modernization import health_catalog
+from .schema_diff import compare_snapshots
 from .analysis import impact
 from .canonical_scanner import Dialect
 from .config import Configuration
@@ -16,7 +20,7 @@ from .lineage import lineage_view
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
 from .mysql import read_mysql_catalog
-from .models import AnalysisResult, Connection, ImpactResult, KnowledgeReview, Project, ProjectSummary
+from .models import AnalysisResult, ChangeScenario, Connection, ImpactResult, KnowledgeReview, ModernizationReview, Project, ProjectSummary
 from .parser import Parser
 from .repository import ProjectRepository
 
@@ -71,6 +75,41 @@ class ProjectService:
 
     def lineage(self, key: str, object_id: str, limit: int = 50) -> dict:
         return lineage_view(self.get(key), object_id, limit)
+
+    def compare(self, current: str, baseline: str, limit: int = 100) -> dict:
+        return compare_snapshots(self.get(baseline), self.get(current), limit)
+
+    def simulate(self, key: str, request: ChangeScenario, limit: int = 50) -> dict:
+        return preview_change(self.get(key), request.operation, request.object_id,
+                              column=request.column, new_type=request.new_type, limit=limit)
+
+    def health(self, key: str, limit: int = 100) -> dict:
+        project = self.get(key)
+        return health_catalog(project, limit, self.repository.list_reviews(key))
+
+    def review_modernization(self, key: str, request: ModernizationReview) -> dict:
+        project = self.get(key)
+        candidates = health_catalog(project, limit=200_000)["findings"]
+        if not any(row["id"] == request.candidate_id for row in candidates):
+            raise ObjectNotFound("Modernization candidate not found")
+        if request.state == "unreviewed" and request.meaning is not None:
+            raise ImportRejected("Resetting review state cannot retain a meaning.")
+        value = request.meaning.strip() if request.meaning is not None else None
+        self.repository.set_review(key, "modernization", request.candidate_id,
+                                   request.state, value)
+        return {"candidate_id": request.candidate_id, "state": request.state,
+                "meaning": value}
+
+    def modernization_report(self, key: str, *, baseline: str | None = None,
+                             scenario: ChangeScenario | None = None,
+                             limit: int = 100) -> dict:
+        project = self.get(key)
+        comparison = (compare_snapshots(self.get(baseline), project, limit)
+                      if baseline is not None else None)
+        simulation = (preview_change(project, scenario.operation, scenario.object_id,
+                                     column=scenario.column, new_type=scenario.new_type,
+                                     limit=limit) if scenario else None)
+        return report_data(project, health_catalog(project, limit, self.repository.list_reviews(key)), comparison, simulation)
 
     def impacted(self, key: str, object_id: str) -> list[ImpactResult]:
         analysis = self.get(key)

@@ -35,3 +35,17 @@ The founder requires completing and verifying each of V3.0, V4.0, V5.0, V6.0, V7
 ## V4.0 full-phase execution
 
 V3.0 is merged in [PR #29](https://github.com/ishakibshaikh/datavion/pull/29). The next complete phase is V4.0, implemented as one coordinated [draft PR #30](https://github.com/ishakibshaikh/datavion/pull/30), with the [V4 full-phase acceptance matrix](verification/V4-FULL-PHASE-GATE.md) and [verification record](verification/V4-IMPLEMENTATION.md). No partial V4 merge. Upon exact-final-HEAD all-ten-check verification and full acceptance, merge only to `develop`; the next `Continue Datavion` then begins complete V5.0. Never infer this authorizes deployment, purchases, `main` releases or work between chat sessions.
+
+## V5.0 whole-phase execution (2026-12-04)
+
+V4.0 merged as [PR #30](https://github.com/ishakibshaikh/datavion/pull/30),
+commit `5e186e965267cbc19487d45f0ce460e0f8bd0129` on `develop`.
+V5.0 comprises **DV-501 + DV-502 together** under [draft PR #31](https://github.com/ishakibshaikh/datavion/pull/31)
+and its [single acceptance matrix](verification/V5-FULL-PHASE-GATE.md).
+The verified scope is immutable persisted-snapshot versioning, evidence-backed
+hypothetical impact, metadata-only reviewed health, safe exports and a React
+interface—not actual migration or performance simulation. All final-commit
+backend/browser/live database/security/hygiene CI and resource budget checks
+must pass before merging **one complete phase** to `develop`.
+V6.0 identity/authorization and V7.0 deployment are next independent
+whole phases after V5; the existing V1–V4 behavior must remain intact.
