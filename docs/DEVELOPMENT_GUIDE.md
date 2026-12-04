@@ -69,3 +69,10 @@ After installing dependencies and building the frontend using the Windows PowerS
 6. Run `.\\.venv\\Scripts\\python.exe -m pytest -q`, `npm --prefix frontend ci`, `npm --prefix frontend run build`, and the repo's Playwright test commands. Use GitHub CI to confirm all backend/browser/security/live-database checks and synthetic scale budgets on the **final** candidate SHA.
 
 The V3 branch is NOT a deployable enterprise product. Keep the provider opt-in disabled during regression tests, do not upload real customer rows or credentials, and do not open the local server to the network. For the frozen phase acceptance matrix, see [V3 full-phase gate](verification/V3-FULL-PHASE-GATE.md).
+
+
+## V4.0 local AI acceptance smoke
+
+After the Windows PowerShell setup above, run `python -m scripts.v4_offline_eval` with **no provider keys** to measure synthetic lexical/hybrid ranking and citation denials. Import a synthetic PostgreSQL schema or load the airline sample. In **Ask Datavion**, enter an exact object name such as `flight_manifest` with provider consent unchecked. Verify positive exact-token evidence, distinct lexical/subword scores, bounded excerpts and the source-inspector action. Enter a nonsense query and confirm `Insufficient evidence` and no external provider call.
+
+For optional **authorized, synthetic-only** provider testing, set a valid provider key/model in the server process and explicitly enable the checkbox. Expect only extractive quoted claims with valid source links; an unsupported free-form response must safely abstain. This strict contract intentionally sacrifices natural-language interpretive fluency rather than displaying unverified assertions. Existing V3 database graph, review and lineage smoke tests must also pass; the new hybrid/citation tests, frontend/Chromium and security/live database CI checks gate the full V4 phase. The app remains local-only until V6/V7. Review [V4 full acceptance](verification/V4-FULL-PHASE-GATE.md) for measurable exit criteria.
