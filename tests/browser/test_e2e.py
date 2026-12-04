@@ -714,6 +714,7 @@ def test_v6_secure_browser_bootstrap_login_member_roles_and_logout(secure_page):
     page.get_by_label("Password",exact=True).fill("Synthetic-Only-Password-123!")
     page.get_by_role("button",name="Sign in").click()
     expect(page.get_by_label("Organization session")).to_contain_text("viewer")
+    page.get_by_role("combobox",name="Project").select_option(label="Airline sample (synthetic)")
     expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
     expect(page.get_by_role("button",name="Load synthetic airline sample")).to_be_disabled()
     page.get_by_role("button",name="Diagnostics").click()
