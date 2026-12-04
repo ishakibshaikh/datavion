@@ -1,5 +1,6 @@
 """Apply the DV-103 browser policy and map safe application errors to HTTP."""
 
+import ipaddress
 import re
 
 from fastapi import HTTPException
@@ -37,6 +38,23 @@ class LocalRequests:
         authority = security.local_authority(hosts[0]) if len(hosts) == 1 else None
         if authority is None:
             await JSONResponse({"detail": "Only local Datavion hosts are accepted."}, 400)(scope, receive, send)
+            return
+        # Host is caller-controlled; also verify the ASGI socket peer. This
+        # blocks a direct public bind with a spoofed localhost Host header.
+        # "testclient" is the in-process Starlette synthetic transport only.
+        peer = scope.get("client")
+        peer_host = peer[0] if peer else None
+        try:
+            peer_is_local = peer_host == "testclient" or (
+                isinstance(peer_host, str) and
+                ipaddress.ip_address(peer_host).is_loopback
+            )
+        except ValueError:
+            peer_is_local = False
+        if not peer_is_local:
+            await JSONResponse(
+                {"detail": "Only local connections are accepted."}, 403
+            )(scope, receive, send)
             return
         origins = headers.getlist("origin")
         if (len(origins) > 1 or (origins and not security.local_origin(origins[0], authority, scope["scheme"]))
