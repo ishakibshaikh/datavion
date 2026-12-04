@@ -62,7 +62,7 @@ class SqlBoundaries:
                     if not self.comment and self.executable:
                         boundaries.append(Boundary(self.position + i + size))
                         self.executable = False
-                elif self.dialect == "postgresql" and text.startswith("/*", i):
+                elif self.dialect in {"postgresql", "oracle"} and text.startswith("/*", i):
                     self.comment += 1
                     size = 2
             elif self.quote:
@@ -99,11 +99,20 @@ class SqlBoundaries:
                 size = len(batch[0])
                 boundaries.append(Boundary(self.position + i + size))
                 self.started = False
+            elif self.dialect == "oracle" and self.line_start and (
+                slash := re.match(r"/[ \\t]*(?:\\r\\n|\\n|\\r|$)", text[i:])
+            ):
+                # SQL*Plus' slash runs the previous buffer in a client. Here
+                # it is only a separator: never replay or execute uploaded SQL.
+                boundaries.append(Boundary(self.position + i))
+                size = len(slash[0])
+                boundaries.append(Boundary(self.position + i + size))
+                self.started = False
             elif text.startswith(self.delimiter, i):
                 self.started = False
                 size = len(self.delimiter)
                 boundaries.append(Boundary(self.position + i + size, self.delimiter))
-            elif (text.startswith("--", i) and (self.dialect == "postgresql" or i + 2 == len(text)
+            elif (text.startswith("--", i) and (self.dialect in {"postgresql", "oracle"} or i + 2 == len(text)
                   or text[i + 2].isspace())) or (self.dialect in {"mysql", "mariadb"} and char == "#"):
                 self.line_comment = True
             elif text.startswith("/*", i):
