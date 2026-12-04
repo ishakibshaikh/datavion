@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-301 Graph Neighborhood (2026-12-04)
+
+- **Merged baseline:** [PR #19](https://github.com/ishakibshaikh/datavion/pull/19), the scoped Oracle offline schema-only import, merged into `develop` as `b0a5c010b2ab91528fb7f4a2c6c56d62a240eb3f`. Broad DV-203 engine parity and live Oracle support remain deferred.
+- **Current assignment:** DV-301 P1, branch `feature/dv-301-evidence-graph-neighborhood`, first increment of versioned dependency graph and accessible explorer. Version-1 graph view is per project and per selected object, bounded at 100 nodes / 200 edges, preserving existing evidence without invented source locations.
+- **Backend/UI:** New project-scoped graph endpoint and deterministic neighborhood sorting, typed frontend selection and accessible directional links. Existing stored projects remain unchanged; no additional graph database or external services.
+- **Verification:** [Application CI 47269661779](https://github.com/ishakibshaikh/datavion/actions/runs/47269661779) and [Security 47269661717](https://github.com/ishakibshaikh/datavion/actions/runs/47269661717) **successful** on executable SHA `5645fadd34f376750e044cc7e3c37d9564b8e78b`, 267 backend passed, 94% coverage, strict DV-401 xfail, Chromium/browser/live PostgreSQL/MySQL/MariaDB/build/lint/streaming/security green. See [DV-301 verification](verification/DV-301.md).
+- **Next:** confirm final documentation-only HEAD required checks and request owner review of this first scoped graph increment. Full graph scale benchmarks, source jumps and DV-301 remain open. No automatic merge or public deployment.
+
+
 ## Active engineering checkpoint — DV-203 Oracle offline dumps (2026-12-04)
 
 - **Merged baseline:** [PR #18](https://github.com/ishakibshaikh/datavion/pull/18) merged to `develop` at `6e66664a8383c300fb2afb39948188a112a29c81`.

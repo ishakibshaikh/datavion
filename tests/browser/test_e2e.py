@@ -19,7 +19,7 @@ def test_airline_workflow_and_exports(page):
     page.get_by_role("button", name="table bookings.flights", exact=True).click()
     expect(page.locator("pre")).to_contain_text("CREATE TABLE bookings.flights")
     page.get_by_role("button", name="Dependencies").click()
-    expect(page.locator(".graph")).to_contain_text("bookings.tickets")
+    expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text("bookings.tickets")
     page.get_by_role("button", name="Impact analysis").click()
     page.get_by_role("button", name="Analyze impact").click()
     expect(page.locator(".line").filter(has_text="bookings.baggage")).to_contain_text("2 hops")
@@ -175,7 +175,7 @@ def test_explicit_postgresql_keeps_display_names_and_diagnostics(page):
     page.get_by_role("button", name='table "account"', exact=True).click()
     expect(page.get_by_text("foreign_key", exact=True)).to_be_visible()
     page.get_by_role("button", name="Dependencies").click()
-    expect(page.locator(".graph")).to_contain_text('"Account"')
+    expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text('"Account"')
     page.get_by_role("button", name="Diagnostics").click()
     expect(page.get_by_text("postgresql metadata v1 · Partial analysis")).to_be_visible()
     expect(page.get_by_text("unsupported_construct", exact=False)).to_be_visible()
@@ -208,3 +208,27 @@ def test_tracked_postgresql_copy_upload_above_eight_mib(page):
     assert project["objects"][0]["constraints"][0]["evidence"]["span"]["start_line"] == 2308
     expect(page.get_by_role("combobox", name="Project").locator("option:checked")).to_have_text("streamed.sql.gz")
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+
+
+def test_graph_neighborhood_keyboard_navigation_and_scoping(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "graph.sql", "mimeType": "text/plain",
+        "buffer": (b"CREATE TABLE public.customers (id integer PRIMARY KEY);\n"
+                   b"CREATE TABLE public.orders (customer_id integer REFERENCES public.customers(id));\n"
+                   b"CREATE VIEW public.order_view AS SELECT customer_id FROM public.orders;"),
+    })
+    expect(page.get_by_role("heading", name="graph.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Dependencies").click()
+    page.get_by_role("button", name="table public.orders", exact=True).click()
+    graph = page.get_by_label("Dependency graph neighborhood")
+    expect(graph).to_be_visible()
+    expect(graph).to_contain_text("public.customers")
+    navigation = graph.get_by_role("button", name="Explore public.customers")
+    navigation.focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name="public.customers", exact=True)).to_be_visible()
+    expect(graph).to_contain_text("public.orders")
+    graph.get_by_text("Relationship evidence").first.click()
+    expect(graph).to_contain_text("Source evidence is recorded")
