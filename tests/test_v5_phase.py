@@ -172,6 +172,18 @@ def test_v5_api_persistence_snapshot_scope_validation_and_repeatability(client, 
     report = client.get(root + "/modernization/report", params={
         "baseline": base["id"], "format": "markdown"})
     assert report.status_code == 200, report.text
+    scenario_report = client.get(root + "/modernization/report", params={
+        "baseline": base["id"], "format": "markdown",
+        "operation": "drop_object", "object_id": object_id})
+    assert scenario_report.status_code == 200, scenario_report.text
+    assert "Hypothetical change" in scenario_report.text
+    assert "Recorded downstream objects" in scenario_report.text
+    assert "CREATE TABLE" not in scenario_report.text
+    scenario_json = client.get(root + "/modernization/report", params={
+        "baseline": base["id"], "operation": "drop_object",
+        "object_id": object_id}).json()
+    assert scenario_json["scenario"]["scenario_only"] is True
+    assert scenario_json["scenario"]["persisted"] is False
     assert report.headers["content-type"].startswith("text/markdown")
     assert "attachment" in report.headers["content-disposition"]
     assert "Version comparison" in report.text
@@ -200,6 +212,11 @@ def test_v5_api_persistence_snapshot_scope_validation_and_repeatability(client, 
     assert client.post(root + "/what-if", json={
         "operation": "drop_column", "object_id": object_id,
         "column": "missing"}).status_code == 422
+    assert client.get(root + "/modernization/report", params={
+        "object_id": object_id}).status_code == 422
+    assert client.get(root + "/modernization/report", params={
+        "operation": "drop_column", "object_id": object_id,
+        "column": "unrecorded"}).status_code == 422
     assert client.get(root + "/diff", params={
         "baseline": target["id"]}).status_code == 422
     assert client.get(root + "/diff", params={
