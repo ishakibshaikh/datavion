@@ -278,3 +278,21 @@ def test_secure_environment_requires_explicit_mode_and_token(monkeypatch,tmp_pat
     assert Configuration.from_environment().auth_required is True
     monkeypatch.setenv("DATAVION_AUTH_REQUIRED","0")
     assert Configuration.from_environment().auth_required is False
+
+
+def test_secure_workspace_cannot_be_downgraded_to_unauthenticated_mode(tmp_path):
+    from backend.main import create_app
+    workspace=tmp_path/"cannot-downgrade"
+    with TestClient(create_app(Configuration(workspace,auth_required=True,
+                    bootstrap_token=SETUP)),base_url="http://127.0.0.1") as client:
+        bootstrap(client)
+        token=authorized(login(client))
+        p=make_project(client,token)
+        assert client.get(f"/api/projects/{p['id']}",headers=token).status_code==200
+    with pytest.raises(RuntimeError,match="AUTH_REQUIRED=1 is mandatory"):
+        create_app(Configuration(workspace,auth_required=False))
+    with TestClient(create_app(Configuration(workspace,auth_required=True)),
+                    base_url="http://127.0.0.1") as restored:
+        token=authorized(login(restored))
+        assert restored.get(f"/api/projects/{p['id']}",headers=token).status_code==200
+        assert restored.get(f"/api/projects/{p['id']}").status_code==401
