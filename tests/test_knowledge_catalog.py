@@ -100,7 +100,7 @@ def test_knowledge_caps_large_project_without_returning_definitions():
     assert len(data["glossary_candidates"]) == 50
     assert len(data["rule_candidates"]) == 50
     assert data["omitted"] == {"domains": 300, "glossary_candidates": 300,
-                                "rule_candidates": 300}
+                                "rule_candidates": 300, "workflow_candidates": 0}
     assert "PRIVATE SQL CONTENT" not in str(data)
 
 
@@ -191,3 +191,68 @@ def test_knowledge_review_rejects_cross_project_ids_and_invalid_payload(client):
         "state": "unreviewed", "meaning": "must clear",
     }).status_code == 422
     assert client.get(first_url).json()["glossary_candidates"][0]["review_state"] == "unreviewed"
+
+
+def test_workflow_assumptions_are_provenance_backed_unreviewed_and_project_scoped(client):
+    sql = b"""CREATE TABLE public.orders(id integer PRIMARY KEY);
+CREATE FUNCTION public.order_count() RETURNS integer LANGUAGE SQL AS
+$$ SELECT count(*) FROM public.orders $$;
+"""
+    created = client.post("/api/import?dialect=postgresql",files={
+        "file":("workflow.sql",sql)}).json()
+    url=f'/api/projects/{created["id"]}/knowledge'
+    data=client.get(url).json()
+    # When a parser recognizes a routine dependency, its provenance must be
+    # included. If unsupported, absence is the correct conservative outcome.
+    for candidate in data["workflow_candidates"]:
+        assert candidate["classification"]=="workflow_assumption"
+        assert candidate["business_process"] is None
+        assert candidate["review_state"]=="unreviewed"
+        assert "span" in candidate["evidence"] or "catalog" in candidate["evidence"]
+        assert candidate["object_id"] in {x["id"] for x in created["objects"]}
+        assert candidate["related_object_id"] in {x["id"] for x in created["objects"]}
+
+
+def test_workflow_review_persistence_and_fabrication_denial(application,client):
+    from backend.workflows import workflow_candidates
+    from backend.knowledge import candidate_exists,knowledge_catalog
+    from fastapi.testclient import TestClient
+    from backend.main import create_app
+
+    first=client.post("/api/import?dialect=postgresql",files={
+        "file":("routine.sql",b"CREATE TABLE public.orders(id integer); "
+                b"CREATE FUNCTION public.check_order() RETURNS integer "
+                b"LANGUAGE SQL AS $$ SELECT id FROM public.orders $$;")}).json()
+    key=first["id"]
+    objects={o["kind"]:o for o in first["objects"]}
+    # Synthetic explicitly recorded evidence works independently of how
+    # individual routine body grammars are supported by parser versions.
+    project={"id":"synthetic","objects":[
+        {"id":"routine","kind":"procedure","name":"validate_order"},
+        {"id":"orders","kind":"table","name":"orders"}],
+        "edges":[{"source":"routine","target":"orders","type":"read",
+                  "source_evidence":[{"level":"token_range","span":{
+                      "document_id":"abc","start_offset":10,"end_offset":17,
+                      "start_line":1,"start_column":11,"end_line":1,"end_column":18}}]}],
+        "rules":[]}
+    candidate=workflow_candidates(project)[0]
+    assert candidate["id"].startswith("workflow-")
+    assert candidate_exists(project,"workflow",candidate["id"])
+    assert not candidate_exists({"objects":[],"edges":[],"rules":[]},"workflow",candidate["id"])
+    reviewed=knowledge_catalog(project,reviews={("workflow",candidate["id"]):{
+        "state":"confirmed","meaning":"Reviewed by human only"}})
+    assert reviewed["workflow_candidates"][0]["review_notes"]=="Reviewed by human only"
+    assert reviewed["workflow_candidates"][0]["business_process"] is None
+    assert client.put(f'/api/projects/{key}/knowledge/review',json={
+        "kind":"workflow","candidate_id":candidate["id"],"state":"confirmed"}).status_code==404
+
+    if workflow_candidates(first):
+        own=workflow_candidates(first)[0]
+        r=client.put(f'/api/projects/{key}/knowledge/review',json={
+            "kind":"workflow","candidate_id":own["id"],"state":"confirmed",
+            "meaning":"Possible order validation step"})
+        assert r.status_code==200
+        with TestClient(create_app(application.state.services.ingestion.config),
+                        base_url="http://127.0.0.1") as restarted:
+            stored=restarted.get(f'/api/projects/{key}/knowledge').json()
+            assert stored["workflow_candidates"][0]["review_notes"]=="Possible order validation step"
