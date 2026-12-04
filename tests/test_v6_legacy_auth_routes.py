@@ -20,6 +20,8 @@ def test_legacy_identity_endpoints_fail_closed_without_internal_errors(tmp_path)
             ("POST", "/api/auth/login", {
                 "username": "owner", "password": "Synthetic-password-12345!",
             }),
+            ("GET", "/api/auth/me", None),
+            ("POST", "/api/auth/logout", None),
             ("GET", "/api/auth/orgs", None),
             ("POST", "/api/auth/orgs", {"name": "Other organization"}),
             ("POST", "/api/auth/switch", {"org_id": "synthetic-org"}),
