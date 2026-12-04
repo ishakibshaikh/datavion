@@ -64,7 +64,10 @@ def test_injected_parser_repository_and_provider_are_used(application, tmp_path)
         calls.append("provider")
         request = json.loads(content)
         assert request["evidence"] and key == "synthetic-key" and model == "synthetic-model"
-        return "Mocked answer"
+        quote = request["evidence"][0]["sql"][:72]
+        return json.dumps({"claims": [{"text": quote, "citations": [
+            {"id": request["evidence"][0]["id"], "quote": quote}
+        ]}]})
 
     instance = create_app(
         Configuration(tmp_path / "unused"), repository=storage, parser=parser,
@@ -77,5 +80,7 @@ def test_injected_parser_repository_and_provider_are_used(application, tmp_path)
         assert storage.get(project["id"]) == project
         ask = client.post(f"/api/projects/{project['id']}/ask", json={"question": "flights", "use_ai": True})
         assert ask.status_code == 200
-        assert ask.json()["answer"] == "Mocked answer"
+        assert ask.json()["mode"].startswith("LLM (validated")
+        assert len(ask.json()["claims"]) == 1
+        assert ask.json()["citations"][0]["id"] == ask.json()["evidence"][0]["id"]
     assert calls == ["parser", "provider"]

@@ -30,3 +30,8 @@ See [backlog](BACKLOG.md) for dependencies, acceptance criteria, and the work de
 
 The founder requires completing and verifying each of V3.0, V4.0, V5.0, V6.0, V7.0 **as a complete phase** before the phase-level PR is merged into `develop`. Individual internal commits and test cycles are normal, but no small partial milestone is to be represented or merged as the completed phase. [V3.0 acceptance matrix](verification/V3-FULL-PHASE-GATE.md) and [V3 implementation verification](verification/V3-IMPLEMENTATION.md) are the current release gates. This instruction does not authorize releases to `main` or publicly reachable deployment, and it does not start work after a chat session ends.
 
+
+
+## V4.0 full-phase execution
+
+V3.0 is merged in [PR #29](https://github.com/ishakibshaikh/datavion/pull/29). The next complete phase is V4.0, implemented as one coordinated [draft PR #30](https://github.com/ishakibshaikh/datavion/pull/30), with the [V4 full-phase acceptance matrix](verification/V4-FULL-PHASE-GATE.md) and [verification record](verification/V4-IMPLEMENTATION.md). No partial V4 merge. Upon exact-final-HEAD all-ten-check verification and full acceptance, merge only to `develop`; the next `Continue Datavion` then begins complete V5.0. Never infer this authorizes deployment, purchases, `main` releases or work between chat sessions.

@@ -69,7 +69,7 @@ def test_switch_two_real_projects_and_show_only_current_source(page):
 def test_release_banking_details_rules_and_diagnostics(page):
     page.set_viewport_size({"width": 1024, "height": 768})
     page.goto("/")
-    expect(page.get_by_text("Local workspace · V3.0 candidate")).to_be_visible()
+    expect(page.get_by_text("Local workspace · V4.0 candidate")).to_be_visible()
     expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
     page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
@@ -539,3 +539,75 @@ def test_v3_full_phase_browser_journey_graph_review_workflow_lineage_restart(pag
     expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
     page.get_by_role("button",name="Knowledge catalog").click()
     expect(page.get_by_text("Local human-reviewed dependency",exact=False)).to_be_visible()
+
+
+def test_v4_offline_hybrid_scored_evidence_and_source_navigation(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    page.get_by_role("button", name="Ask Datavion").click()
+    checkbox=page.get_by_role("checkbox")
+    expect(checkbox).not_to_be_checked()
+    page.locator("textarea").fill("flight_manifest")
+    page.get_by_role("button", name="Analyze question").click()
+    results=page.get_by_label("AI evidence and citations")
+    expect(results.get_by_role("heading", name="Local evidence search")).to_be_visible()
+    expect(results.get_by_role("heading", name="Evidence ranking")).to_be_visible()
+    expect(results).to_contain_text("bookings.flight_manifest")
+    results.locator("details").first.locator("summary").click()
+    results.get_by_role("button", name="Inspect source object").first.click()
+    expect(page.get_by_label("Source definition")).to_contain_text("CREATE")
+
+
+def test_v4_browser_shows_cited_extracts_and_rejects_invented_ai_answer(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    project=page.request.get("/api/projects").json()[0]
+    detail=page.request.get(f"/api/projects/{project['id']}").json()
+    obj=next(obj for obj in detail["objects"] if obj["id"]=="bookings.flights")
+    quote=obj["sql"][:70]
+    page.get_by_role("button", name="Ask Datavion").click()
+    page.locator("textarea").fill("flights")
+    page.route("**/api/projects/*/ask",lambda route:route.fulfill(
+        status=200,content_type="application/json",body=json.dumps({
+            "mode":"LLM (validated source extracts; interpretation unverified)",
+            "answer":quote+" [bookings.flights]",
+            "evidence":[{"id":obj["id"],"sql":obj["sql"]}],
+            "claims":[{"text":quote,"citations":[{"id":obj["id"],"quote":quote}]}],
+            "citations":[{"id":obj["id"],"quote":quote}],
+            "retrieval":[{"id":obj["id"],"score":0.9,"lexical_score":1.0,
+                         "vector_score":0.7,"support":"exact_token_overlap"}],
+        })))
+    page.get_by_role("button", name="Analyze question").click()
+    panel=page.get_by_label("AI evidence and citations")
+    expect(panel.get_by_role("heading", name="Validated source excerpts",exact=False)).to_be_visible()
+    expect(panel.locator("blockquote")).to_have_text(quote)
+    panel.get_by_role("button", name="Inspect cited object").click()
+    expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE")
+
+
+def test_v4_citation_navigation_handles_redacted_provider_id(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    project=page.request.get("/api/projects").json()[0]
+    detail=page.request.get(f"/api/projects/{project['id']}").json()
+    obj=next(o for o in detail["objects"] if o["id"]=="bookings.flights")
+    quote=obj["sql"][:64]
+    page.get_by_role("button", name="Ask Datavion").click()
+    page.locator("textarea").fill("flights")
+    page.route("**/api/projects/*/ask",lambda route:route.fulfill(
+        status=200,content_type="application/json",body=json.dumps({
+            "mode":"LLM (validated source extracts; interpretation unverified)",
+            "answer":quote+" [masked]",
+            "evidence":[{"id":"masked","sql":obj["sql"]}],
+            "claims":[{"text":quote,"citations":[{"id":"masked","quote":quote}]}],
+            "citations":[{"id":"masked","quote":quote}],
+            "retrieval":[{"id":obj["id"],"score":1.0,"lexical_score":1.0,
+                         "vector_score":1.0,"support":"exact_token_overlap"}],
+        })))
+    page.get_by_role("button", name="Analyze question").click()
+    panel=page.get_by_label("AI evidence and citations")
+    panel.get_by_role("button", name="Inspect cited object").click()
+    expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE bookings.flights")

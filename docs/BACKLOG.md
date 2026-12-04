@@ -41,3 +41,8 @@ Deliver DV-301, DV-302 and DV-303 **together** in [one V3 phase PR #29](https://
 - **DV-301: in progress** on `feature/dv-301-evidence-graph-neighborhood`. First slice: project-scoped evidence graph neighborhoods, bounded object/edge counts, accessible navigation and source inspection. See [DV-301 verification](verification/DV-301.md). Full spatial layout, source jumps and scale benchmarks remain pending.
 
 For supervised task selection, PR handoff, checkpoints, and approval boundaries see [the autonomous development protocol](AUTONOMOUS_DEVELOPMENT.md). DV-202's scoped A/B/C/S implementation work is merged; deferred compatibility/host policies remain expressly documented. Historical verification in [DV-202](verification/DV-202.md) must be read as dated evidence rather than the live PR state.
+
+
+## V4.0 full-phase AI execution
+
+[Draft PR #30](https://github.com/ishakibshaikh/datavion/pull/30) delivers the **entire V4 phase** on `feature/v4-complete-ai-intelligence`, with no intermediate feature merges. [Frozen full-phase acceptance](verification/V4-FULL-PHASE-GATE.md) requires local bounded hybrid retrieval, exact-source citation validation, safe abstention, offline evaluation, UI/source links, privacy and all ten final-SHA CI gates. [Implementation record](verification/V4-IMPLEMENTATION.md) details honest limitations: local non-neural character-feature vectors rather than a pretrained semantic encoder, and exact quote evidence rather than arbitrary logical claim verification. Only after the gate closes is V5.0 DV-501/DV-502 eligible to start.

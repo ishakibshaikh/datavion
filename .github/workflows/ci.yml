@@ -53,6 +53,10 @@ jobs:
             --cov-report=term-missing --cov-report=xml:ci-reports/coverage.xml
       - name: Measure DV-301 synthetic 10k-object graph view
         run: .venv/bin/python -m pytest -q -s tests/test_graph_scale.py
+      - name: Evaluate V4 offline hybrid retrieval and citation validation
+        run: .venv/bin/python -m scripts.v4_offline_eval
+      - name: Measure V4 10k-object bounded hybrid ranking
+        run: .venv/bin/python -m pytest -q -s tests/test_v4_scale.py
       - name: Measure V3 synthetic 10k-object lineage budget
         run: .venv/bin/python -m pytest -q -s tests/test_v3_scale.py
       - name: Measure bounded canonical input preparation
