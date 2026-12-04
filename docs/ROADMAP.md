@@ -49,3 +49,8 @@ backend/browser/live database/security/hygiene CI and resource budget checks
 must pass before merging **one complete phase** to `develop`.
 V6.0 identity/authorization and V7.0 deployment are next independent
 whole phases after V5; the existing V1–V4 behavior must remain intact.
+
+
+## V6.0 whole-phase execution (2026-12-04)
+
+V5.0 DV-501/502 merged on `develop` as [PR #31](https://github.com/ishakibshaikh/datavion/pull/31), merge `da660a27176935f2ad1db8c4f2fa3b49770b1477`. The next founder-approved complete phase is V6.0 DV-601 in one [draft PR #32](https://github.com/ishakibshaikh/datavion/pull/32), with [one full-phase acceptance matrix](verification/V6-FULL-PHASE-GATE.md) and [technical handover](verification/V6-IMPLEMENTATION.md). Explicit opt-in for local organization access preserves backward-compatible unauthenticated localhost mode, which must never be described as tenant-secure. No partial V6 merge; close every role, cross-tenant storage/AI/import/job, audit and UI gate with executable evidence and ten final-HEAD successful CI checks before merging into `develop`. Public release, networking, SSO/MFA and operational recovery are separate V7 decisions.
