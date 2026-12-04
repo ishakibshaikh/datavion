@@ -54,3 +54,23 @@ whole phases after V5; the existing V1–V4 behavior must remain intact.
 ## V6.0 whole-phase execution (2026-12-04)
 
 V5.0 DV-501/502 merged on `develop` as [PR #31](https://github.com/ishakibshaikh/datavion/pull/31), merge `da660a27176935f2ad1db8c4f2fa3b49770b1477`. The next founder-approved complete phase is V6.0 DV-601 in one [draft PR #32](https://github.com/ishakibshaikh/datavion/pull/32), with [one full-phase acceptance matrix](verification/V6-FULL-PHASE-GATE.md) and [technical handover](verification/V6-IMPLEMENTATION.md). Explicit opt-in for local organization access preserves backward-compatible unauthenticated localhost mode, which must never be described as tenant-secure. No partial V6 merge; close every role, cross-tenant storage/AI/import/job, audit and UI gate with executable evidence and ten final-HEAD successful CI checks before merging into `develop`. Public release, networking, SSO/MFA and operational recovery are separate V7 decisions.
+
+## V7.0 active development — operational readiness (2026-12-04)
+
+The founder explicitly approved merging V6 PR #32 as a **non-production,
+unverified development checkpoint** on `develop`, merge
+`54a68c7f788e43d0f0a758e4d77b3ada5a8b18f0`. This is a documented
+exception to the historical V6 final-CI-before-merge plan above. V6 security
+tests and cross-tenant proofs must still pass before production exposure.
+
+V7 DV-701 is under one [draft PR #33](https://github.com/ishakibshaikh/datavion/pull/33)
+on `feature/v7-complete-production-readiness`. Current code introduces
+local offline SQLite snapshot/restore, sanitized readiness, local socket
+peer enforcement, and bounded admin-only request counts. These are
+**unverified implementation candidates**, not a completed V7 phase.
+[Full acceptance](verification/V7-FULL-PHASE-GATE.md),
+[operator recovery](verification/V7-OPERATIONS.md), and
+[proposed architecture](architecture/V7_DEPLOYMENT_DESIGN.md)
+identify remaining recovery drills, monitoring, scale, security and
+pilot requirements. No public hosting, `main` release or paid infrastructure
+is authorized.
