@@ -15,7 +15,7 @@ def workflow_key(source: str, target: str, relation: str) -> str:
 def workflow_candidates(project: dict) -> list[dict]:
     inventory={item["id"]:item for item in project["objects"]}
     candidates={}
-    for edge in project["edges"]:
+    for edge in project.get("edges", []):
         source=inventory.get(edge.get("source"))
         target=inventory.get(edge.get("target"))
         if not source or not target or source["kind"] not in {"function","procedure","trigger"}:
