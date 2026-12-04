@@ -116,6 +116,17 @@ def test_interrupted_restore_keeps_target_absent(tmp_path, monkeypatch):
     assert not list(tmp_path.glob(".datavion-restore-*"))
 
 
+
+def test_backup_rejects_incompatible_project_table(tmp_path):
+    workspace = tmp_path / "incompatible"
+    workspace.mkdir()
+    with sqlite3.connect(workspace / "projects.sqlite") as db:
+        db.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT)")
+    with pytest.raises(BackupError, match="Incompatible"):
+        backup_workspace(workspace, tmp_path / "not-created")
+    assert not (tmp_path / "not-created").exists()
+
+
 def test_symlinked_backup_content_denied(tmp_path):
     workspace = make_workspace(tmp_path)
     backup = tmp_path / "backup"
