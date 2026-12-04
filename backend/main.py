@@ -8,6 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api import ROUTERS, Services
+from .auth_middleware import AuthRequests
+from .identity_api import router as identity_routes
+from .security_identity import IdentityStore
+from .secured_repository import SecuredProjectRepository
 from .assistant import AssistantService
 from .config import Configuration, ProviderSettings
 from .errors import ApplicationError
@@ -31,19 +35,31 @@ def create_app(
 ) -> FastAPI:
     config = config if config is not None else Configuration.from_environment()
     repository = repository if repository is not None else SQLiteProjectRepository(config.data_directory)
+    identity = None
+    if config.auth_required:
+        if config.bootstrap_token and len(config.bootstrap_token) < 32:
+            raise RuntimeError("DATAVION_BOOTSTRAP_TOKEN must contain at least 32 characters.")
+        identity = IdentityStore(config.data_directory,config.bootstrap_token)
+        if not identity.has_users() and not config.bootstrap_token:
+            raise RuntimeError("Secure-mode first startup requires DATAVION_BOOTSTRAP_TOKEN.")
+        repository = SecuredProjectRepository(repository, identity)
     projects = ProjectService(repository)
-    app = FastAPI(title="Datavion", version="1.1.0")
+    app = FastAPI(title="Datavion", version="6.0.0")
+    app.state.identity = identity
     app.state.services = Services(
         projects, IngestionService(projects, config, parser, catalog_reader),
         AssistantService(projects, config, provider_settings, providers or ProviderAdapters()),
         ImportJobs(config.limits.import_job_capacity, config.limits.import_job_retention),
     )
+    if identity is not None:
+        app.add_middleware(AuthRequests, identity=identity)
     app.add_middleware(LocalRequests, config=config)
     app.add_exception_handler(ApplicationError, application_error)
     app.add_exception_handler(StarletteHTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     for router in ROUTERS:
         app.include_router(router)
+    app.include_router(identity_routes)
     if config.frontend_directory.exists():
         app.mount("/", StaticFiles(directory=config.frontend_directory, html=True), name="ui")
     return app
