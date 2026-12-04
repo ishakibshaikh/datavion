@@ -10,7 +10,7 @@ type Rule = {id:string; object_id:string; type:string; evidence:string;
   review_state:ReviewState; classification:string; source_span:SourceSpan|null; review_notes?:string|null};
 type Workflow = {id:string;object_id:string;related_object_id:string;object_name:string;
   related_name:string;relation:string;classification:string;review_state:ReviewState;
-  review_notes:string|null;business_process:null;evidence:{span?:{start_line:number};catalog?:string}};
+  review_notes:string|null;business_process:null;evidence:{span?:SourceSpan;catalog?:string}};
 type Knowledge = {
   version:number; project_id:string; domains:Domain[]; glossary_candidates:Term[];
   rule_candidates:Rule[]; workflow_candidates:Workflow[]; omitted:{domains:number; glossary_candidates:number; rule_candidates:number; workflow_candidates:number};
@@ -149,7 +149,7 @@ export function KnowledgeCatalog({projectId, onInspect}: {
         <small>Recorded {workflow.relation} reference · {workflow.review_state} · candidate, not verified process
           {workflow.evidence?.span?.start_line?' · source line '+workflow.evidence.span.start_line:''}</small>
         {workflow.review_notes&&<p>Reviewer note: {workflow.review_notes}</p>}
-        <button type="button" onClick={()=>onInspect(workflow.object_id)}>Inspect routine definition</button>
+        <button type="button" onClick={()=>onInspect(workflow.object_id,workflow.evidence?.span)}>Inspect routine definition</button>
         <button type="button" onClick={()=>setEditor({
           kind:'workflow',candidate_id:workflow.id,label:workflow.object_name+' → '+workflow.related_name,
           state:workflow.review_state,meaning:workflow.review_notes??'',
