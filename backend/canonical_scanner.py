@@ -264,7 +264,7 @@ def scan(text: str, dialect: Dialect, limits: Limits, deadline: float | None,
             i = line.end() if line else len(text)
             continue
         if text.startswith("/*", i):
-            end = block_end(text, i, dialect in {"postgresql", "sqlserver", "oracle"}, deadline)
+            end = block_end(text, i, dialect == "postgresql", deadline)
             if end is None:
                 yield frame(len(text), "unterminated_comment")
                 return
