@@ -1,6 +1,6 @@
 # V3.0 full-phase implementation verification and handover
 
-**Status:** candidate under validation, not released, not merged. Source branch: `feature/v3-complete-phase`, single coordinated draft [PR #29](https://github.com/ishakibshaikh/datavion/pull/29). Parent: `develop` at `76be9e9ff23db4e0258a6ca81e7ca0af9b83d40f`. Complete only against the [founder-approved acceptance matrix](V3-FULL-PHASE-GATE.md).
+**Status:** all acceptance criteria verified against executable candidate `efe0b4a545d4a4c9510d0c636ac0ebdb873869b5` (10/10 required GitHub checks successful); final documentation-only commit CI pending before the approved `develop` merge. Not a public release. Source branch: `feature/v3-complete-phase`, single coordinated draft [PR #29](https://github.com/ishakibshaikh/datavion/pull/29). Parent: `develop` at `76be9e9ff23db4e0258a6ca81e7ca0af9b83d40f`. Complete only against the [founder-approved acceptance matrix](V3-FULL-PHASE-GATE.md).
 
 ## Functionality and provenance
 
@@ -24,6 +24,16 @@
 ## End-to-end evidence requirements
 
 `tests/test_v3_phase.py` exercises explicit PostgreSQL import, verified FK graph links, bounded JOIN and arithmetic column dependencies, candidate review and restart persistence. `tests/test_lineage.py` tests source-spanned direct/qualified columns, strict negative SQL, view ancestry/cycles and PostgreSQL/MySQL/MariaDB scope. `tests/test_knowledge_catalog.py` validates rule/term/domain review and workflow provenance. `tests/test_graph_view.py` and `tests/test_v3_scale.py` cover uncertainty and 10k bounded workloads. `tests/browser/test_e2e.py` exercises graph controls, source jumps, reviews, JOIN lineage and non-inference.
+
+## Observed executable CI evidence
+
+- **Exact candidate HEAD:** `efe0b4a545d4a4c9510d0c636ac0ebdb873869b5`; **10/10 required checks passed** (GitHub Application CI and Security).
+- **Backend/API:** full regression suite passed; synthetic per-phase integration, negative SQL cases, persistence/restart and source integrity tests included.
+- **Browser:** full Chromium workflow passed after correcting the spatial graph test's original incorrect assumption about the initially selected airport's neighbor (flight, not ticket).
+- **Live integration:** PostgreSQL and MySQL catalog CI, MariaDB dump compatibility passed. These are test fixtures, not evidence of arbitrary server version/customer compatibility.
+- **Prior measured synthetic scale:** graph 10,000 objects/19,998 edges in 54.4 ms, 1.9 MiB transient memory; lineage 10,000 objects high fan-in in 532.4 ms, 6.8 MiB transient memory. Published CI gate budgets are 8 seconds / 64 MiB for each workload.
+- **Code quality/security:** frontend TypeScript build, Python quality, repository hygiene, static security and dependency audit all passed.
+- **After documentation updates:** repeat the entire 10-check matrix on final documentation-only HEAD; merge only if still all green.
 
 Final verification must record:
 1. Exact executable branch HEAD, PR commit and all ten required GitHub checks, including Python backend coverage, Python quality, TypeScript build, Chromium browser, live PostgreSQL/MySQL and MariaDB, static security, dependency audit and hygiene.
