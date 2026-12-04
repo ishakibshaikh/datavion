@@ -323,7 +323,7 @@ def test_knowledge_catalog_shows_unreviewed_terms_and_navigates_to_real_source(p
     expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
     page.get_by_role("button", name="Knowledge catalog").click()
     expect(page.get_by_role("heading", name="Evidence-backed knowledge catalog")).to_be_visible()
-    expect(page.get_by_text("unreviewed candidates", exact=False)).to_be_visible()
+    expect(page.get_by_text("All terms and rules below are", exact=False)).to_be_visible()
     expect(page.get_by_role("heading", name="Glossary candidates", exact=False)).to_be_visible()
     expect(page.get_by_role("heading", name="Unreviewed rule candidates", exact=False)).to_be_visible()
     page.get_by_role("button", name="Inspect definition").first.click()
