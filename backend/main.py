@@ -58,6 +58,7 @@ def create_app(
         repository = SecuredProjectRepository(repository, identity)
     projects = ProjectService(repository)
     app = FastAPI(title="Datavion", version="6.0.0")
+    app.state.config = config
     app.state.identity = identity
     app.state.services = Services(
         projects, IngestionService(projects, config, parser, catalog_reader),
