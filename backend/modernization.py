@@ -47,7 +47,8 @@ ADVICE = {
 }
 
 
-def health_catalog(project: dict, limit: int = 100) -> dict:
+def health_catalog(project: dict, limit: int = 100,
+                   reviews: dict[tuple[str, str], dict] | None = None) -> dict:
     inventory = {obj["id"]: obj for obj in project["objects"]}
     findings = []
     incoming = Counter()
@@ -118,6 +119,12 @@ def health_catalog(project: dict, limit: int = 100) -> dict:
             emit("partial_metadata", obj["id"], "Partial analysis was reported.",
                  obj.get("evidence"), "review", "partial_analysis_reported")
 
+    # Human decisions are scoped, persisted annotations—not extracted facts.
+    for finding in findings:
+        review = (reviews or {}).get(("modernization", finding["id"]))
+        if review:
+            finding["review_state"] = review["state"]
+            finding["review_notes"] = review["meaning"]
     findings.sort(key=lambda row: (row["kind"], row["object"], row["detail"], row["id"]))
     return {
         "version": 1, "project_id": project["id"],
