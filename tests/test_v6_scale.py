@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 
 from backend.config import Configuration
 from backend.main import create_app
-from tests.test_v6_security import SETUP, PASSWORD
+SETUP = 'synthetic-v6-bootstrap-token-for-ci-only-000000000000'
+PASSWORD = 'Synthetic-Only-Password-123!'
 
 
 def test_ten_thousand_scoped_projects_and_org_denial(tmp_path):
