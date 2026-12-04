@@ -44,6 +44,7 @@ $$ SELECT id FROM operations.orders $$;
     catalog=client.get(base+"/knowledge").json()
     assert catalog["project_id"]==project_id
     assert catalog["rule_candidates"]
+    assert len(catalog["workflow_candidates"]) >= 1
     assert all(x["classification"]=="workflow_assumption"
                for x in catalog["workflow_candidates"])
     # A recognized routine read dependency produces only a candidate, not
