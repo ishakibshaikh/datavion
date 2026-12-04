@@ -80,6 +80,9 @@ class AssistantResponse(TypedDict):
     mode: str
     answer: str
     evidence: list[Evidence]
+    claims: NotRequired[list[dict]]
+    citations: NotRequired[list[dict]]
+    retrieval: NotRequired[list[dict]]
 
 
 class Connection(BaseModel):
