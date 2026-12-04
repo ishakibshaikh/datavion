@@ -110,8 +110,15 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
 
   const downloadReport=(format:'json'|'markdown')=>void run(async()=>{
     const id=epoch.current;
-    const url=endpoint+'/modernization/report'+
-      (baseline?'?baseline='+encodeURIComponent(baseline)+'&':'?')+'format='+format;
+    const params=new URLSearchParams({format});
+    if(baseline)params.set('baseline',baseline);
+    if(scenario){
+      params.set('operation',scenario.operation);
+      params.set('object_id',scenario.object);
+      if(scenario.column)params.set('column',scenario.column);
+      if(scenario.new_type)params.set('new_type',scenario.new_type);
+    }
+    const url=endpoint+'/modernization/report?'+params.toString();
     const response=await fetch('/api'+url);
     if(!response.ok){const body=await response.json();throw Error(body.detail??'Report failed');}
     const text=await response.text();
@@ -288,8 +295,9 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
       <button type="button" disabled={loading} onClick={()=>downloadReport('markdown')}>
         Download modernization Markdown
       </button>
-      <p>Reports include a baseline comparison when selected, plus current-project
-        health observations. No raw SQL definitions or executable migration scripts.</p>
+      <p>Reports include the selected baseline comparison, latest what-if preview
+        and current-project health observations where available. No raw SQL
+        definitions or executable migration scripts.</p>
     </section>
   </section>;
 }
