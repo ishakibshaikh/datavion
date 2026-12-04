@@ -1,5 +1,6 @@
 """Coordinate project-scoped evidence and explicitly requested external AI."""
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable
@@ -68,11 +69,22 @@ class AssistantService:
             raise AssistantNotConfigured("Configure an AI API key and model in the environment first.")
 
         secrets = settings.configured_keys
-        evidence: list[Evidence] = [
-            {"id": redact_secrets(obj["id"], secrets)[:256],
-             "sql": external_sql(obj["sql"], limits.evidence_chars, secrets)}
-            for obj in selected
-        ]
+        evidence: list[Evidence] = []
+        used_external_ids: set[str] = set()
+        for index, obj in enumerate(selected):
+            external_id = redact_secrets(obj["id"], secrets)[:256]
+            if external_id in used_external_ids:
+                # Redaction/truncation can collapse two different object IDs
+                # into one. Never let a model citation bind the wrong source.
+                digest = hashlib.blake2s(obj["id"].encode(), digest_size=8).hexdigest()
+                external_id = f"ref_{index + 1}_{digest}"
+                while external_id in used_external_ids:
+                    external_id = "ref_" + external_id
+            used_external_ids.add(external_id)
+            evidence.append({
+                "id": external_id,
+                "sql": external_sql(obj["sql"], limits.evidence_chars, secrets),
+            })
         content = json.dumps({"question": redact_secrets(request.question, secrets), "evidence": evidence})
         try:
             if model is None:
