@@ -219,3 +219,62 @@ def test_secure_mode_fails_closed_on_missing_bootstrap_secret(tmp_path):
     with pytest.raises(RuntimeError,match="at least 32"):
         create_app(Configuration(tmp_path/"uninitialized",auth_required=True,
                                  bootstrap_token="weak"))
+
+
+def test_session_expiry_revocation_and_login_throttle(tmp_path):
+    with secure_client(tmp_path) as client:
+        bootstrap(client)
+        for _ in range(5):
+            response=client.post("/api/auth/login",json={
+                "username":"owner","password":"not-the-owner-password"})
+            assert response.status_code==401
+        assert client.post("/api/auth/login",json={
+            "username":"owner","password":PASSWORD}).status_code==429
+        client.app.state.identity.failures.clear()
+        token=login(client)
+        with sqlite3.connect(tmp_path/"secured"/"projects.sqlite") as db:
+            db.execute("UPDATE auth_sessions SET expires=0")
+            db.commit()
+        assert client.get("/api/auth/me",headers=authorized(token)).status_code==401
+
+
+def test_scoped_audit_retention_does_not_prune_other_org_security_events(tmp_path):
+    with secure_client(tmp_path) as client:
+        first=bootstrap(client)
+        owner=authorized(login(client))
+        second=client.post("/api/auth/orgs",headers=owner,json={
+            "name":"Second organization"}).json()["id"]
+        switch=client.post("/api/auth/switch",headers=owner,json={
+            "org_id":second}).json()["access_token"]
+        south=authorized(switch)
+        with sqlite3.connect(tmp_path/"secured"/"projects.sqlite") as db:
+            db.execute("UPDATE auth_audit SET created=1 WHERE action='organization_bootstrap'")
+            db.execute("UPDATE auth_audit SET created=1 WHERE org_id=?",
+                       (second,))
+            db.execute("UPDATE auth_sessions SET expires=1 WHERE org_id=?",
+                       (second,))
+            db.commit()
+        before=client.get("/api/auth/audit",headers=owner).json()
+        assert any(x["action"]=="organization_bootstrap" for x in before)
+        done=client.post("/api/auth/retention",headers=owner,json={"days":90})
+        assert done.status_code==200,done.text
+        with sqlite3.connect(tmp_path/"secured"/"projects.sqlite") as db:
+            assert db.execute("SELECT COUNT(*) FROM auth_audit WHERE org_id=?",
+                              (second,)).fetchone()[0]>=1
+            assert db.execute("SELECT COUNT(*) FROM auth_sessions WHERE org_id=?",
+                              (second,)).fetchone()[0]>=1
+            assert db.execute("SELECT COUNT(*) FROM auth_audit WHERE org_id=? AND created=1",
+                              (first,)).fetchone()[0]==0
+
+
+def test_secure_environment_requires_explicit_mode_and_token(monkeypatch,tmp_path):
+    from backend.config import Configuration
+    monkeypatch.setenv("DATAVION_DATA",str(tmp_path/"environment"))
+    monkeypatch.setenv("DATAVION_AUTH_REQUIRED","true")
+    with pytest.raises(RuntimeError,match="must be 0 or 1"):
+        Configuration.from_environment()
+    monkeypatch.setenv("DATAVION_AUTH_REQUIRED","1")
+    monkeypatch.setenv("DATAVION_BOOTSTRAP_TOKEN",SETUP)
+    assert Configuration.from_environment().auth_required is True
+    monkeypatch.setenv("DATAVION_AUTH_REQUIRED","0")
+    assert Configuration.from_environment().auth_required is False
