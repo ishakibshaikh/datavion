@@ -9,7 +9,7 @@ type Path={id:string;view:string;output_column:string;base_object:string;
   steps:{view:string;output_column:string;source:string;source_column:string;
     lineage_level:string;evidence:Proof}[]};
 type Lineage={
-  version:number;project_id:string;center:string;column_paths:Path[];omitted_column_paths:number;unresolved_path_candidates:number;object_dependencies:ObjectLink[];
+  version:number;project_id:string;center:string;column_paths:Path[];omitted_column_paths:number;unresolved_path_candidates:number;omitted_source_view_candidates:number;object_dependencies:ObjectLink[];
   column_relationships:ColumnLink[];direct_column_projections:Projection[];omitted_direct_column_projections:number;omitted_object_dependencies:number;
   omitted_column_relationships:number;unresolved_foreign_key_candidates:number;
   dataflow_status:string;notice:string;
@@ -80,6 +80,8 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       </div>)}
       {result.omitted_direct_column_projections>0 &&
         <p role="status">{result.omitted_direct_column_projections} direct projections omitted.</p>}
+      {result.omitted_source_view_candidates>0 &&
+        <p role="status">{result.omitted_source_view_candidates} connected view candidates not parsed because of the bounded analysis budget. This result is incomplete.</p>}
     </section>
     <section>
       <h2>Verified column ancestry paths ({result.column_paths?.length??0})</h2>
