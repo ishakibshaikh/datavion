@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useRef, useState} from 'react';
 import type {SourceSpan} from './SourceInspector';
 
@@ -34,7 +35,7 @@ const opOptions=[
 ];
 
 async function fetchJson<T>(path:string,options?:RequestInit):Promise<T>{
-  const response=await fetch('/api'+path,options);
+  const response=await authenticatedFetch('/api'+path,options);
   if(!response.ok){const body=await response.json();throw Error(
     typeof body.detail==='string'?body.detail:'Request failed');}
   return response.json() as Promise<T>;
@@ -119,7 +120,7 @@ export function ChangeIntelligence({projectId,objects,projects,onInspect}:{
       if(scenario.new_type)params.set('new_type',scenario.new_type);
     }
     const url=endpoint+'/modernization/report?'+params.toString();
-    const response=await fetch('/api'+url);
+    const response=await authenticatedFetch('/api'+url);
     if(!response.ok){const body=await response.json();throw Error(body.detail??'Report failed');}
     const text=await response.text();
     if(epoch.current!==id)return;
