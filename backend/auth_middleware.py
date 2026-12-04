@@ -31,6 +31,8 @@ class AuthRequests:
             if path in {"/api/import", "/api/sample", "/api/connect", "/api/import-jobs"}:
                 if method == "POST":
                     minimum = "editor"
+            if method == "DELETE" and path.startswith("/api/import-jobs/"):
+                minimum = "editor"
             if method == "DELETE" and path.startswith("/api/projects/"):
                 minimum = "admin"
             elif method == "PUT" and (
