@@ -368,5 +368,8 @@ def test_knowledge_review_persists_in_browser_after_reload(page):
     page.get_by_role("combobox", name="Project").select_option(
         label="Airline sample (synthetic)"
     )
+    # Selecting an existing project loads its Overview asynchronously.
+    # Wait for that load before navigating so the page choice is not reset.
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
     page.get_by_role("button", name="Knowledge catalog").click()
     expect(page.get_by_text("Reviewed locally: airline definition", exact=False)).to_be_visible()
