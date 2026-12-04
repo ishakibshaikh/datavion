@@ -4,24 +4,51 @@ This is a candidate inventory, not business-semantic inference or a review datab
 No SQL content, data rows, or external AI are accessed or returned.
 """
 from collections import Counter
+import hashlib
+import json
 
 
-def knowledge_catalog(project: dict, limit: int = 100) -> dict:
+def domain_key(namespace: str, origin: str) -> str:
+    value = json.dumps([namespace, origin], ensure_ascii=False, separators=(",", ":"))
+    return "domain-" + hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def object_namespace(obj: dict) -> tuple[str, str]:
+    identity = obj.get("identity")
+    if isinstance(identity, dict) and identity.get("namespace"):
+        return str(identity["namespace"]), "recorded_namespace"
+    raw_name = obj.get("name") or obj["id"]
+    if "." in raw_name:
+        return raw_name.rsplit(".", 1)[0], "name_prefix"
+    return "(unspecified)", "unspecified"
+
+
+def candidate_exists(project: dict, kind: str, candidate_id: str) -> bool:
+    """Validate candidate membership against a single project's persisted facts."""
+    if kind == "glossary":
+        return any(obj["id"] == candidate_id for obj in project["objects"])
+    if kind == "rule":
+        if not candidate_id.startswith("rule-") or not candidate_id[5:].isdigit():
+            return False
+        number = int(candidate_id[5:])
+        rules = project["rules"]
+        return (0 <= number < len(rules)
+                and any(obj["id"] == rules[number]["object"] for obj in project["objects"]))
+    if kind == "domain":
+        return any(domain_key(*object_namespace(obj)) == candidate_id
+                   for obj in project["objects"])
+    return False
+
+
+def knowledge_catalog(project: dict, limit: int = 100,
+                      reviews: dict[tuple[str, str], dict] | None = None) -> dict:
     objects = project["objects"]
     by_id = {obj["id"]: obj for obj in objects}
     domains: Counter[tuple[str, str]] = Counter()
     entries: list[dict] = []
 
     for obj in objects:
-        identity = obj.get("identity")
-        if isinstance(identity, dict) and identity.get("namespace"):
-            namespace = str(identity["namespace"])
-            source = "recorded_namespace"
-        else:
-            raw_name = obj.get("name") or obj["id"]
-            # The prefix is merely a naming convention, not a confirmed domain.
-            namespace = raw_name.rsplit(".", 1)[0] if "." in raw_name else "(unspecified)"
-            source = "name_prefix" if "." in raw_name else "unspecified"
+        namespace, source = object_namespace(obj)
 
         domains[(namespace, source)] += 1
         entries.append({
@@ -35,7 +62,8 @@ def knowledge_catalog(project: dict, limit: int = 100) -> dict:
         })
 
     domain_list = sorted((
-        {"namespace": namespace, "origin": origin, "object_count": count,
+        {"id": domain_key(namespace, origin),
+         "namespace": namespace, "origin": origin, "object_count": count,
          "review_state": "unreviewed", "business_domain": None}
         for (namespace, origin), count in domains.items()
     ), key=lambda item: (item["namespace"].casefold(), item["origin"]))
@@ -55,6 +83,21 @@ def knowledge_catalog(project: dict, limit: int = 100) -> dict:
             "source_span": None,
         })
     rules.sort(key=lambda item: (item["object_id"], item["id"]))
+
+    # Human reviews are local annotations, not newly extracted database facts.
+    reviews = reviews or {}
+    for kind, candidates in (("domain", domain_list), ("glossary", entries), ("rule", rules)):
+        for candidate in candidates:
+            key = candidate["id"] if kind != "glossary" else candidate["object_id"]
+            review = reviews.get((kind, key))
+            if review:
+                candidate["review_state"] = review["state"]
+                if kind == "domain":
+                    candidate["business_domain"] = review["meaning"]
+                elif kind == "glossary":
+                    candidate["meaning"] = review["meaning"]
+                else:
+                    candidate["review_notes"] = review["meaning"]
 
     return {
         "version": 1,
