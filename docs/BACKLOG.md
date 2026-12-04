@@ -60,3 +60,8 @@ See [implementation and handover](verification/V5-IMPLEMENTATION.md).
 Only after completion/verified merge to `develop` does V6 auth/tenant
 isolation become the next full-phase assignment; `main`, releases,
 production hosting and paid AI remain untouched.
+
+
+## V6.0 full-phase identity and collaboration security (2026-12-04)
+
+[Draft PR #32](https://github.com/ishakibshaikh/datavion/pull/32) is the **single coordinated V6 phase**, not a partial security feature merge. [V6 full-phase acceptance](verification/V6-FULL-PHASE-GATE.md) requires secure bootstrap, hashed expiring sessions, active owner/admin/editor/viewer RBAC, multi-organization switching, SQL-scoped project storage and evidence/AI/report reads, per-actor import jobs, membership/revocation, audit/retention, admin UI, and robust two-tenant negative API/browser tests. [V6 implementation](verification/V6-IMPLEMENTATION.md) records explicit opt-in localhost-only scope and why the original default cannot be called enterprise-secure. V7 public deployment, SSO/MFA, managed operations and real-customer audit/incident/recovery gates remain pending; no earlier phase functionality may regress.
