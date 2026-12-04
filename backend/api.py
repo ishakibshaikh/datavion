@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
@@ -93,6 +93,11 @@ def connect(req: Connection, services: CurrentServices, job_id: str | None = Non
         project = services.ingestion.connect(req)
         services.import_jobs.complete(job, project["id"], bool(project.get("partial_analysis")))
         return project
+
+
+@analysis_routes.get("/api/projects/{k}/graph")
+def graph(k: str, object: str, services: CurrentServices, limit: int = Query(40, ge=1, le=100)):
+    return services.projects.graph(k, object, limit)
 
 
 @analysis_routes.get("/api/projects/{k}/impact")
