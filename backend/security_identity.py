@@ -275,7 +275,8 @@ class IdentityStore:
         return {"id": row[0], "role": role}
 
     def members(self) -> list[dict]:
-        actor = current()
+        # Membership rosters expose account names; only administrators may list them.
+        actor = require("admin")
         with self.connection() as db:
             rows = db.execute("""
                 SELECT u.id,u.username,m.role FROM auth_members m
