@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Current execution checkpoint — V6.0 full-phase security (2026-12-04)
+
+- **Verified merge baseline:** V5.0 [PR #31](https://github.com/ishakibshaikh/datavion/pull/31), `develop` merge commit `da660a27176935f2ad1db8c4f2fa3b49770b1477`. Historical draft V5 checkpoint below does not describe the current live branch.
+- **Active full-phase work:** DV-601 in one [draft PR #32](https://github.com/ishakibshaikh/datavion/pull/32), `feature/v6-complete-enterprise-security`. **Unmerged pending exact final CI and acceptance.** No partial phase PRs.
+- **Candidate features:** explicit opt-in SQLite account and organization security; one-time bootstrap; derived password hashes; expiring hashed bearer sessions; active member roles; project SQL ownership joins; actor-scoped tracked imports; audit and retention; browser login/admin/session UI and authenticated graph/knowledge/lineage/V5 reports. Legacy default remains *unauthenticated localhost only*; no public deployment.
+- **Security verification:** two-org cross-project and cross-report negative API tests, session expiry, role change/revocation, password restart persistence, legacy unclaimed isolation, forged job IDs, audit scopes and real Chromium secure flows. [Single V6 acceptance gate](verification/V6-FULL-PHASE-GATE.md) and [handover](verification/V6-IMPLEMENTATION.md). Initial CI failure on Python `list` shadowed annotation was fixed in source; final all-ten-check verification pending. Do not claim V6 fully merged until current HEAD checks pass.
+- **Next step:** run complete backend/browser/quality/live PostgreSQL-MySQL-MariaDB/security CI for final executable HEAD, reconcile measured evidence, then review acceptance. Founder standing approval covers only a verified full-phase merge into `develop`; `main`, paid services and public deployment untouched. V7 follows later, not automatically in this session.
+
 ## Current execution checkpoint — V5.0 complete-phase verification (2026-12-04)
 
 - **Merged baseline:** V4.0 [PR #30](https://github.com/ishakibshaikh/datavion/pull/30), `develop` `5e186e965267cbc19487d45f0ce460e0f8bd0129`. Historical V3/V4 status headings below do **not** describe current branch state.
