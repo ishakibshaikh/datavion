@@ -155,3 +155,21 @@ def test_offline_retrieval_and_citation_evaluation_meets_phase_gate():
     assert result["hybrid"]["abstained_unrelated"] == 3
     assert result["citation_validation"]["invalid_rejected"] == result[
         "citation_validation"]["invalid_total"]
+
+
+def test_provenance_only_graph_expansion_does_not_create_ai_evidence():
+    from backend.graph_retrieval import graph_neighbors
+    project=sample_project()
+    project["edges"]=[
+        {"source":"shop.customer_orders","target":"shop.order_lines",
+         "type":"read","source_evidence":[{"span":{"document_id":"fixture"}}]},
+        {"source":"shop.customer_orders","target":"ops.stock_events",
+         "type":"read","source_evidence":None},
+        {"source":"shop.customer_orders","target":"private.unrelated",
+         "type":"read","source_evidence":[{"span":{"document_id":"fixture"}}]},
+    ]
+    found=graph_neighbors(project,["shop.customer_orders"])
+    assert [(x["id"],x["via"]) for x in found]==[("shop.order_lines","read")]
+    with pytest.raises(ValueError):
+        graph_neighbors(project,["shop.customer_orders"],limit=21)
+    assert graph_neighbors(project,["missing"])==[]
