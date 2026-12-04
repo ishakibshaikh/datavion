@@ -44,4 +44,6 @@ class SecuredProjectRepository:
     def set_review(self, key, kind, candidate_id, state, meaning):
         require("editor")
         self.identity.assert_project(key)
-        return self.underlying.set_review(key, kind, candidate_id, state, meaning)
+        result = self.underlying.set_review(key, kind, candidate_id, state, meaning)
+        self.identity.audit_action("review_metadata", key)
+        return result
