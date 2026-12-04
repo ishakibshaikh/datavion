@@ -1,5 +1,13 @@
 # Datavion project status
 
+
+## Current development — V4.0 full-phase AI intelligence (2026-12-04)
+
+- **Merged V3 baseline:** `develop` `5ab013f358d1aa183f0d7752ad2aa4431932f6ab` after [PR #29](https://github.com/ishakibshaikh/datavion/pull/29).
+- **Active V4 phase:** one coordinated [draft PR #30](https://github.com/ishakibshaikh/datavion/pull/30), branch `feature/v4-complete-ai-intelligence`. No partial V4 merge. Prior V3 checkpoint entries are historical.
+- **Implemented candidate:** local signed subword-feature hybrid retrieval with positive exact-token support; scored current-project evidence; opt-in external provider bound to an extractive JSON quote/citation contract; unknown/unsupported claims safely abstain, with source-linked UI. Added synthetic labeled offline evaluation, mocked SDK provider cases, browser regression, and 10k-object retrieval budget.
+- **Status:** candidate pending full gate/exact-final-HEAD CI; review [V4 acceptance](verification/V4-FULL-PHASE-GATE.md) and [verification report](verification/V4-IMPLEMENTATION.md). Do not state V4 is merged until all required checks succeed. Local-only, unauthenticated, no paid AI checks, no `main`/release/deployment changes. V5–V7 remain future whole-phase assignments.
+
 ## V3.0 full-phase execution — single coordinated PR #29 (2026-12-04)
 
 - **Verified baseline:** [PR #28](https://github.com/ishakibshaikh/datavion/pull/28) merged at `76be9e9ff23db4e0258a6ca81e7ca0af9b83d40f` on `develop`. The main branch remains unchanged.
