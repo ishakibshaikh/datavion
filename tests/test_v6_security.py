@@ -1,5 +1,4 @@
 """V6 synthetic security acceptance: organization isolation across every workflow."""
-import hashlib
 import sqlite3
 
 import pytest
@@ -149,8 +148,9 @@ def test_two_organizations_roles_and_cross_project_boundaries(tmp_path):
         assert client.get("/api/auth/me",headers=editor).json()["role"]=="viewer"
         assert client.delete(f"/api/auth/members/{viewer_id}",headers=owner).status_code==200
         assert client.get("/api/projects",headers=viewer).status_code==401
-        assert client.patch(f"/api/auth/members/{owner[len('Authorization'):]}",
-                            headers=owner,json={"role":"viewer"}).status_code==404
+        owner_id=client.get("/api/auth/me",headers=owner).json()["id"]
+        assert client.patch(f"/api/auth/members/{owner_id}",
+                            headers=owner,json={"role":"viewer"}).status_code==409
         assert client.get("/api/auth/audit",headers=owner).status_code==200
         assert client.get("/api/auth/audit",headers=editor).status_code==403
         assert client.get("/api/auth/audit",headers=south).status_code==200
