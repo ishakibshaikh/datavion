@@ -34,7 +34,10 @@ Do not use your personal account password as the setup token or commit secrets.
 V6 secure mode introduces hashed, expiring, revocable bearer sessions,
 owner/admin/editor/viewer roles, scoped organizations, member administration,
 project and tracked import job isolation, audit and retention, and an
-authenticated React UI. Existing imported projects from earlier unauthenticated
+authenticated React UI. Once a workspace has been initialized with V6 accounts, Datavion **refuses to
+start with authentication disabled** to prevent an accidental downgrade that
+would disclose its projects. Use a separate data directory for legacy mode.
+Existing imported projects from earlier unauthenticated
 mode are **not automatically assigned to an organization**; they remain
 inaccessible under V6 until an authorized schema-only re-import.
 Do not discard a legacy workspace expecting the new mode to migrate it.
