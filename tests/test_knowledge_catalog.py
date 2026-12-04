@@ -225,7 +225,6 @@ def test_workflow_review_persistence_and_fabrication_denial(application,client):
                 b"CREATE FUNCTION public.check_order() RETURNS integer "
                 b"LANGUAGE SQL AS $$ SELECT id FROM public.orders $$;")}).json()
     key=first["id"]
-    objects={o["kind"]:o for o in first["objects"]}
     # Synthetic explicitly recorded evidence works independently of how
     # individual routine body grammars are supported by parser versions.
     project={"id":"synthetic","objects":[
