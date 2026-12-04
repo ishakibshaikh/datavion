@@ -100,9 +100,16 @@ def test_provider_selection_precedence_payload_and_unverified_label(client, monk
 
     def create(**kwargs):
         received.append(kwargs)
-        message = SimpleNamespace(content="Mock explanation")
+        evidence = json.loads(kwargs["messages"][-1]["content"])["evidence"]
+        assert evidence
+        quote = evidence[0]["sql"][:80]
+        assert len(quote) >= 12
+        output = json.dumps({"claims": [{"text": quote, "citations": [
+            {"id": evidence[0]["id"], "quote": quote}
+        ]}]})
+        message = SimpleNamespace(content=output)
         if provider == "anthropic":
-            return SimpleNamespace(content=[SimpleNamespace(type="text", text="Mock explanation")])
+            return SimpleNamespace(content=[SimpleNamespace(type="text", text=output)])
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
     if provider == "anthropic":
@@ -118,8 +125,9 @@ def test_provider_selection_precedence_payload_and_unverified_label(client, monk
 
     response = request_ai(client, path)
     assert response.status_code == 200
-    assert response.json()["mode"] == "LLM (unverified interpretation)"
-    assert response.json()["answer"] == "Mock explanation"
+    assert response.json()["mode"] == "LLM (validated source extracts; interpretation unverified)"
+    assert len(response.json()["claims"]) == 1
+    assert response.json()["citations"][0]["quote"] in response.json()["evidence"][0]["sql"]
     assert len(received) == 1 and received[0]["model"] == f"synthetic-{provider}"
     payload = json.loads(received[0]["messages"][-1]["content"])
     assert payload["question"] == "flights"
