@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-302 local review persistence (2026-12-04)
+
+- **Merged baseline:** [PR #25](https://github.com/ishakibshaikh/datavion/pull/25) merged at `5ea160fa7059e2b79987c0a3dc8e3affda38a1be` after ten successful checks, delivering namespace/glossary/rule candidate discovery.
+- **Current branch:** `feature/dv-302-persistent-reviews`; SQLite-backed local review states (confirmed/rejected/unreviewed), reviewer-authored notes/meanings, project-scoped IDs, reset and deletion cleanup, UI editor and restart regression tests.
+- **Verification:** [DV-302 review record](verification/DV-302-REVIEWS.md); final candidate CI not yet complete. Keep single-user, loopback-only; annotation is not authenticated certification.
+- **Next:** require green backend, browser, live database and security checks on exact HEAD; merge under standing founder authorization only after gates pass; then continue DV-303 lineage and remaining DV-302/401.
+- **Outstanding product:** workflow semantics, column lineage, verified AI citations, change simulation, authentication/tenancy and production operations. No release, public deployment or changes to `main`.
+
 ## Active checkpoint — DV-302 knowledge catalog (2026-12-04)
 
 - **Merged baseline:** DV-401 retrieval abstention [PR #24](https://github.com/ishakibshaikh/datavion/pull/24) merged into `develop` at `6dad18493129bc3cf0f3650552147c183b70bd44`.

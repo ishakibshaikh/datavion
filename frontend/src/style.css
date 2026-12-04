@@ -25,3 +25,9 @@
 .graph-search ul{list-style:none;padding:0;margin:12px 0 0;max-height:240px;overflow-y:auto}
 .graph-search li{margin-bottom:4px}
 .graph-search li button{text-align:left;width:100%}
+
+.knowledge-catalog .line>span:last-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.knowledge-catalog .line button,.knowledge-catalog .rule button{margin:4px;background:#e8f0ff;color:#193e78}
+.knowledge-catalog label{display:block;font-weight:600;margin:14px 0 6px}
+.knowledge-catalog textarea{display:block;max-width:780px}
+.knowledge-review-actions{display:flex;gap:8px;margin-top:12px}

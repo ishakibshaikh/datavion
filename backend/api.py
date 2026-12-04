@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
 from .import_jobs import ImportJobs
-from .models import Connection, Question
+from .models import Connection, KnowledgeReview, Question
 from .services import IngestionService, ProjectService
 
 
@@ -110,6 +110,11 @@ def search_graph(k: str, services: CurrentServices,
 @analysis_routes.get("/api/projects/{k}/knowledge")
 def knowledge(k: str, services: CurrentServices, limit: int = Query(100, ge=1, le=200)):
     return services.projects.knowledge(k, limit)
+
+
+@analysis_routes.put("/api/projects/{k}/knowledge/review")
+def review_knowledge(k: str, review: KnowledgeReview, services: CurrentServices):
+    return services.projects.review_knowledge(k, review)
 
 
 @analysis_routes.get("/api/projects/{k}/impact")

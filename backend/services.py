@@ -11,11 +11,11 @@ from .canonical_scanner import Dialect
 from .config import Configuration
 from .errors import ApplicationError, ImportRejected, ObjectNotFound, ProjectNotFound, UploadTooLarge
 from .graph_view import graph_neighborhood, graph_search
-from .knowledge import knowledge_catalog
+from .knowledge import candidate_exists, knowledge_catalog
 from .import_jobs import checkpoint
 from .ingestion import SUPPORTED_SUFFIXES, read_file
 from .mysql import read_mysql_catalog
-from .models import AnalysisResult, Connection, ImpactResult, Project, ProjectSummary
+from .models import AnalysisResult, Connection, ImpactResult, KnowledgeReview, Project, ProjectSummary
 from .parser import Parser
 from .repository import ProjectRepository
 
@@ -51,7 +51,22 @@ class ProjectService:
         return graph_search(self.get(key), query, limit)
 
     def knowledge(self, key: str, limit: int = 100) -> dict:
-        return knowledge_catalog(self.get(key), limit)
+        project = self.get(key)
+        return knowledge_catalog(project, limit, self.repository.list_reviews(key))
+
+    def review_knowledge(self, key: str, request: KnowledgeReview) -> dict:
+        project = self.get(key)
+        if not candidate_exists(project, request.kind, request.candidate_id):
+            raise ObjectNotFound("Knowledge candidate not found")
+        if request.state == "unreviewed" and request.meaning is not None:
+            raise ImportRejected("Resetting review state cannot retain a meaning.")
+        self.repository.set_review(
+            key, request.kind, request.candidate_id, request.state,
+            request.meaning.strip() if request.meaning is not None else None,
+        )
+        return {"kind": request.kind, "candidate_id": request.candidate_id,
+                "state": request.state, "meaning": request.meaning.strip()
+                if request.meaning is not None else None}
 
     def impacted(self, key: str, object_id: str) -> list[ImpactResult]:
         analysis = self.get(key)

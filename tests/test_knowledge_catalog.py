@@ -32,7 +32,7 @@ CREATE TABLE hr.staff(id integer PRIMARY KEY);
     assert all(x["review_state"] == "unreviewed" and x["source_span"] is None
                for x in result["rule_candidates"])
     assert all("sql" not in x for x in result["glossary_candidates"])
-    assert all(set(x) == {"namespace", "origin", "object_count", "review_state",
+    assert all(set(x) == {"id", "namespace", "origin", "object_count", "review_state",
                           "business_domain"} for x in result["domains"])
 
 
@@ -102,3 +102,92 @@ def test_knowledge_caps_large_project_without_returning_definitions():
     assert data["omitted"] == {"domains": 300, "glossary_candidates": 300,
                                 "rule_candidates": 300}
     assert "PRIVATE SQL CONTENT" not in str(data)
+
+
+
+def test_knowledge_reviews_persist_across_app_restart_and_clear_on_reset(application, client):
+    project = client.post("/api/import?dialect=postgresql", files={
+        "file": ("review.sql", b"CREATE TABLE sales.orders(status text NOT NULL);")
+    }).json()
+    key = project["id"]
+    endpoint = f"/api/projects/{key}/knowledge"
+    initial = client.get(endpoint).json()
+    domain = initial["domains"][0]
+    term = initial["glossary_candidates"][0]
+    rule = initial["rule_candidates"][0]
+    review_url = endpoint + "/review"
+    payloads = [
+        {"kind": "domain", "candidate_id": domain["id"],
+         "state": "confirmed", "meaning": "Order operations (human annotation)"},
+        {"kind": "glossary", "candidate_id": term["object_id"],
+         "state": "confirmed", "meaning": "Orders maintained by sales"},
+        {"kind": "rule", "candidate_id": rule["id"],
+         "state": "rejected", "meaning": "Needs human verification"},
+    ]
+    for payload in payloads:
+        assert client.put(review_url, json=payload).status_code == 200
+    updated = client.get(endpoint).json()
+    assert updated["domains"][0]["review_state"] == "confirmed"
+    assert updated["domains"][0]["business_domain"] == payloads[0]["meaning"]
+    assert updated["glossary_candidates"][0]["meaning"] == payloads[1]["meaning"]
+    assert updated["rule_candidates"][0]["review_state"] == "rejected"
+    assert updated["rule_candidates"][0]["review_notes"] == payloads[2]["meaning"]
+
+    from fastapi.testclient import TestClient
+    from backend.main import create_app
+
+    # A fresh app instance reopens the original SQLite workspace.
+    with TestClient(create_app(application.state.services.ingestion.config),
+                    base_url="http://127.0.0.1") as restarted:
+        assert restarted.get(endpoint).json() == updated
+        reset = restarted.put(review_url, json={
+            "kind": "glossary", "candidate_id": term["object_id"],
+            "state": "unreviewed",
+        })
+        assert reset.status_code == 200
+        assert restarted.get(endpoint).json()["glossary_candidates"][0]["meaning"] is None
+        assert restarted.delete(f"/api/projects/{key}").status_code == 200
+        assert restarted.get(endpoint).status_code == 404
+
+    import sqlite3
+
+    with sqlite3.connect(application.state.services.ingestion.config.data_directory /
+                         "projects.sqlite") as conn:
+        remaining = conn.execute(
+            "SELECT count(*) FROM knowledge_reviews WHERE project_id=?", (key,)
+        ).fetchone()[0]
+    assert remaining == 0
+
+
+def test_knowledge_review_rejects_cross_project_ids_and_invalid_payload(client):
+    first = client.post("/api/import?dialect=postgresql", files={
+        "file": ("one.sql", b"CREATE TABLE one.a(id integer);")
+    }).json()
+    second = client.post("/api/import?dialect=postgresql", files={
+        "file": ("two.sql", b"CREATE TABLE other.b(id integer);")
+    }).json()
+    first_url = f'/api/projects/{first["id"]}/knowledge'
+    second_catalog = client.get(f'/api/projects/{second["id"]}/knowledge').json()
+    foreign_term = second_catalog["glossary_candidates"][0]["object_id"]
+    foreign_domain = second_catalog["domains"][0]["id"]
+    for kind, candidate in (("glossary", foreign_term), ("domain", foreign_domain)):
+        assert client.put(first_url+"/review", json={
+            "kind": kind, "candidate_id": candidate, "state": "confirmed",
+        }).status_code == 404
+
+    first_term = client.get(first_url).json()["glossary_candidates"][0]["object_id"]
+    for changes in (
+        {"state": "unknown"},
+        {"kind": "invalid"},
+        {"meaning": "x" * 501},
+        {"candidate_id": "missing"},
+    ):
+        payload = {"kind": "glossary", "candidate_id": first_term,
+                   "state": "confirmed", **changes}
+        response = client.put(first_url+"/review", json=payload)
+        assert response.status_code in (404, 422)
+    assert client.put(first_url+"/review", json={
+        "kind": "glossary", "candidate_id": first_term,
+        "state": "unreviewed", "meaning": "must clear",
+    }).status_code == 422
+    assert client.get(first_url).json()["glossary_candidates"][0]["review_state"] == "unreviewed"
