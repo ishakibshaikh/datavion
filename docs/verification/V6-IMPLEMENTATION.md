@@ -61,6 +61,23 @@ The ten required workflows (Backend tests and coverage, Chromium, Frontend build
 - This is **only process-memory containment**; the eviction policy means it is **not reliable protection against distributed credential stuffing**. A deployed product needs upstream rate limiting and abuse controls at V7.
 - Neither the new tests nor the entire branch is yet verified by an executing CI runner. Keep all full-phase gate boxes unchecked pending executable evidence.
 
+## Atomic organization-owned project lifecycle
+
+Secure-mode SQLite project creation now inserts schema metadata, organization
+ownership and sanitized audit event in **one transaction**. Project deletion
+takes a SQLite write lock, checks current organization ownership inside that
+transaction, and removes the project, review annotations, mapping and audit
+event atomically. Failure of any step rolls back all prior steps. The legacy
+unauthenticated SQLite project methods remain unchanged. An injected custom
+repository uses the documented compatibility fallback and does not gain this
+SQLite-specific guarantee.
+
+`tests/test_v6_atomic_project_lifecycle.py` supplies synthetic failure-injection
+triggers for scope insertion and create/delete audit insertion; tests also
+exercise successful cleanup and cross-organization delete refusal. These
+regressions are committed but **not executed** while runner allocation is
+blocked, and require exact-final-HEAD CI confirmation before merge.
+
 ## Current CI blocker (2026-12-04)
 
 The observed PR #32 head `9c8c604ea50c02e825ff34fd8b5da3ad08a501f9` had both Actions workflows fail before runner allocation: all initial jobs ended within approximately two seconds with empty step lists and no assigned runner; dependent live/browser jobs were skipped. The job-log endpoint returned `BlobNotFound`. This is **not** evidence that application tests ran or failed. Investigate GitHub Actions account/repository execution availability, billing/quota or runner allocation from GitHub's Actions UI; do not weaken tests to obtain a green badge. Since that observation, the branch includes a membership roster privilege restriction and focused regression test, which are **unverified** until exact-HEAD CI executes successfully. No merge or V6 completion claim is authorized on the basis of these observations.
