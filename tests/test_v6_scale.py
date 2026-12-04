@@ -24,6 +24,7 @@ def test_ten_thousand_scoped_projects_and_org_denial(tmp_path):
         h={"Authorization":"Bearer "+token}
         second=client.post("/api/auth/orgs",headers=h,json={
             "name":"Second"}).json()["id"]
+        assert client.get("/api/projects",headers=h).json()==[]
         with client.app.state.identity.connection() as db:
             # Inject synthetic schema metadata directly: do not load rows or SQL.
             body=json.dumps({"objects":[],"edges":[],"rules":[],"warnings":[]})
