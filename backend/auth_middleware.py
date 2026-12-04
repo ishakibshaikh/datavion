@@ -16,7 +16,7 @@ class AuthRequests:
             await self.app(scope, receive, send)
             return
         path = scope["path"]
-        if path in {"/api/health", "/api/auth/state",
+        if path in {"/api/health", "/api/ready", "/api/auth/state",
                     "/api/auth/bootstrap", "/api/auth/login"}:
             await self.app(scope, receive, send)
             return

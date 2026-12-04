@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Current execution checkpoint — V7.0 full-phase operations (2026-12-04)
+
+- **Live GitHub baseline:** owner-approved V6 local security PR #32 merged into `develop` at `54a68c7f788e43d0f0a758e4d77b3ada5a8b18f0`. **This was an unverified development checkpoint, not V6 security acceptance.** The old V6 draft checkpoint below is historical.
+- **Active assignment:** DV-701 V7 whole phase in [draft PR #33](https://github.com/ishakibshaikh/datavion/pull/33), `feature/v7-complete-production-readiness`, based on the V6 merge. No V7 merge or deployment.
+- **Implemented candidate changes:** private SQLite online backup, SHA-256 manifest and integrity verification, staged non-overwriting offline restore, local readiness response, remote-peer denial even with spoofed localhost Host, bounded low-cardinality operational metrics with admin-only access, and synthetic tests. Production architecture remains a documented proposal, not deployed. Recovery steps and full-phase exit criteria recorded in [V7 operations](verification/V7-OPERATIONS.md) and [V7 gate](verification/V7-FULL-PHASE-GATE.md).
+- **Tests:** code and synthetic regression tests committed but **not executed**. GitHub-hosted Actions runner allocation was blocked by billing/usage limits. No V6 or V7 final-HEAD 10/10 check evidence.
+- **Release/security boundary:** Existing loopback-only policy, local authentication, and non-executing SQL remain unchanged. No public networking, managed infrastructure, external calls, `main` release, live pilot or paid service provisioned. V6 tenant/security tests remain mandatory before hosting.
+- **Next:** complete V7 operator protections, operational observability, recovery and release gates; execute complete CI and isolated drills once an acceptable runner/environment is available; record measurements and obtain separate deployment/release approval.
+
 ## Current execution checkpoint — V6.0 full-phase security (2026-12-04)
 
 - **Verified merge baseline:** V5.0 [PR #31](https://github.com/ishakibshaikh/datavion/pull/31), `develop` merge commit `da660a27176935f2ad1db8c4f2fa3b49770b1477`. Historical draft V5 checkpoint below does not describe the current live branch.

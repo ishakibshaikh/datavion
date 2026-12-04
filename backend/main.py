@@ -17,6 +17,7 @@ from .config import Configuration, ProviderSettings
 from .errors import ApplicationError
 from .http_policy import LocalRequests, application_error, http_error, validation_error
 from .import_jobs import ImportJobs
+from .operational_metrics import CountRequests, OperationalCounters
 from .parser import Parser, analyze
 from .postgres import read_catalog
 from .providers import ProviderAdapters
@@ -58,6 +59,8 @@ def create_app(
         repository = SecuredProjectRepository(repository, identity)
     projects = ProjectService(repository)
     app = FastAPI(title="Datavion", version="6.0.0")
+    app.state.config = config
+    app.state.operational_counters = OperationalCounters()
     app.state.identity = identity
     app.state.services = Services(
         projects, IngestionService(projects, config, parser, catalog_reader),
@@ -67,6 +70,8 @@ def create_app(
     if identity is not None:
         app.add_middleware(AuthRequests, identity=identity)
     app.add_middleware(LocalRequests, config=config)
+    # Outermost counters include locally rejected requests, without labels.
+    app.add_middleware(CountRequests, counters=app.state.operational_counters)
     app.add_exception_handler(ApplicationError, application_error)
     app.add_exception_handler(StarletteHTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)

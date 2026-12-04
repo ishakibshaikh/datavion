@@ -1,4 +1,4 @@
-# Datavion — local database intelligence workspace (V6.0 candidate)
+# Datavion — local database intelligence workspace (V7.0 development candidate)
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. Legacy mode remains unauthenticated. V6 adds opt-in local organization authentication with roles and audit controls; neither mode is approved for public deployment. Bind only to localhost.
 
@@ -47,6 +47,25 @@ application remains **loopback-only**; V6 does not provide internet-facing TLS,
 SSO, MFA, managed infrastructure or an independently certified multi-tenant
 SaaS deployment. See [Windows bootstrap, API and safety guide](docs/verification/V6-IMPLEMENTATION.md).
 Public operations and security hardening are deferred to V7.
+
+## V7.0 — local operations foundation (not a cloud release)
+
+V6 was merged as a **development-only checkpoint with outstanding security
+verification**. V7 [full phase acceptance](docs/verification/V7-FULL-PHASE-GATE.md)
+and [operator recovery runbook](docs/verification/V7-OPERATIONS.md) are active
+and **not satisfied**. No internet-facing deployment, AWS account, payment,
+production backup service, customer pilot or `main` release is configured.
+
+A local operator may take an online SQLite snapshot, verify its checksum
+and consistency, and restore it only into a **new directory** using
+`python -m scripts.workspace_backup backup|verify|restore`.
+The snapshot contains sensitive schema and identity data **in plaintext**.
+Keep it in private encrypted storage; this utility supplies no encryption or
+schedule. The loopback-only `GET /api/ready` route returns only
+`{"status":"ready"}` or `{"status":"not_ready"}` (HTTP 503), and is a
+minimal local workspace check, **not** a complete DB integrity probe or
+production health guarantee. Restore drills, CI, security audit, SLOs,
+observability, release build and pilot approval remain open.
 
 ## First run
 Load synthetic airline sample, open Explorer, select bookings.flights, open Dependencies, then Impact analysis and Analyze impact. Ask Datavion searches source evidence locally. Documentation exports Markdown/JSON. Projects persist in data/projects.sqlite. Delete via Diagnostics.
