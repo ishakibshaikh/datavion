@@ -192,9 +192,9 @@ def test_redacted_duplicate_external_ids_are_disambiguated_before_provider_call(
 
     projects=application.state.services.projects
     first=projects.save("collision-fixture",{"objects":[
-        {"id":"first.password=secret-value-a","name":"first.foo",
+        {"id":"same.password=secret-value-a","name":"first.foo",
          "kind":"table","columns":[],"sql":"CREATE TABLE first.foo(id integer);"},
-        {"id":"second.password=secret-value-b","name":"second.foo",
+        {"id":"same.password=secret-value-b","name":"second.foo",
          "kind":"table","columns":[],"sql":"CREATE TABLE second.foo(id integer);"},
     ],"edges":[],"rules":[],"warnings":[]})
     captured=[]
