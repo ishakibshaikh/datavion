@@ -66,3 +66,10 @@ MySQL 8.4 uses the same approved loopback host spellings and maps localhost to a
 The MySQL import account should have the least privileges necessary for its catalog scope. Additional routine or trigger visibility can require elevated catalog privileges. Use a restricted account and expect explicit partial coverage where objects are invisible. Remote MySQL TLS is deferred. No browser setting relaxes destination or certificate policy.
 
 Failed PostgreSQL handshakes explicitly release their libpq handle. Supported remote PostgreSQL connections use certificate validation rather than GSS encryption. Routine/trigger setup, certificates and network-stall tests use disposable CI services.
+
+
+## V4.0 grounded assistant security
+
+The Ask endpoint never exposes an external provider to the selected database itself. The question and up to eight already-redacted SQL definition snippets may be transmitted **only** if a user explicitly sets `use_ai=true`. The provider has no SQL execution or tool privileges and may return a bounded string. The new V4 reply validator accepts only a JSON list of exactly quoted excerpts and IDs belonging to that outbound evidence set. A forged ID, unsupported free-text explanation, altered quote, duplicate citation, missing evidence, or redacted quote is rejected by safe abstention; transport/provider failures remain sanitized. No model-generated inference is guaranteed true merely because an excerpt was validated.
+
+Local signed subword-feature vectors are computed only from this project's metadata, not cloud embeddings or row data. They are **not** neural semantic embeddings and cannot independently support a retrieved claim without exact-token match. No global multi-project index is stored. The earlier local-only access policy remains mandatory: no authentication, individual user permissions, tenant isolation, encryption of workspace definitions, or publicly supported deployment. Redaction is best-effort and does not make outbound schema automatically anonymous. Do not enable paid AI unless authorized to share every selected excerpt with the chosen provider. See [V4 implementation](verification/V4-IMPLEMENTATION.md).
