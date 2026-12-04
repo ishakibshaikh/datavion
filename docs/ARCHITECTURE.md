@@ -54,3 +54,19 @@ Keep a modular monolith with FastAPI and the existing browser entry point. Build
 ### Data and trust boundaries
 
 Source adapters emit evidence spans with source identity, version, object ID, and location. Deterministic facts and derived edges retain that provenance. AI statements are labeled as inferred and checked against allowed evidence IDs. Unsupported constructs and ambiguous references remain visible. Treat uploads, archives, connector configuration, schema text and prompts as untrusted. Keep extraction bounded, isolate binary tooling, restrict connector network targets, and gate external transmission on scoped policy, redaction and explicit consent. Do not accept these controls as implemented until the associated backlog gates pass.
+
+## V3.0 — bounded evidence graph, reviewed knowledge and lineage
+
+V3's implementation remains inside the existing FastAPI / React modular monolith:
+
+| Source | Responsibility and trust boundary |
+| --- | --- |
+| `graph_view.py`, `GraphNeighborhood.tsx`, `GraphCanvas.tsx` | Project-scoped persisted dependency neighborhoods; <=100 nodes / <=200 edges per request. Spatial canvas shows <=40 nodes by default, zoom/pan, keyboard actions and text alternative. Unknown references never become edges. |
+| `knowledge.py`, `workflows.py`, `KnowledgeCatalog.tsx` | Deterministic namespace, glossary, stored rule and routine-dependency candidate inventories. Review annotations use existing `knowledge_reviews` SQLite table scoped to project ID, candidate kind and stable candidate ID. Workflow labels are hypotheses, not execution flow. |
+| `lineage.py`, `lineage_projection.py`, `lineage_join.py`, `lineage_paths.py`, `LineageView.tsx` | Unmodified persisted object references, distinct foreign-key column links and conservative source-spanned view projections; small verified JOIN and arithmetic dependency subsets; bounded view-to-view ancestry. No SQL statement is executed and missing evidence aborts inference. |
+
+Provenance and certainty: explicit object references are persisted parser facts; foreign-key pairs carry the independent `column_relationship_not_dataflow` label. View projections carry per-token source spans and the specific `direct_projection`, `join_direct_projection` or `expression_dependency` level; view-to-view ancestry includes every recorded hop. Unknown, ambiguous, unspanned and unsupported constructs do not produce artificial column paths.
+
+Performance: retain the existing 10k-object/19,998-edge graph benchmark; restrict spatial responses to bounded neighborhoods and lineage candidate parsing to at most 100 candidate views, with explicit omitted counts. Eight-hop ancestry is a limit, not proof of general stored-procedure or ETL lineage. Check the exact `V3-FULL-PHASE-GATE.md` and GitHub CI outcomes before claiming release completion.
+
+Scope: PostgreSQL canonical SQL has strict direct and limited JOIN/expression view support; MySQL/MariaDB are conservative exact-identity direct projection subsets. Other dialects and catalog-only metadata retain dependency visibility without guaranteed SQL transformation lineage. The local application is unauthenticated and MUST remain bound to loopback until V6 access controls.
