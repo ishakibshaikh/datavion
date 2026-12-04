@@ -315,3 +315,34 @@ def test_graph_search_finds_objects_outside_current_neighborhood(page):
     results.get_by_role("button", name="table public.unrelated").click()
     expect(page.get_by_role("heading", name="public.unrelated", exact=True)).to_be_visible()
     expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text("public.unrelated")
+
+
+def test_knowledge_catalog_shows_unreviewed_terms_and_navigates_to_real_source(page):
+    page.goto("/")
+    page.get_by_role("button", name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading", name="Object inventory")).to_be_visible()
+    page.get_by_role("button", name="Knowledge catalog").click()
+    expect(page.get_by_role("heading", name="Evidence-backed knowledge catalog")).to_be_visible()
+    expect(page.get_by_text("unreviewed candidates", exact=False)).to_be_visible()
+    expect(page.get_by_role("heading", name="Glossary candidates", exact=False)).to_be_visible()
+    expect(page.get_by_role("heading", name="Unreviewed rule candidates", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Inspect definition").first.click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_label("Source definition")).to_be_visible()
+
+
+def test_knowledge_catalog_does_not_guess_business_domains(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "domains.sql", "mimeType": "text/plain",
+        "buffer": b"CREATE TABLE sales.orders(id integer); CREATE TABLE hr.staff(id integer);",
+    })
+    expect(page.get_by_role("heading", name="domains.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Knowledge catalog").click()
+    expect(page.get_by_role("heading", name="Schema namespaces", exact=False)).to_be_visible()
+    expect(page.get_by_text("sales", exact=True)).to_be_visible()
+    expect(page.get_by_text("hr", exact=True)).to_be_visible()
+    expect(page.get_by_text("meaning unknown", exact=False).first).to_be_visible()
+    expect(page.get_by_text("A schema namespace is not automatically a confirmed business domain.",
+                            exact=False)).to_be_visible()
