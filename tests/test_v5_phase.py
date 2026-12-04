@@ -269,3 +269,75 @@ def test_v5_modernization_review_is_project_scoped_persistent_and_resettable(cli
     assert client.put(review,json={"candidate_id":entry["id"],
         "state":"confirmed","meaning":"x"*501}).status_code==422
     assert client.get(f'/api/projects/{second["id"]}/health').json()==other
+
+
+def test_v5_cycle_duplicate_edge_and_self_reference_cannot_invent_impact():
+    project={"id":"cycles","name":"cycles","objects":[
+        {"id":"a","name":"a","kind":"table","sql":"","columns":[]},
+        {"id":"b","name":"b","kind":"view","sql":"","columns":[]},
+        {"id":"c","name":"c","kind":"view","sql":"","columns":[]},
+    ],"edges":[
+        {"source":"b","target":"a","type":"read","evidence":"FROM a"},
+        {"source":"b","target":"a","type":"read","evidence":"FROM a"},
+        {"source":"c","target":"b","type":"read","evidence":"FROM b"},
+        {"source":"a","target":"c","type":"read","evidence":"FROM c"},
+        {"source":"a","target":"a","type":"read","evidence":"FROM a"},
+    ]}
+    result=impact_paths(project,"a")
+    assert [(row["object"],row["distance"]) for row in result["dependents"]]==[
+        ("b",1),("c",2)]
+    assert len(result["dependents"][1]["path"])==2
+    assert all(step["certainty"]=="legacy_dependency_unverified_span"
+               for row in result["dependents"] for step in row["path"])
+    assert result==impact_paths(project,"a")
+
+
+def test_v5_duplicate_identity_refuses_ambiguous_comparison():
+    from backend.errors import ImportRejected
+
+    left=inventory("CREATE TABLE app.a(id integer);","before")
+    right=inventory("CREATE TABLE app.a(id integer);","after")
+    right["objects"].append(dict(right["objects"][0]))
+    try:
+        compare_snapshots(left,right)
+    except ImportRejected as error:
+        assert "Ambiguous duplicate object identity" in str(error)
+    else:
+        raise AssertionError("Duplicate canonical identity was silently compared")
+
+
+def test_v5_legacy_and_partial_diagnostics_are_prominent_uncertainty():
+    project={"id":"legacy","name":"legacy","objects":[
+        {"id":"legacy.a","name":"legacy.a","kind":"table",
+         "sql":"CREATE TABLE legacy.a(id integer);",
+         "columns":[{"name":"id","definition":"integer"}]},
+    ],"edges":[],"rules":[],"warnings":[]}
+    newer={**project,"id":"legacy2","name":"legacy2"}
+    result=compare_snapshots(project,newer)
+    assert result["counts"]["unchanged"]==1
+    assert any("Legacy heuristic" in warning for warning in result["warnings"])
+    partial=inventory("CREATE TABLE app.a(id integer);","partial")
+    partial["partial_analysis"]=True
+    partial["diagnostics"]=[{"code":"unsupported_construct","message":"Synthetic"}]
+    other=inventory("CREATE TABLE app.a(id integer);","other")
+    result=compare_snapshots(partial,other)
+    assert result["warnings"] and "before" in result["warnings"][0]
+    health=health_catalog(partial)
+    assert any(row["kind"]=="partial_metadata" for row in health["findings"])
+
+
+def test_v5_high_coupling_is_graph_count_observation_only():
+    objects=[{"id":"root","name":"root","kind":"table",
+              "sql":"CREATE TABLE root(id integer);","columns":[]}]
+    objects.extend({"id":f"dep{i}","name":f"dep{i}","kind":"view",
+                    "sql":"CREATE VIEW dep AS SELECT 1;","columns":[]}
+                   for i in range(9))
+    project={"id":"coupled","name":"coupled","objects":objects,
+             "edges":[{"source":f"dep{i}","target":"root","type":"read"}
+                      for i in range(9)],"rules":[],"warnings":[]}
+    signals=health_catalog(project)
+    coupling=next(x for x in signals["findings"]
+                  if x["kind"]=="high_dependency_coupling")
+    assert "9 recorded incoming dependencies" in coupling["detail"]
+    assert "runtime" in coupling["detail"]
+    assert coupling["review_state"]=="unreviewed"
