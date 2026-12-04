@@ -16,8 +16,8 @@ def make_workspace(tmp_path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     with sqlite3.connect(workspace / "projects.sqlite") as db:
-        db.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT)")
-        db.execute("INSERT INTO projects VALUES ('synthetic-1', 'Synthetic')")
+        db.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT, created REAL, analysis TEXT)")
+        db.execute("INSERT INTO projects VALUES ('synthetic-1', 'Synthetic', 1.0, '{}')")
         db.execute("CREATE TABLE auth_users (id TEXT, password_hash BLOB)")
         db.execute("INSERT INTO auth_users VALUES ('fake-user', X'010203')")
     return workspace
@@ -43,7 +43,7 @@ def test_snapshot_is_independent_of_subsequent_live_writes(tmp_path):
     backup = tmp_path / "backup"
     backup_workspace(workspace, backup)
     with sqlite3.connect(workspace / "projects.sqlite") as db:
-        db.execute("INSERT INTO projects VALUES ('synthetic-2', 'Later')")
+        db.execute("INSERT INTO projects VALUES ('synthetic-2', 'Later', 2.0, '{}')")
     restored = tmp_path / "restore"
     restore_workspace(backup, restored)
     with sqlite3.connect(restored / "projects.sqlite") as db:
