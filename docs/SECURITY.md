@@ -73,3 +73,24 @@ Failed PostgreSQL handshakes explicitly release their libpq handle. Supported re
 The Ask endpoint never exposes an external provider to the selected database itself. The question and up to eight already-redacted SQL definition snippets may be transmitted **only** if a user explicitly sets `use_ai=true`. The provider has no SQL execution or tool privileges and may return a bounded string. The new V4 reply validator accepts only a JSON list of exactly quoted excerpts and IDs belonging to that outbound evidence set. A forged ID, unsupported free-text explanation, altered quote, duplicate citation, missing evidence, or redacted quote is rejected by safe abstention; transport/provider failures remain sanitized. No model-generated inference is guaranteed true merely because an excerpt was validated.
 
 Local signed subword-feature vectors are computed only from this project's metadata, not cloud embeddings or row data. They are **not** neural semantic embeddings and cannot independently support a retrieved claim without exact-token match. No global multi-project index is stored. The earlier local-only access policy remains mandatory: no authentication, individual user permissions, tenant isolation, encryption of workspace definitions, or publicly supported deployment. Redaction is best-effort and does not make outbound schema automatically anonymous. Do not enable paid AI unless authorized to share every selected excerpt with the chosen provider. See [V4 implementation](verification/V4-IMPLEMENTATION.md).
+
+## V5.0 non-executing schema-change intelligence
+
+Snapshot comparison, what-if previews, health candidates and reports operate
+**exclusively on persisted local schema metadata**. V5 does not compile,
+generate, or execute migration DDL; apply schema changes; read application
+rows; or contact a connector/provider. Invalid object IDs and unknown
+columns are rejected. Cross-dialect/mixed-identity comparisons are refused
+rather than guessed. Typed bounded what-if requests reject SQL punctuation
+in descriptive type labels. Output caps and explicit omission counts apply to
+large histories and dependency graphs.
+
+Markdown reports escape labels/annotations and exclude raw SQL definitions,
+provider prompts, secrets, row records and executable SQL. The report may
+still include sensitive **schema identifiers and human review notes**, so
+export only into a trusted private directory. Reviews are local SQLite
+annotations keyed by project and stable candidate ID; they are not evidence
+of business correctness and have **no reviewer authentication**. Existing
+Host/Origin/loopback policy and backup cautions remain in force. V6 must
+introduce strong user/organization authorization, audit and isolation before
+multi-user/network access. See [V5 full-phase acceptance](verification/V5-FULL-PHASE-GATE.md).
