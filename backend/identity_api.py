@@ -9,6 +9,14 @@ from .security_identity import current, require
 router = APIRouter()
 
 
+def _store(request: Request):
+    """Reject V6 account routes in unauthenticated legacy workspaces."""
+    store = request.app.state.identity
+    if store is None:
+        raise HTTPException(404, "Authentication is not configured.")
+    return store
+
+
 class Bootstrap(BaseModel):
     setup_token: str = Field(min_length=1,max_length=256)
     username: str = Field(min_length=3,max_length=64)
@@ -64,7 +72,7 @@ def state(request: Request):
 def bootstrap(request: Request, body: Bootstrap):
     if request.app.state.identity is None:
         raise HTTPException(404, "Authentication is not configured.")
-    return request.app.state.identity.bootstrap(
+    return _store(request).bootstrap(
         body.setup_token,body.username,body.password,body.organization)
 
 
@@ -72,7 +80,7 @@ def bootstrap(request: Request, body: Bootstrap):
 def login(request: Request, body: Credentials):
     if request.app.state.identity is None:
         raise HTTPException(404, "Authentication is not configured.")
-    return request.app.state.identity.login(body.username,body.password)
+    return _store(request).login(body.username,body.password)
 
 
 @router.get("/api/auth/me")
@@ -84,63 +92,63 @@ def me():
 
 @router.post("/api/auth/logout")
 def logout(request: Request):
-    request.app.state.identity.logout()
+    _store(request).logout()
     return {"revoked":True}
 
 
 @router.get("/api/auth/orgs")
 def orgs(request: Request):
-    return request.app.state.identity.user_orgs()
+    return _store(request).user_orgs()
 
 
 @router.post("/api/auth/orgs",status_code=201)
 def create_org(request: Request, body: Org):
-    return request.app.state.identity.create_org(body.name)
+    return _store(request).create_org(body.name)
 
 
 @router.post("/api/auth/switch")
 def switch_org(request: Request, body: Switch):
-    return request.app.state.identity.switch(body.org_id)
+    return _store(request).switch(body.org_id)
 
 
 @router.get("/api/auth/members")
 def members(request: Request):
-    return request.app.state.identity.members()
+    return _store(request).members()
 
 
 @router.post("/api/auth/members",status_code=201)
 def create_member(request: Request, body: User):
-    return request.app.state.identity.create_user(
+    return _store(request).create_user(
         body.username,body.password,body.role)
 
 
 @router.post("/api/auth/members/invite",status_code=201)
 def invite_member(request: Request, body: Invite):
-    return request.app.state.identity.invite_existing(body.username,body.role)
+    return _store(request).invite_existing(body.username,body.role)
 
 
 @router.patch("/api/auth/members/{user_id}")
 def update_member(request: Request, user_id: str, body: RoleChange):
-    return request.app.state.identity.change_member(user_id,body.role)
+    return _store(request).change_member(user_id,body.role)
 
 
 @router.delete("/api/auth/members/{user_id}")
 def remove_member(request: Request, user_id: str):
-    return request.app.state.identity.change_member(user_id,None)
+    return _store(request).change_member(user_id,None)
 
 
 @router.put("/api/auth/password")
 def change_password(request: Request, body: PasswordChange):
-    request.app.state.identity.change_password(body.current_password,body.new_password)
+    _store(request).change_password(body.current_password,body.new_password)
     return {"revoked_all_sessions":True}
 
 
 @router.get("/api/auth/audit")
 def audit(request: Request, limit: int = Query(100,ge=1,le=200)):
-    return request.app.state.identity.audit_events(limit)
+    return _store(request).audit_events(limit)
 
 
 @router.post("/api/auth/retention")
 def retention(request: Request, body: Retention):
     require("admin")
-    return request.app.state.identity.prune(body.days)
+    return _store(request).prune(body.days)
