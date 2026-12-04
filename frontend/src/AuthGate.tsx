@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {secureApi,sendJson,setAccessToken} from './auth_client';
+import {secureApi,sendJson,setAccessToken,setUnauthorizedHandler} from './auth_client';
 
 type Actor={id:string;username:string;organization_id:string;role:string};
 type Organization={id:string;name:string;role:string};
@@ -25,6 +25,17 @@ export function AuthGate({children}:{children:(role:string,orgId:string)=>React.
   const [newRole,setNewRole]=useState('viewer');
   const [newOrg,setNewOrg]=useState('');
   const [showAdmin,setShowAdmin]=useState(false);
+  const [currentPassword,setCurrentPassword]=useState('');
+  const [updatedPassword,setUpdatedPassword]=useState('');
+  const [inviteName,setInviteName]=useState('');
+  const [inviteRole,setInviteRole]=useState('viewer');
+  const [retentionDays,setRetentionDays]=useState(90);
+  useEffect(()=>{
+    setUnauthorizedHandler(()=>{
+      setActor(null);setMembers([]);setAudit([]);setShowAdmin(false);
+    });
+    return ()=>setUnauthorizedHandler(null);
+  },[]);
   useEffect(()=>{
     let mounted=true;
     void secureApi<{required:boolean;initialized:boolean}>('/auth/state')
@@ -111,6 +122,27 @@ export function AuthGate({children}:{children:(role:string,orgId:string)=>React.
       <button type="button" onClick={()=>void logout()}>Sign out</button>
     </section>
     {error&&<p role="alert" className="error">{error}</p>}
+    <section aria-label="Password and session controls" className="auth-password">
+      <form onSubmit={e=>{e.preventDefault();void submit(async()=>{
+        await secureApi('/auth/password',{
+          method:'PUT',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            current_password:currentPassword,new_password:updatedPassword})});
+        setCurrentPassword('');setUpdatedPassword('');
+        setAccessToken(null);setActor(null);setShowAdmin(false);
+      });}}>
+        <details>
+          <summary>Change password</summary>
+          <label>Current password<input type="password" autoComplete="current-password"
+            aria-label="Current account password" value={currentPassword}
+            onChange={e=>setCurrentPassword(e.target.value)} required/></label>
+          <label>New password<input type="password" minLength={12}
+            autoComplete="new-password" aria-label="New account password"
+            value={updatedPassword} onChange={e=>setUpdatedPassword(e.target.value)} required/></label>
+          <button disabled={busy}>Change password and sign out all sessions</button>
+        </details>
+      </form>
+    </section>
     {showAdmin&&admin&&<section className="auth-admin" aria-label="Organization administration">
       <h2>Organization administration</h2>
       <p>Only organization administrators can manage membership and audit activity.</p>
@@ -160,6 +192,32 @@ export function AuthGate({children}:{children:(role:string,orgId:string)=>React.
         <input aria-label="New organization name" value={newOrg}
           onChange={e=>setNewOrg(e.target.value)} required/>
         <button disabled={busy}>Create organization</button>
+      </form>
+      <form onSubmit={e=>{e.preventDefault();void submit(async()=>{
+        await secureApi('/auth/members/invite',sendJson({
+          username:inviteName,role:inviteRole}));
+        setInviteName('');await refreshAdmin();
+      });}}>
+        <h3>Add existing local account to this organization</h3>
+        <input aria-label="Existing account username" value={inviteName}
+          onChange={e=>setInviteName(e.target.value)} required/>
+        <select aria-label="Existing member role" value={inviteRole}
+          onChange={e=>setInviteRole(e.target.value)}>
+          {['viewer','editor','admin'].map(role=><option value={role} key={role}>{role}</option>)}
+        </select>
+        <button disabled={busy}>Add existing account</button>
+      </form>
+      <form onSubmit={e=>{e.preventDefault();void submit(async()=>{
+        await secureApi('/auth/retention',sendJson({days:retentionDays}));
+        await refreshAdmin();
+      });}}>
+        <h3>Audit retention</h3>
+        <p>Prune only this organization's audit records older than the selected days.</p>
+        <label>Retention days
+          <input aria-label="Audit retention days" type="number" min={7} max={365}
+            value={retentionDays} onChange={e=>setRetentionDays(Number(e.target.value))}/>
+        </label>
+        <button disabled={busy}>Apply audit retention</button>
       </form>
       <h3>Recent audit events</h3>
       <button onClick={()=>void submit(refreshAdmin)}>Refresh audit</button>
