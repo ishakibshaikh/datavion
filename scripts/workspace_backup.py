@@ -60,6 +60,11 @@ def _check_database(path: Path) -> None:
             ).fetchone()
             if table is None:
                 raise BackupError("Not a Datavion workspace snapshot.")
+            columns = {
+                row[1] for row in db.execute("PRAGMA table_info(projects)")
+            }
+            if not {"id", "name", "created", "analysis"}.issubset(columns):
+                raise BackupError("Incompatible Datavion project schema.")
     except sqlite3.DatabaseError as exc:
         raise BackupError("Workspace snapshot could not be validated.") from exc
 
