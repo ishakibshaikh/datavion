@@ -1,6 +1,14 @@
 # DV-301 — Evidence-to-source navigation and synthetic 10k-graph gate
 
-## Scope and acceptance (in progress)
+## Scope and acceptance — executable CI verified, owner review pending
+
+**Last executable SHA:** `bdfb0742da4c73a6526eb7e373f98c15209f40d3`.
+
+- [Application CI 47271141060](https://github.com/ishakibshaikh/datavion/actions/runs/47271141060) — **success**. **268 backend passed**, 94% backend statement coverage, one existing strict DV-401 expected failure; Chromium regressions (including new graph evidence navigation), live PostgreSQL/MySQL, MariaDB 11.4 schema dump, locked frontend build, Ruff and streamed-upload workload gates all passed.
+- [Security checks 47271141010](https://github.com/ishakibshaikh/datavion/actions/runs/47271141010) — **success** for repository hygiene, static security and Python/npm dependency audits.
+- A dedicated `pytest -q -s tests/test_graph_scale.py` GitHub Actions step recorded **36.9 ms graph neighborhood time** and **1.9 MiB peak transient Python allocation** for a synthetic 10,000-object, 19,998-edge graph, with the response restricted to 40 nodes / at most 200 edges and truthful omissions. These values represent **one Linux CI runner and one synthetic graph**, not a real-file end-to-end benchmark or production SLA.
+- Browser checks covered canonical foreign-key excerpt highlighting, definition-only navigation, retained-source and legacy no-span fallback, and selection reset. The code validates source document identity and Unicode code-point offsets rather than guessing substring positions.
+
 
 **Prerequisite:** [PR #20](https://github.com/ishakibshaikh/datavion/pull/20) merged into `develop` at `1896e6c04e18db83f0292a6bb2ae1516c948d7fc`. DV-301 remains open.
 
@@ -22,4 +30,4 @@ npm --prefix frontend run build
 python -m pytest -q tests/browser/test_e2e.py
 ```
 
-Complete Application CI, Security and existing live DB/browser workflows on the final executable SHA. Keep PR draft until checks and remediation are complete. Owner approval is required for merge; do not change `main` or deploy.
+Full Application CI, Security and existing live DB/browser checks passed on the executable SHA above. Verify mandatory checks on the final documentation-only HEAD, then request owner review. Owner approval is required for merge; do not change `main` or deploy.

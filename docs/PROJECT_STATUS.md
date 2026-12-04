@@ -5,7 +5,7 @@
 - **Verified merged baseline:** [PR #20](https://github.com/ishakibshaikh/datavion/pull/20) merged to `develop` at `1896e6c04e18db83f0292a6bb2ae1516c948d7fc`. First evidence-backed graph neighborhood is accepted; full DV-301 is not.
 - **Current branch:** `feature/dv-301-evidence-source-navigation`; add edge-to-source inspection with strict document/offset validation, code-point correct highlighting, fallbacks for legacy/catalog-only sources, keyboard navigation and highlight reset.
 - **Scale gate:** synthetic 10,000 objects and 19,998 edges, bounded response, reproducible benchmarked time/memory. No customer data or live servers used for this synthetic graph.
-- **Verification:** browser/API/scale regressions and [acceptance record](verification/DV-301-SOURCE.md) added; full CI results pending. No automatic merge, release or shared deployment.
+- **Verification:** [Application CI 47271141060](https://github.com/ishakibshaikh/datavion/actions/runs/47271141060) and [Security 47271141010](https://github.com/ishakibshaikh/datavion/actions/runs/47271141010) both passed on executable SHA `bdfb0742da4c73a6526eb7e373f98c15209f40d3` (268 backend passed, 94% coverage, strict DV-401 xfail; browser/live PG/MySQL/MariaDB/build/lint/streaming/security all green). Synthetic 10k-object/19,998-edge graph completed in **36.9 ms, 1.9 MiB peak transient allocations** on one CI runner. [Acceptance record](verification/DV-301-SOURCE.md). Final documentation HEAD checks still required. No automatic merge, release or shared deployment.
 - **Remaining DV-301:** spatial graph/zoom/pan, richer search and source browsing, larger real schema benchmarks. DV-302/303/401 depend on further graph acceptance.
 
 
