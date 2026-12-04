@@ -69,6 +69,8 @@ class Configuration:
     archive_tool: Path | None = None
     archive_sandbox: Path | None = None
     postgres_destinations: dict[str, str] = field(default_factory=dict)
+    auth_required: bool = False
+    bootstrap_token: str = field(default="",repr=False)
     frontend_directory: Path = ROOT / "frontend" / "dist"
     airline_sample: Path = ROOT / "samples" / "airline.sql"
 
@@ -76,8 +78,16 @@ class Configuration:
     def from_environment(cls):
         return cls(
             data_directory=Path(os.getenv("DATAVION_DATA", str(ROOT / "data"))),
+            auth_required=_auth_flag(os.getenv("DATAVION_AUTH_REQUIRED", "0")),
+            bootstrap_token=os.getenv("DATAVION_BOOTSTRAP_TOKEN", ""),
             limits=load_limits(),
             archive_tool=archive_executable(os.getenv("DATAVION_PG_RESTORE", "")),
             archive_sandbox=archive_sandbox_executable(os.getenv("DATAVION_BWRAP", "")),
             postgres_destinations=pg_destinations(os.getenv("DATAVION_PG_DESTINATIONS", "")),
         )
+
+
+def _auth_flag(value: str) -> bool:
+    if value not in {"0","1"}:
+        raise RuntimeError("DATAVION_AUTH_REQUIRED must be 0 or 1.")
+    return value == "1"
