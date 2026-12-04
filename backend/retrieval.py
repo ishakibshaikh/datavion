@@ -13,7 +13,13 @@ def select_objects(analysis: AnalysisResult, question: str, limits: Limits) -> l
         source = obj["sql"].lower()
         return sum(5 if word in obj["name"] else int(word in source) for word in words)
 
-    return sorted(analysis["objects"], key=score, reverse=True)[:limits.evidence_count]
+    # Never surface zero-relevance schema objects as supporting evidence.
+    # Sorting is stable: objects with equal positive scores retain source order.
+    ranked = sorted(
+        ((score(obj), obj) for obj in analysis["objects"]),
+        key=lambda candidate: candidate[0], reverse=True,
+    )
+    return [obj for value, obj in ranked if value > 0][:limits.evidence_count]
 
 
 def local_evidence(selected: list[DatabaseObject], limits: Limits) -> list[Evidence]:
