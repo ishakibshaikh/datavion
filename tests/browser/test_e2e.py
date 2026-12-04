@@ -554,6 +554,7 @@ def test_v4_offline_hybrid_scored_evidence_and_source_navigation(page):
     expect(results.get_by_role("heading", name="Local evidence search")).to_be_visible()
     expect(results.get_by_role("heading", name="Evidence ranking")).to_be_visible()
     expect(results).to_contain_text("bookings.flight_manifest")
+    results.locator("details").first.locator("summary").click()
     results.get_by_role("button", name="Inspect source object").first.click()
     expect(page.get_by_label("Source definition")).to_contain_text("CREATE")
 
@@ -581,6 +582,6 @@ def test_v4_browser_shows_cited_extracts_and_rejects_invented_ai_answer(page):
     page.get_by_role("button", name="Analyze question").click()
     panel=page.get_by_label("AI evidence and citations")
     expect(panel.get_by_role("heading", name="Validated source excerpts",exact=False)).to_be_visible()
-    expect(panel.get_by_text(quote,exact=False)).to_be_visible()
+    expect(panel.locator("blockquote")).to_have_text(quote)
     panel.get_by_role("button", name="Inspect cited object").click()
     expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE")
