@@ -1,3 +1,4 @@
+import {authenticatedFetch} from './auth_client';
 import React, {useEffect, useRef, useState} from 'react';
 
 type SearchHit = {id: string; label: string; kind: string};
@@ -38,7 +39,7 @@ export function GraphSearch({projectId, onSelect}: {
     try {
       const url = '/api/projects/' + encodeURIComponent(projectId) +
         '/graph-search?q=' + encodeURIComponent(term) + '&limit=20';
-      const response = await fetch(url, {signal: pending.signal});
+      const response = await authenticatedFetch(url, {signal: pending.signal});
       if (!response.ok) throw new Error('Could not search project objects.');
       const payload = await response.json() as SearchResult;
       if (!pending.signal.aborted && payload.project_id === projectId) setResult(payload);
