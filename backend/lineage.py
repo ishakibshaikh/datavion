@@ -8,6 +8,7 @@ import json
 
 from .errors import ObjectNotFound
 from .lineage_projection import direct_view_projections
+from .lineage_join import qualified_view_projections
 
 
 def _provenance(raw: object) -> dict | None:
@@ -104,6 +105,7 @@ def lineage_view(project: dict, center: str, limit: int = 50) -> dict:
                 edge.get("source") == obj["id"] and edge.get("target") == center
                 and edge.get("type") == "read" for edge in project["edges"]):
             projections.extend(direct_view_projections(project, obj, inventory))
+            projections.extend(qualified_view_projections(project, obj, inventory))
     projections = [item for item in projections
                    if item["source"] == center or item["target"] == center]
     projections.sort(key=lambda item: (
@@ -118,6 +120,8 @@ def lineage_view(project: dict, center: str, limit: int = 50) -> dict:
         "omitted_column_relationships": max(0, len(pairs)-limit),
         "unresolved_foreign_key_candidates": unresolved_fk,
         "limit": limit,
-        "dataflow_status": "direct_projection_only" if projections else "not_derived",
-        "notice": "Only literal direct columns in supported single-source PostgreSQL views can establish limited projection lineage. Foreign keys are not dataflow. Expressions, joins, CTEs, wildcards and dynamic SQL remain unknown.",
+        "dataflow_status": ("bounded_projection_or_expression" if any(
+            item["lineage_level"] != "direct_projection" for item in projections)
+            else "direct_projection_only" if projections else "not_derived"),
+        "notice": "Only source-verified PostgreSQL direct selections, strictly scoped two-table joins and bounded single-column arithmetic dependencies are modeled. Foreign keys are not dataflow. Other SQL expressions, CTEs, wildcards and dynamic SQL remain unknown.",
     }
