@@ -7,6 +7,7 @@ import hashlib
 import json
 
 from .errors import ObjectNotFound
+from .lineage_projection import direct_view_projections
 
 
 def _provenance(raw: object) -> dict | None:
@@ -97,14 +98,26 @@ def lineage_view(project: dict, center: str, limit: int = 50) -> dict:
                     "evidence": proof,
                 })
     pairs.sort(key=lambda x: (x["source"], x["source_column"], x["target"], x["target_column"]))
+    projections = []
+    for obj in project["objects"]:
+        if obj["id"] == center or any(
+                edge.get("source") == obj["id"] and edge.get("target") == center
+                and edge.get("type") == "read" for edge in project["edges"]):
+            projections.extend(direct_view_projections(project, obj, inventory))
+    projections = [item for item in projections
+                   if item["source"] == center or item["target"] == center]
+    projections.sort(key=lambda item: (
+        item["source"], item["output_column"], item["target"], item["source_column"]))
     return {
         "version": 1, "project_id": project["id"], "center": center,
         "object_dependencies": raw_links[:limit],
         "column_relationships": pairs[:limit],
+        "direct_column_projections": projections[:limit],
+        "omitted_direct_column_projections": max(0, len(projections)-limit),
         "omitted_object_dependencies": max(0, len(raw_links)-limit),
         "omitted_column_relationships": max(0, len(pairs)-limit),
         "unresolved_foreign_key_candidates": unresolved_fk,
         "limit": limit,
-        "dataflow_status": "not_derived",
-        "notice": "Object references and foreign-key column relationships are not proof of dataflow or transformations. View/SELECT column lineage and dynamic SQL remain unknown.",
+        "dataflow_status": "direct_projection_only" if projections else "not_derived",
+        "notice": "Only literal direct columns in supported single-source PostgreSQL views can establish limited projection lineage. Foreign keys are not dataflow. Expressions, joins, CTEs, wildcards and dynamic SQL remain unknown.",
     }

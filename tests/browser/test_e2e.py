@@ -398,7 +398,7 @@ def test_canonical_lineage_separates_foreign_keys_from_column_dataflow(page):
     expect(page.get_by_label("Source definition")).to_contain_text("REFERENCES public.customers")
 
 
-def test_canonical_lineage_does_not_invent_view_column_transformations(page):
+def test_canonical_direct_view_projection_is_visible_with_source_evidence(page):
     page.goto("/")
     page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
     page.get_by_label("Database file").set_input_files({
@@ -412,4 +412,30 @@ def test_canonical_lineage_does_not_invent_view_column_transformations(page):
     lineage = page.get_by_label("Evidence lineage")
     expect(lineage).to_contain_text("public.accounts")
     expect(lineage).to_contain_text("No evidence-backed foreign-key column pairs")
+    expect(lineage).to_contain_text("Column lineage: verified direct projections only")
+    expect(lineage).to_contain_text("public.account_view.id")
+    expect(lineage).to_contain_text("Direct single-source projection")
+    lineage.get_by_role("button", name="Inspect view definition").click()
+    expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
+    expect(page.get_by_label("Source definition")).to_contain_text("SELECT id FROM public.accounts")
+
+
+
+def test_canonical_join_view_has_no_proven_direct_column_projections(page):
+    page.goto("/")
+    page.get_by_role("combobox", name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name": "join-lineage.sql", "mimeType": "text/plain",
+        "buffer": (
+            b"CREATE TABLE public.accounts(id integer);\n"
+            b"CREATE TABLE public.activity(account_id integer);\n"
+            b"CREATE VIEW public.joined AS SELECT a.id FROM public.accounts a "
+            b"JOIN public.activity b ON a.id=b.account_id;"
+        ),
+    })
+    expect(page.get_by_role("heading", name="join-lineage.sql", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Lineage").click()
+    page.get_by_role("button", name="view public.joined", exact=True).click()
+    lineage = page.get_by_label("Evidence lineage")
+    expect(lineage).to_contain_text("No verified direct view column projections")
     expect(lineage).to_contain_text("Column dataflow: not derived")

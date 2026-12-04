@@ -3,9 +3,10 @@ import React,{useEffect,useState} from 'react';
 type Proof={level:string;span?:{document_id:string;start_offset:number;end_offset:number;start_line?:number};catalog?:string;attribute?:string;excerpt?:string}|null;
 type ObjectLink={id:string;source:string;target:string;type:string;lineage_level:string;excerpt:string;evidence:Proof};
 type ColumnLink={source:string;source_column:string;target:string;target_column:string;relation:string;lineage_level:string;evidence:Proof};
+type Projection={source:string;output_column:string;target:string;source_column:string;lineage_level:string;relation:string;evidence:Proof};
 type Lineage={
   version:number;project_id:string;center:string;object_dependencies:ObjectLink[];
-  column_relationships:ColumnLink[];omitted_object_dependencies:number;
+  column_relationships:ColumnLink[];direct_column_projections:Projection[];omitted_direct_column_projections:number;omitted_object_dependencies:number;
   omitted_column_relationships:number;unresolved_foreign_key_candidates:number;
   dataflow_status:string;notice:string;
 };
@@ -47,7 +48,9 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
     <section className="hero">
       <h2>Evidence-backed lineage — {display(selected)}</h2>
       <p>{result.notice}</p>
-      <p><strong>Column dataflow: not derived.</strong> Do not interpret foreign-key references as transformations.</p>
+      <p><strong>{result.dataflow_status==='direct_projection_only'
+        ? 'Column lineage: verified direct projections only.'
+        : 'Column dataflow: not derived.'}</strong> Do not interpret foreign-key references as transformations.</p>
     </section>
     <section><h2>Recorded object dependencies ({result.object_dependencies.length})</h2>
       {result.object_dependencies.length===0 && <p>No resolved object dependencies for this object.</p>}
@@ -60,6 +63,19 @@ export function LineageView({projectId,selected,labels,onInspect,onSelect}:{
       </div>)}
       {result.omitted_object_dependencies>0 &&
         <p role="status">{result.omitted_object_dependencies} object relationships omitted.</p>}
+    </section>
+    <section><h2>Direct view column projections ({result.direct_column_projections?.length??0})</h2>
+      {!result.direct_column_projections?.length &&
+        <p>No verified direct view column projections for this object. Complex transformations remain unknown.</p>}
+      {result.direct_column_projections?.map((item,index)=><div className="lineage-entry"
+        key={item.source+item.output_column+item.target+item.source_column+index}>
+        <p><strong>{display(item.source)}.{item.output_column}</strong> ←
+          {' '}{display(item.target)}.{item.source_column}</p>
+        <small>Direct single-source projection · {source(item.evidence)}</small>
+        <button type="button" onClick={()=>onInspect(item.source)}>Inspect view definition</button>
+      </div>)}
+      {result.omitted_direct_column_projections>0 &&
+        <p role="status">{result.omitted_direct_column_projections} direct projections omitted.</p>}
     </section>
     <section><h2>Foreign-key column relationships ({result.column_relationships.length})</h2>
       {result.column_relationships.length===0 &&
