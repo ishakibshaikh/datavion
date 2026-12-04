@@ -95,7 +95,9 @@ def test_v5_explainable_impact_and_no_execution_hypothesis():
     assert result["scenario_only"] is True
     assert result["executed"] is False and result["persisted"] is False
     assert result["object_impact"]["total_dependents"] >= 3
-    assert "confirmed runtime failures" not in str(result)
+    assert "not confirmed runtime failures" in result["object_impact"]["notice"]
+    assert all(row["certainty"] == "review_required_not_confirmed_breakage"
+               for row in result["object_impact"]["dependents"])
     assert impact_paths(project, customer, 1)["omitted_dependents"] >= 2
 
 
