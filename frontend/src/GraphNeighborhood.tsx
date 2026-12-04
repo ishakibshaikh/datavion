@@ -1,12 +1,23 @@
 import React, {useEffect, useState} from 'react';
 
-type GraphNode = {id: string; label: string; kind: string; evidence?: {span?: {
-  start_line: number; start_column: number; end_line: number; end_column: number;
-}} | null};
+type SourceSpan = {start_line: number; start_column: number; end_line: number; end_column: number};
+type SourceEvidence = {level?: string; span?: SourceSpan};
+type GraphNode = {id: string; label: string; kind: string; evidence?: SourceEvidence | null};
 type GraphEdge = {id: string; source: string; target: string; type: string;
-  evidence: string; source_evidence?: unknown};
+  evidence: string; source_evidence?: SourceEvidence | SourceEvidence[] | null};
 type Graph = {version: number; project_id: string; center: string; nodes: GraphNode[];
   edges: GraphEdge[]; omitted_nodes: number; omitted_edges: number; limit: number};
+
+function sourceLocation(evidence: SourceEvidence | SourceEvidence[] | null | undefined): string | null {
+  const candidates = Array.isArray(evidence) ? evidence : evidence ? [evidence] : [];
+  const span = candidates.find(item => item && item.span &&
+    Number.isSafeInteger(item.span.start_line) && item.span.start_line > 0 &&
+    Number.isSafeInteger(item.span.end_line) && item.span.end_line >= item.span.start_line)?.span;
+  if (!span) return null;
+  return span.start_line === span.end_line
+    ? 'Source line ' + span.start_line
+    : 'Source lines ' + span.start_line + '–' + span.end_line;
+}
 
 export function GraphNeighborhood({projectId, selected, onSelect}: {
   projectId: string; selected: string; onSelect: (id: string) => void;
@@ -50,8 +61,8 @@ export function GraphNeighborhood({projectId, selected, onSelect}: {
       <small>{edge.type}</small>
       <details><summary>Relationship evidence</summary>
         {edge.evidence && <p>{edge.evidence}</p>}
-        {edge.source_evidence
-          ? <p>Source evidence is recorded for this relationship.</p>
+        {sourceLocation(edge.source_evidence)
+          ? <p>{sourceLocation(edge.source_evidence)}</p>
           : <p>Source position is unavailable for this relationship.</p>}
       </details>
     </li>;
@@ -68,8 +79,8 @@ export function GraphNeighborhood({projectId, selected, onSelect}: {
         <small>Selected object</small>
         <strong>{labels.get(selected) ?? selected}</strong>
         <small>{graph.nodes.find(n => n.id === selected)?.kind ?? 'object'}</small>
-        {graph.nodes.find(n => n.id === selected)?.evidence?.span
-          ? <p>Definition starts at line {graph.nodes.find(n => n.id === selected)?.evidence?.span?.start_line}</p>
+        {sourceLocation(graph.nodes.find(n => n.id === selected)?.evidence)
+          ? <p>{sourceLocation(graph.nodes.find(n => n.id === selected)?.evidence)}</p>
           : <p>Source position unavailable.</p>}
       </div>
       <div><h3>This object depends on ({outgoing.length})</h3>
