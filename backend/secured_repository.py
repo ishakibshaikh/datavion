@@ -1,0 +1,47 @@
+"""V6 project authorization wrapper around unchanged legacy repository.
+
+All callers (including analysis, diffs, exports and provider retrieval) enter
+through ProjectService; this wrapper checks every project ID at storage access.
+"""
+from .security_identity import IdentityStore, require
+from .repository import ProjectRepository
+from .errors import ProjectNotFound
+
+
+class SecuredProjectRepository:
+    def __init__(self, underlying: ProjectRepository, identity: IdentityStore):
+        self.underlying = underlying
+        self.identity = identity
+
+    def create(self, name, analysis):
+        require("editor")
+        result = self.underlying.create(name, analysis)
+        try:
+            self.identity.assign_project(result["id"])
+        except Exception:
+            self.underlying.delete(result["id"])
+            raise
+        return result
+
+    def get(self, key):
+        self.identity.assert_project(key)
+        return self.underlying.get(key)
+
+    def list(self):
+        scoped = self.identity.list_project_ids()
+        return [item for item in self.underlying.list() if item["id"] in scoped]
+
+    def delete(self, key):
+        require("admin")
+        self.identity.assert_project(key)
+        self.underlying.delete(key)
+        self.identity.delete_project(key)
+
+    def list_reviews(self, key):
+        self.identity.assert_project(key)
+        return self.underlying.list_reviews(key)
+
+    def set_review(self, key, kind, candidate_id, state, meaning):
+        require("editor")
+        self.identity.assert_project(key)
+        return self.underlying.set_review(key, kind, candidate_id, state, meaning)
