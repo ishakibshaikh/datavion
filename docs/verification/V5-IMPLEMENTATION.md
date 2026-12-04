@@ -30,7 +30,11 @@ React `ChangeIntelligence.tsx` provides accessible baseline selection, human-rea
 - `tests/test_v5_scale.py`: synthetic 10,000-object / 9,999-edge snapshot comparison, transitive impact and health generation, each under 12 seconds with less than 128 MiB combined peak traced allocation. This is not a production customer dataset guarantee.
 - `tests/browser/test_e2e.py`: full two-snapshot UI journey, impact preview, modernization decision, Markdown download and project restart.
 - The complete existing V1–V4 backend/Chromium regressions, frontend TypeScript build, Python quality, security audit, hygiene and **live PostgreSQL 16/MySQL 8.4/MariaDB 11.4 compatibility jobs** must succeed on the exact final phase HEAD.
-- **Measured final phase results:** pending final green CI. Do not fill this heading with earlier unverified or superseded runs. Include test totals, code coverage, benchmark timing/peak and 10/10 check conclusions only from verified GitHub logs.
+- **Verified V5 executable CI results (SHA `dddc1ef8a964ca2f704d442d1e5ef837ce479053`):** All ten required checks passed: Backend tests, Browser tests, Frontend build, Python quality, PostgreSQL live catalog, MySQL live catalog, MariaDB 11.4 schema-only dump, Dependency audit, Repository hygiene and Static security. The backend suite completed **339 tests successfully, with 93% statement coverage**; the Chromium suite completed **41 tests successfully**. The only reported test warning was pre-existing/nonblocking.
+
+**Synthetic measured budgets:** For 10,000 objects and 9,999 recorded edges, comparison took **666.1 ms**, shortest-path transitive impact **133.6 ms**, health candidate inventory **251.3 ms**; combined traced peak was **6.5 MiB**. All passed the independent 12-second time ceilings and 128-MiB combined peak gate. Existing graph benchmark (10,000 objects / 19,998 edges) measured **36.8 ms, 1.9 MiB**; V4 hybrid ranking 10,000 objects **3,468.6 ms, 4.6 MiB**; V3 bounded lineage **323.8 ms, 6.8 MiB**, all passing their existing budgets. These are GitHub-hosted synthetic fixtures, not customer-database load validation.
+
+**Final merge condition:** The last documentation-only branch tip will trigger GitHub Actions again. Confirm **all ten checks successful on that final exact SHA** before marking PR #31 ready and merging to `develop`. The executed Windows runtime remains unverified; the PowerShell commands below are a manual smoke recipe, not a certification.
 
 ## Windows local reproducer (PowerShell)
 
