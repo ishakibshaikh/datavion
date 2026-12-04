@@ -56,6 +56,26 @@ def graph_neighborhood(project: dict, center: str, limit: int = 40) -> dict:
             "source_evidence": edge.get("source_evidence"),
         }
 
+    # Preserve unresolved parser facts separately. Never draw unverified
+    # links to an object with only a similar name.
+    unresolved = []
+    for reference in project.get("references", []):
+        if reference.get("source") != center or reference.get("resolution") == "resolved":
+            continue
+        parts = reference.get("name")
+        if not isinstance(parts, list):
+            parts = []
+        name = ".".join(part.get("display", part.get("value", ""))
+                        for part in parts if isinstance(part, dict))[:200]
+        proof = reference.get("evidence")
+        unresolved.append({
+            "type": reference.get("type", "unknown"),
+            "name": name,
+            "resolution": reference.get("resolution", "unresolved"),
+            "source_evidence": proof if isinstance(proof, dict) else None,
+        })
+    unresolved.sort(key=lambda item: (item["name"], item["type"], item["resolution"]))
+
     return {
         "version": 1,
         "project_id": project["id"],
@@ -63,6 +83,8 @@ def graph_neighborhood(project: dict, center: str, limit: int = 40) -> dict:
         "nodes": [node(inventory[key]) for key in [center, *neighbors[:limit - 1]]],
         "edges": [link(position, edge) for position, edge in visible],
         "limit": limit,
+        "unresolved_references": unresolved[:20],
+        "omitted_unresolved_references": max(0, len(unresolved) - 20),
         "omitted_nodes": len(neighbors) - (len(included) - 1),
         "omitted_edges": len(selected) - len(visible) + sum(
             1 for _, edge in incident
