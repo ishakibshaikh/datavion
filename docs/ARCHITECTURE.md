@@ -94,7 +94,7 @@ tenant-auth layer is introduced:
 | `change_scenarios.py` | In-memory drop-object/drop-column/add-column/change-type previews; validates project-local object and column identities. Stable BFS shortest transitive recorded-edge paths and limited V3 verified FK/view-column relationship evidence. No DDL, rows, database mutation, new migrations or automatic execution. |
 | `modernization.py` | Deterministic unreviewed metadata-derived candidates: unrecorded PK, unresolved references, partial parser coverage, legacy inventory uncertainty and strong recorded graph coupling. No runtime or compliance inferences. |
 | `repository.py` + `services.py` | Reuse project-scoped SQLite `knowledge_reviews` storage, including lifecycle deletion and restart survival, for `modernization` review kind. All queries derive from explicitly selected stored projects. |
-| `change_reports.py` | Bounded structured JSON and escaped Markdown, with no raw SQL body exposure or executable migration script. |
+| `change_reports.py` | Bounded structured JSON and escaped Markdown, including optional validated current what-if scenario with source-traced impact paths, without raw SQL body exposure or executable migration script. |
 | `ChangeIntelligence.tsx` | Baseline/target comparison, what-if, path evidence, reviewed recommendations and local download; project-keyed component, stale-request guards and accessible error/empty states. |
 
 **Certainty:** Structural metadata differences are recorded inventory changes,
