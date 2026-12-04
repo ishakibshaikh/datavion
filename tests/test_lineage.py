@@ -46,7 +46,11 @@ CREATE VIEW public.account_activity AS
     view = next(obj for obj in project["objects"] if obj["kind"] == "view")
     result = lineage_view(project, view["id"])
     assert result["column_relationships"] == []
-    assert result["dataflow_status"] == "not_derived"
+    assert result["dataflow_status"] == "bounded_projection_or_expression"
+    assert len(result["direct_column_projections"]) == 1
+    row = result["direct_column_projections"][0]
+    assert row["lineage_level"] == "join_direct_projection"
+    assert row["source_column"] == "id"
     assert any(x["type"] == "read" for x in result["object_dependencies"])
 
 
@@ -135,8 +139,6 @@ CREATE VIEW public.account_export AS SELECT id AS account_id, status FROM public
 
 def test_views_with_joins_expressions_literals_wildcards_or_filters_do_not_invent_flow():
     examples = [
-        "SELECT a.id FROM public.a a JOIN public.b b ON a.id=b.id",
-        "SELECT id + 1 AS value FROM public.a",
         "SELECT 'id' AS value FROM public.a",
         "SELECT * FROM public.a",
         "SELECT id FROM public.a WHERE id > 1",
@@ -195,3 +197,64 @@ def test_direct_projection_endpoint_never_returns_unrelated_project_objects(clie
     assert all(item["source"] == v["id"] for item in result["direct_column_projections"])
     assert not {item["target"] for item in result["direct_column_projections"]} & {
         o["id"] for o in second["objects"]}
+
+
+def test_join_and_expression_lineage_is_bounded_provenance_backed_and_deterministic():
+    sql="""CREATE TABLE public.accounts(id integer, amount integer);
+CREATE TABLE public.transactions(account_id integer, total integer);
+CREATE VIEW public.transaction_summary AS SELECT a.id AS account_id,
+ t.total AS amount, t.total + 1 AS adjusted
+ FROM public.accounts a JOIN public.transactions t ON a.id = t.account_id;
+"""
+    project=parse_canonical(sql,"postgresql",Limits())
+    project["id"]="fixture"
+    view=next(o for o in project["objects"] if o["kind"]=="view")
+    response=lineage_view(project,view["id"])
+    items=response["direct_column_projections"]
+    assert response["dataflow_status"]=="bounded_projection_or_expression"
+    assert [(x["output_column"],x["source_column"],x["lineage_level"]) for x in items]==[
+        ("account_id","id","join_direct_projection"),
+        ("adjusted","total","expression_dependency"),
+        ("amount","total","join_direct_projection")]
+    assert all(x["evidence"]["span"]["document_id"]==view["evidence"]["span"]["document_id"] for x in items)
+    for item in items:
+        span=item["evidence"]["span"]
+        assert sql[span["start_offset"]:span["end_offset"]]==item["evidence"]["excerpt"]
+    assert lineage_view(project,view["id"])==response
+    short=lineage_view(project,view["id"],1)
+    assert len(short["direct_column_projections"])==1
+    assert short["omitted_direct_column_projections"]==2
+
+
+def test_strict_expression_subsets_and_unsupported_negative_cases():
+    cases={
+        "SELECT id + 1 AS next_id FROM public.a":("next_id","id","expression_dependency"),
+        "SELECT a.id AS id FROM public.a a JOIN public.b b ON a.id=b.id":
+            ("id","id","join_direct_projection"),
+    }
+    for query,expected in cases.items():
+        project=parse_canonical(
+            "CREATE TABLE public.a(id integer);CREATE TABLE public.b(id integer);"
+            f"CREATE VIEW public.v AS {query};","postgresql",Limits())
+        project["id"]="scope"
+        view=next(o for o in project["objects"] if o["kind"]=="view")
+        items=lineage_view(project,view["id"])["direct_column_projections"]
+        assert [(x["output_column"],x["source_column"],x["lineage_level"]) for x in items]==[expected],query
+
+    unsupported=(
+        "SELECT a.id FROM public.a a JOIN public.b b ON a.id=b.id WHERE b.id>0",
+        "SELECT a.id FROM public.a a LEFT JOIN public.b b ON a.id=b.id",
+        "SELECT a.id FROM public.a a JOIN public.b b ON a.id=b.missing",
+        "SELECT a.id + b.id AS sum_id FROM public.a a JOIN public.b b ON a.id=b.id",
+        "SELECT id + 'secret' AS unsafe FROM public.a",
+        "SELECT COALESCE(id, 0) AS value FROM public.a",
+        "SELECT id + 1 AS bad FROM public.a WHERE id>1",
+        "SELECT a.id FROM public.a a JOIN public.b b ON a.id=b.id JOIN public.c c ON c.id=a.id",
+    )
+    for query in unsupported:
+        project=parse_canonical("CREATE TABLE public.a(id integer);"
+            "CREATE TABLE public.b(id integer);CREATE TABLE public.c(id integer);"
+            f"CREATE VIEW public.v AS {query};","postgresql",Limits())
+        project["id"]="scope"
+        view=next(o for o in project["objects"] if o["kind"]=="view")
+        assert lineage_view(project,view["id"])["direct_column_projections"]==[],query
