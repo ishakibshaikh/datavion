@@ -1,4 +1,4 @@
-# Datavion — local database intelligence workspace (V3.0 candidate)
+# Datavion — local database intelligence workspace (V4.0 candidate)
 
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. No authentication; bind only to localhost. Do not deploy publicly.
 
@@ -46,6 +46,33 @@ Explorer, and open Dependencies, Knowledge catalog or Lineage. Always review
 diagnostics and omitted-result counts before relying on analysis. See the
 [phase verification gate](docs/verification/V3-FULL-PHASE-GATE.md).
 
+## V4.0 development: evidence-gated Ask Datavion
+
+The **Ask Datavion** interface combines project-scoped exact-token retrieval and
+deterministic local signed subword-feature vector reranking. Results expose
+lexical/vector scores. **These are not neural semantic embeddings**; the vector
+features improve ordering among exact-token supported candidates and never
+invent results solely from near matches. A nonsense or unsupported query
+returns **Insufficient evidence** without an AI provider call.
+
+Without AI consent, Ask shows matching schema evidence and requires no keys,
+cloud calls or cost. With explicit opt-in and an Anthropic/OpenAI provider key,
+only a bounded filtered, redacted question/evidence bundle leaves the local
+service. A successful provider reply must be strict JSON with **verbatim
+source extracts and exact citations** to that particular outbound evidence;
+unvalidated prose, fabricated source names, incorrect quoted snippets and
+unsupported assertions are *not shown*. The interface provides source
+inspection and citation IDs. **Extractive citation verification proves only
+that a passage appeared in the filtered source, not that a model-derived
+business interpretation is correct.** The service will abstain rather than
+invent a natural-language explanation unsupported by the source.
+
+For full verification, synthetic offline evaluation and supported SQL
+limitations see [V4 acceptance](docs/verification/V4-FULL-PHASE-GATE.md) and
+[V4 implementation](docs/verification/V4-IMPLEMENTATION.md). Run
+`python -m scripts.v4_offline_eval` to reproduce local retrieval/citation
+evaluations without a provider.
+
 ## Your actual airline database
 Prefer schema-only export: `pg_dump -U postgres -d demo --schema-only --no-owner --no-privileges -f airline_schema.sql` (run from PostgreSQL bin directory or add it to PATH). Upload this file. Alternatively import demo-20250901-3m.sql.gz directly (not tested against that actual file; large dumps may take time). Or connect to localhost, database demo, schema bookings, using a dedicated read-only account. Live extraction queries catalog metadata, not table rows; only selected schema is captured. Password is not stored. The default connector is loopback-only. Additional destinations require administrator pinning and certificate verification.
 
@@ -58,7 +85,7 @@ Before starting uvicorn, set environment variables in same PowerShell:
 $env:ANTHROPIC_API_KEY='your-key'
 $env:ANTHROPIC_MODEL='your-account-enabled-model-id'
 ```
-Or use OPENAI_API_KEY and OPENAI_MODEL instead. If both are set Anthropic takes priority. Restart server. In Ask Datavion explicitly check the consent checkbox. Up to eight filtered schema excerpts (up to 6,000 characters each) and your question are sent to the provider; API fees apply. No row data intentionally retrieved. Model answers are unverified. No tools or SQL execution available to model. Without AI, only local lexical evidence search works.
+Or use OPENAI_API_KEY and OPENAI_MODEL instead. If both are set Anthropic takes priority. Restart server. In Ask Datavion explicitly check the consent checkbox. Up to eight filtered schema excerpts (up to 6,000 characters each) and your question are sent to the provider; API fees apply. No row data intentionally retrieved. Provider answers must be exact schema excerpts with citations; interpretation is not independently verified. Unsupported provider responses safely abstain. No tools or SQL execution available to model. Without AI, only local lexical evidence search works.
 
 ## Tests
 Run `.\.venv\Scripts\python.exe -m pytest -q` from the repository root. Use the synthetic airline fixture and keep paid AI disabled for baseline checks. For regression, browser, and coverage commands, see the [testing strategy](docs/TESTING_STRATEGY.md). See the [development guide](docs/DEVELOPMENT_GUIDE.md) for the verification checklist and the [DV-101 verification record](docs/verification/DV-101.md) for executed commands, results, and Windows CMD reproduction.
@@ -74,4 +101,4 @@ Select PostgreSQL or MySQL when importing SQL or SQL.GZ to enable [canonical met
 Backend: `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload`. Frontend separate terminal: `cd frontend; npm run dev` (Vite proxies API). Build for single-port use.
 
 ## Production gaps
-Authentication, tenant isolation, enterprise secrets management, per-user quotas, background jobs, full SQL dialect/AST parsing, robust identifier handling, dynamic SQL and full transformation/ETL column lineage, vector retrieval, evaluation, dependency pinning/security scans, backup/restore, observability and load testing are pending. Graph and bounded view/foreign-key lineage are available in documented subsets; business rules and workflow steps are reviewable candidates, not automatically verified facts. SQL definitions are stored locally in plaintext. Do not infer complete business logic from metadata alone.
+Authentication, tenant isolation, enterprise secrets management, per-user quotas, background jobs, full SQL dialect/AST parsing, robust identifier handling, dynamic SQL and full transformation/ETL column lineage, neural semantic retrieval, unrestricted interpretation, dependency pinning/security scans, backup/restore, observability and load testing are pending. Graph and bounded view/foreign-key lineage are available in documented subsets; business rules and workflow steps are reviewable candidates, not automatically verified facts. SQL definitions are stored locally in plaintext. Do not infer complete business logic from metadata alone.
