@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from backend.config import Limits
 from backend.grounding import validate_claims
+from backend.graph_retrieval import graph_neighbors
 from backend.hybrid import hybrid_rank
 
 
@@ -97,6 +98,30 @@ def validate_security_cases() -> dict:
             "invalid_total": len(rejected)}
 
 
+def graph_rag_experiment() -> dict:
+    """One labeled reference-discovery case. Measure, do NOT auto-enable."""
+    project=fixture_project()
+    project["edges"]=[
+        {"source":"shop.customer_orders","target":"shop.order_lines",
+         "type":"read","source_evidence":[{"span":{"document_id":"synthetic-fixture"}}]},
+        {"source":"shop.customer_orders","target":"ops.stock_events",
+         "type":"read","source_evidence":None},
+    ]
+    seeds=[hit["id"] for hit in hybrid_rank(
+        project,"customer_orders",Limits(evidence_count=1))["hits"]]
+    proven=graph_neighbors(project,seeds)
+    expected={"shop.order_lines"}
+    actual={x["id"] for x in proven}
+    assert "ops.stock_events" not in actual
+    return {
+        "reference_recall_without_graph":len(expected&set(seeds))/len(expected),
+        "reference_recall_with_proven_graph":len(expected&actual)/len(expected),
+        "unproven_candidate_excluded":True,
+        "decision":"not enabled for AI citations; edge is not answer relevance or dataflow",
+        "cases":1,
+    }
+
+
 def report() -> dict:
     lexical = measure("lexical")
     hybrid = measure("hybrid")
@@ -106,6 +131,7 @@ def report() -> dict:
         "lexical": vars(lexical),
         "hybrid": vars(hybrid),
         "citation_validation": security,
+        "graph_rag_experiment": graph_rag_experiment(),
         "embedding_kind": "local_signed_subword_features",
         "limitations": "not neural semantics; exact-token support required; synthetic benchmark only",
     }
@@ -113,6 +139,7 @@ def report() -> dict:
     assert hybrid.precision_at_1 >= lexical.precision_at_1
     assert hybrid.recall_at_3 >= .875
     assert hybrid.abstained_unrelated == 3
+    assert result["graph_rag_experiment"]["reference_recall_with_proven_graph"] == 1
     assert security["valid_accepted"]
     assert security["invalid_rejected"] == security["invalid_total"]
     return result
