@@ -412,9 +412,9 @@ def test_canonical_direct_view_projection_is_visible_with_source_evidence(page):
     lineage = page.get_by_label("Evidence lineage")
     expect(lineage).to_contain_text("public.accounts")
     expect(lineage).to_contain_text("No evidence-backed foreign-key column pairs")
-    expect(lineage).to_contain_text("Column lineage: verified direct projections only")
+    expect(lineage).to_contain_text("Column lineage: verified supported projections/dependencies only")
     expect(lineage).to_contain_text("public.account_view.id")
-    expect(lineage).to_contain_text("Direct single-source projection")
+    expect(lineage).to_contain_text("direct projection")
     lineage.get_by_role("button", name="Inspect view definition").click()
     expect(page.get_by_role("heading", name="Explorer", exact=True)).to_be_visible()
     expect(page.get_by_label("Source definition")).to_contain_text("SELECT id FROM public.accounts")
@@ -430,12 +430,64 @@ def test_canonical_join_view_has_no_proven_direct_column_projections(page):
             b"CREATE TABLE public.accounts(id integer);\n"
             b"CREATE TABLE public.activity(account_id integer);\n"
             b"CREATE VIEW public.joined AS SELECT a.id FROM public.accounts a "
-            b"JOIN public.activity b ON a.id=b.account_id;"
+            b"JOIN public.activity b ON a.id=b.account_id WHERE b.account_id>0;"
         ),
     })
     expect(page.get_by_role("heading", name="join-lineage.sql", exact=True)).to_be_visible()
     page.get_by_role("button", name="Lineage").click()
     page.get_by_role("button", name="view public.joined", exact=True).click()
     lineage = page.get_by_label("Evidence lineage")
-    expect(lineage).to_contain_text("No verified direct view column projections")
+    expect(lineage).to_contain_text("No verified view column dependencies")
     expect(lineage).to_contain_text("Column dataflow: not derived")
+
+
+def test_spatial_graph_controls_and_keyboard_navigation(page):
+    page.goto("/")
+    page.get_by_role("button",name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
+    page.get_by_role("button",name="Dependencies").click()
+    spatial=page.get_by_label("Interactive spatial graph")
+    expect(spatial.get_by_role("heading",name="Spatial dependency graph")).to_be_visible()
+    expect(spatial.get_by_role("status")).to_contain_text("Zoom 100%")
+    spatial.get_by_role("button",name="Zoom in graph").click()
+    expect(spatial.get_by_role("status")).to_contain_text("Zoom 125%")
+    spatial.get_by_role("button",name="Pan graph right").click()
+    expect(spatial.locator("svg g[transform]").first).to_have_attribute("transform",r".*translate\(90 0\).*")
+    spatial.get_by_role("button",name="Reset graph viewport").click()
+    expect(spatial.get_by_role("status")).to_contain_text("Zoom 100%")
+    expect(page.get_by_label("Dependency graph neighborhood")).to_contain_text("bookings.tickets")
+
+
+def test_workflow_assumptions_are_reviewable_only_when_evidence_exists(page):
+    page.goto("/")
+    page.get_by_role("button",name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
+    page.get_by_role("button",name="Knowledge catalog").click()
+    expect(page.get_by_role("heading",name="Workflow assumptions",exact=False)).to_be_visible()
+    knowledge=page.locator(".knowledge-catalog")
+    expect(knowledge).to_contain_text("not verified process") if knowledge.get_by_role(
+        "button",name="Review workflow assumption").count()>0 else expect(
+        knowledge).to_contain_text("Business workflows remain unknown")
+
+
+def test_join_and_arithmetic_lineage_browser_source_navigation(page):
+    page.goto("/")
+    page.get_by_role("combobox",name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name":"expression-lineage.sql","mimeType":"text/plain",
+        "buffer":(
+            b"CREATE TABLE public.accounts(id integer);\n"
+            b"CREATE TABLE public.transactions(account_id integer,total integer);\n"
+            b"CREATE VIEW public.summary AS SELECT a.id AS account_id, "
+            b"t.total + 1 AS adjusted FROM public.accounts a "
+            b"JOIN public.transactions t ON a.id=t.account_id;"
+        ),
+    })
+    expect(page.get_by_role("heading",name="expression-lineage.sql",exact=True)).to_be_visible()
+    page.get_by_role("button",name="Lineage").click()
+    page.get_by_role("button",name="view public.summary",exact=True).click()
+    root=page.get_by_label("Evidence lineage")
+    expect(root).to_contain_text("public.summary.adjusted")
+    expect(root).to_contain_text("expression dependency")
+    root.get_by_role("button",name="Inspect view definition").first.click()
+    expect(page.get_by_label("Source definition")).to_contain_text("t.total + 1 AS adjusted")
