@@ -296,3 +296,42 @@ def test_secure_workspace_cannot_be_downgraded_to_unauthenticated_mode(tmp_path)
         token=authorized(login(restored))
         assert restored.get(f"/api/projects/{p['id']}",headers=token).status_code==200
         assert restored.get(f"/api/projects/{p['id']}").status_code==401
+
+
+def test_admin_project_deletion_member_admission_and_cross_org_job_denial(tmp_path):
+    with secure_client(tmp_path) as client:
+        org_a=bootstrap(client)
+        owner=authorized(login(client))
+        admin_response=client.post("/api/auth/members",headers=owner,json={
+            "username":"administrator","password":PASSWORD,"role":"admin"})
+        assert admin_response.status_code==201
+        admin=authorized(login(client,"administrator"))
+        editor_response=client.post("/api/auth/members",headers=owner,json={
+            "username":"contributor","password":PASSWORD,"role":"editor"})
+        assert editor_response.status_code==201
+        assert client.patch("/api/auth/members/"+client.get(
+            "/api/auth/me",headers=owner).json()["id"],
+            headers=admin,json={"role":"viewer"}).status_code==403
+        project=make_project(client,owner)
+        job=client.post("/api/import-jobs",headers=owner).json()["id"]
+        org_b=client.post("/api/auth/orgs",headers=owner,json={
+            "name":"Separate org"}).json()["id"]
+        switched=client.post("/api/auth/switch",headers=owner,
+                            json={"org_id":org_b}).json()["access_token"]
+        south=authorized(switched)
+        assert client.get(f"/api/import-jobs/{job}",headers=south).status_code==404
+        assert client.delete(f"/api/import-jobs/{job}",headers=south).status_code==404
+        assert client.delete(f"/api/projects/{project['id']}",headers=south).status_code==404
+        invited=client.post("/api/auth/members/invite",headers=south,json={
+            "username":"contributor","role":"viewer"})
+        assert invited.status_code==201,invited.text
+        assert any(member["id"]==editor_response.json()["id"] for member in
+                   client.get("/api/auth/members",headers=south).json())
+        assert client.delete(f"/api/projects/{project['id']}",headers=admin).status_code==200
+        assert client.get(f"/api/projects/{project['id']}",headers=owner).status_code==404
+        with client.app.state.identity.connection() as db:
+            assert db.execute("SELECT 1 FROM auth_project_scope WHERE project_id=?",
+                              (project["id"],)).fetchone() is None
+        assert any(row["action"]=="delete_project" and row["target"]==project["id"]
+                   for row in client.get("/api/auth/audit",headers=admin).json())
+        assert client.delete(f"/api/import-jobs/{job}",headers=owner).status_code==200
