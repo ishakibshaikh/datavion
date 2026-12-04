@@ -155,3 +155,83 @@ def test_cli_returns_sanitized_status(tmp_path, capsys):
     assert "synthetic-1" not in captured.out
     assert json.loads(captured.out)["status"] == "ok"
     assert main(["verify", "--archive", str(archive)]) == 0
+
+
+def test_real_v6_secure_workspace_recovers_organization_scope(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from backend.config import Configuration
+    from backend.main import create_app
+
+    source = tmp_path / "secure-source"
+    setup = "synthetic-recovery-bootstrap-secret-000000000000"
+    password = "Synthetic-test-only-password-123!"
+    with TestClient(create_app(Configuration(
+        source, auth_required=True, bootstrap_token=setup,
+    )), base_url="http://127.0.0.1") as client:
+        boot = client.post("/api/auth/bootstrap", json={
+            "setup_token": setup, "username": "owner",
+            "password": password, "organization": "First org",
+        })
+        assert boot.status_code == 201, boot.text
+        first = boot.json()["organization_id"]
+        logged = client.post("/api/auth/login", json={
+            "username": "owner", "password": password,
+        })
+        assert logged.status_code == 200, logged.text
+        original = {"Authorization": "Bearer " + logged.json()["access_token"]}
+
+        imported = client.post(
+            "/api/import?dialect=postgresql", headers=original,
+            files={"file": ("first.sql", b"CREATE TABLE public.first_table(id integer);")},
+        )
+        assert imported.status_code == 200, imported.text
+        first_project = imported.json()["id"]
+        other = client.post("/api/auth/orgs", headers=original,
+                            json={"name": "Second org"})
+        assert other.status_code == 201, other.text
+        second = other.json()["id"]
+        switched = client.post("/api/auth/switch", headers=original,
+                               json={"org_id": second})
+        assert switched.status_code == 200, switched.text
+        southern = {"Authorization": "Bearer " + switched.json()["access_token"]}
+        imported_second = client.post(
+            "/api/import?dialect=postgresql", headers=southern,
+            files={"file": ("second.sql", b"CREATE TABLE public.second_table(id integer);")},
+        )
+        assert imported_second.status_code == 200, imported_second.text
+        second_project = imported_second.json()["id"]
+        # SQLite online backup while this authorized source process is active.
+        backup = tmp_path / "secure-backup"
+        backup_workspace(source, backup)
+        assert verify_backup(backup)["bytes"] > 0
+
+    target = tmp_path / "secure-restored"
+    restore_workspace(backup, target)
+    with TestClient(create_app(Configuration(
+        target, auth_required=True,
+    )), base_url="http://127.0.0.1") as restored:
+        relog = restored.post("/api/auth/login", json={
+            "username": "owner", "password": password,
+        })
+        assert relog.status_code == 200, relog.text
+        initial = {"Authorization": "Bearer " + relog.json()["access_token"]}
+
+        def scoped(org_id):
+            switched = restored.post("/api/auth/switch", headers=initial,
+                                     json={"org_id": org_id})
+            assert switched.status_code == 200, switched.text
+            return {"Authorization": "Bearer " + switched.json()["access_token"]}
+
+        north = scoped(first)
+        south = scoped(second)
+        north_ids = {p["id"] for p in restored.get(
+            "/api/projects", headers=north).json()}
+        south_ids = {p["id"] for p in restored.get(
+            "/api/projects", headers=south).json()}
+        assert north_ids == {first_project}
+        assert south_ids == {second_project}
+        assert restored.get(f"/api/projects/{first_project}",
+                            headers=south).status_code == 404
+        assert restored.get(f"/api/projects/{second_project}",
+                            headers=north).status_code == 404
