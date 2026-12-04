@@ -161,7 +161,7 @@ def test_provenance_only_graph_expansion_does_not_create_ai_evidence():
     from backend.graph_retrieval import graph_neighbors
     project=sample_project()
     project["edges"]=[
-        {"source":"shop.customer_orders","target":"shop.order_lines",
+        {"source":"shop.customer_orders","target":"shop.catalog_items",
          "type":"read","source_evidence":[{"span":{"document_id":"fixture"}}]},
         {"source":"shop.customer_orders","target":"ops.stock_events",
          "type":"read","source_evidence":None},
@@ -169,7 +169,7 @@ def test_provenance_only_graph_expansion_does_not_create_ai_evidence():
          "type":"read","source_evidence":[{"span":{"document_id":"fixture"}}]},
     ]
     found=graph_neighbors(project,["shop.customer_orders"])
-    assert [(x["id"],x["via"]) for x in found]==[("shop.order_lines","read")]
+    assert [(x["id"],x["via"]) for x in found]==[("shop.catalog_items","read")]
     with pytest.raises(ValueError):
         graph_neighbors(project,["shop.customer_orders"],limit=21)
     assert graph_neighbors(project,["missing"])==[]
