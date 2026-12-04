@@ -117,6 +117,12 @@ def review_knowledge(k: str, review: KnowledgeReview, services: CurrentServices)
     return services.projects.review_knowledge(k, review)
 
 
+@analysis_routes.get("/api/projects/{k}/lineage")
+def lineage(k: str, object: str, services: CurrentServices,
+            limit: int = Query(50, ge=1, le=100)):
+    return services.projects.lineage(k, object, limit)
+
+
 @analysis_routes.get("/api/projects/{k}/impact")
 def impacts(k: str, object: str, services: CurrentServices):
     return services.projects.impacted(k, object)
