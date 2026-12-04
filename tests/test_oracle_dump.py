@@ -25,7 +25,7 @@ def test_oracle_uppercase_folding_and_preserved_quoted_case():
     assert (unquoted["identity"]["namespace"], unquoted["identity"]["name"]) == ("APP", "CUSTOMERS")
     assert (quoted["identity"]["namespace"], quoted["identity"]["name"]) == ("App", "MiXeD")
     assert unquoted["identity"]["dialect"] == "oracle"
-    assert quoted["columns"][0]["name"] == "lowerCase"
+    assert quoted["columns"][0]["name"] == '"lowerCase"'
     assert unquoted["id"] != quoted["id"]
 
 
