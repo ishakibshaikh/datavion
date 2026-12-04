@@ -173,3 +173,12 @@ def test_provenance_only_graph_expansion_does_not_create_ai_evidence():
     with pytest.raises(ValueError):
         graph_neighbors(project,["shop.customer_orders"],limit=21)
     assert graph_neighbors(project,["missing"])==[]
+
+
+def test_exact_but_irrelevant_quote_cannot_be_presented_as_an_answer():
+    evidence=[{"id":"shop.customer_orders","sql":
+        "CREATE TABLE shop.customer_orders(order_id integer, paid_amount integer);"}]
+    payload=json.dumps({"claims":[{"text":"paid_amount integer",
+        "citations":[{"id":"shop.customer_orders","quote":"paid_amount integer"}]}]})
+    assert validate_claims(payload,evidence,max_chars=4000) is not None
+    assert validate_claims(payload,evidence,max_chars=4000,question="customer_orders") is None
