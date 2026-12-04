@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-302 knowledge catalog (2026-12-04)
+
+- **Merged baseline:** DV-401 retrieval abstention [PR #24](https://github.com/ishakibshaikh/datavion/pull/24) merged into `develop` at `6dad18493129bc3cf0f3650552147c183b70bd44`.
+- **Branch:** `feature/dv-302-knowledge-catalog`; deterministic project-scoped namespace, glossary and stored rule candidate inventory with explicit unreviewed/unknown classification and capped results. Separate Knowledge catalog UI links to original retained SQL definitions.
+- **Verification:** [DV-302 record](verification/DV-302-KNOWLEDGE.md); full CI status pending on current executable HEAD. Do not infer customer domain meanings or promote unreviewed rule candidates to facts.
+- **Remaining:** reviewed terminology and workflow semantics, DV-301 spatial navigation, DV-303 lineage, remainder of DV-401, DV-501/502, DV-601/701. Local-only policy and no `main` or deployment changes.
+- **Next:** validate all required backend, browser, live catalog and security checks on final HEAD; fix any failures; merge only after green checks under founder authorization.
+
 ## Active checkpoint — DV-401 positive evidence gate (2026-12-04)
 
 - **Merged baseline:** DV-301 graph object search [PR #23](https://github.com/ishakibshaikh/datavion/pull/23) merged to `develop` at `be05e4e4cf7362583d3cac13cd9195e439d1ee3a`.
