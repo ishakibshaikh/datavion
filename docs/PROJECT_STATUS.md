@@ -1,5 +1,13 @@
 # Datavion project status
 
+## V3.0 full-phase execution — single coordinated PR #29 (2026-12-04)
+
+- **Verified baseline:** [PR #28](https://github.com/ishakibshaikh/datavion/pull/28) merged at `76be9e9ff23db4e0258a6ca81e7ca0af9b83d40f` on `develop`. The main branch remains unchanged.
+- **Active work:** [V3 phase PR #29](https://github.com/ishakibshaikh/datavion/pull/29), `feature/v3-complete-phase`, is **draft and unmerged** until all items in [full-phase gate](verification/V3-FULL-PHASE-GATE.md) have executable evidence and ten exact-final-HEAD CI checks pass. Do not treat earlier historical checkpoint headings below as live branch state.
+- **Current implementation candidate:** spatial zoom/pan graph with keyboard/list alternatives, proven unresolved-reference diagnostics, source-linked glossary/rule/domain review, routine dependency workflow hypotheses with persisted review annotations, conservative direct PostgreSQL/MySQL/MariaDB view projections, limited PostgreSQL JOIN and arithmetic column dependencies, and bounded multi-hop view ancestry.
+- **Verification:** pending full V3 gate. Keep CI evidence and known limits in [V3 phase implementation](verification/V3-IMPLEMENTATION.md). Synthetic tests do not certify full SQL dialect support. A successful job is not evidence that every feature scenario or human review step has been validated.
+- **Security:** local single-user, no authentication or tenant isolation; no public deployment, release, `main` changes, uploaded SQL execution, or paid AI test calls. V4–V7 are separate complete-phase assignments after V3 merges.
+
 ## Active checkpoint — DV-303 direct view column projections (2026-12-04)
 
 - **Merged baseline:** [PR #27](https://github.com/ishakibshaikh/datavion/pull/27), evidence-backed object and FK relationships, merged to `develop` as `7723ae63a3d8a1b5bb3eee9bfab3339ad4dd5247`.
