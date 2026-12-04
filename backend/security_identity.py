@@ -345,8 +345,8 @@ class IdentityStore:
         with self.connection() as db:
             old=db.execute("DELETE FROM auth_audit WHERE org_id=? AND created<?",
                            (actor.org_id,time.time()-days*86400)).rowcount
-            expired=db.execute("DELETE FROM auth_sessions WHERE expires<?",
-                               (time.time(),)).rowcount
+            expired=db.execute("DELETE FROM auth_sessions WHERE org_id=? AND expires<?",
+                               (actor.org_id,time.time())).rowcount
             self._audit(db,actor.org_id,actor.user_id,"audit_retention",actor.org_id)
         return {"removed_audit_events":old,"removed_expired_sessions":expired,
                 "retention_days":days}
