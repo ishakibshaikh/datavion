@@ -8,6 +8,7 @@ from bisect import bisect_right
 from .canonical import name_at, symbol, word
 from .canonical_scanner import LINE, scan
 from .config import Limits
+from .errors import LimitExceeded
 
 
 def _identity_parts(tokens, start):
@@ -64,12 +65,12 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
         return []
     try:
         statements = list(scan(sql, "postgresql", Limits(), None))
-    except (ValueError, RuntimeError):
+    except (ValueError, RuntimeError, LimitExceeded):
         return []
     if len(statements) != 1 or statements[0].issue:
         return []
     tokens = statements[0].tokens
-    if len(tokens) < 9 or word(tokens, 0) != "CREATE" or word(tokens, 1) != "VIEW":
+    if len(tokens) < 8 or word(tokens, 0) != "CREATE" or word(tokens, 1) != "VIEW":
         return []
     view_name, i = _identity_parts(tokens, 2)
     if not view_name or view_name[-1] != identity.get("name"):
@@ -132,6 +133,10 @@ def direct_view_projections(project: dict, view: dict, inventory: dict[str, dict
             marker = i + 1
     groups.append(tokens[marker:pivot])
     if not groups or len(groups) > 100:
+        return []
+    if any(word(tokens, i) in {"DISTINCT", "ALL", "WITH", "UNION", "EXCEPT",
+                                "INTERSECT", "CASE", "WINDOW", "OVER"}
+           for i in range(start, pivot)):
         return []
 
     result = []
