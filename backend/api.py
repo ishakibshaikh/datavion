@@ -152,9 +152,24 @@ def review_modernization(k: str, review: ModernizationReview, services: CurrentS
 @analysis_routes.get("/api/projects/{k}/modernization/report")
 def modernization_report(k: str, services: CurrentServices,
                          baseline: str | None = Query(default=None, max_length=128),
+                         operation: Literal["drop_object", "drop_column",
+                                            "change_column_type", "add_column"] | None = None,
+                         object_id: str | None = Query(default=None, max_length=256),
+                         column: str | None = Query(default=None, max_length=128),
+                         new_type: str | None = Query(default=None, max_length=128),
                          format: Literal["json", "markdown"] = "json",
                          limit: int = Query(100, ge=1, le=100)):
-    result = services.projects.modernization_report(k, baseline=baseline, limit=limit)
+    from .errors import ImportRejected
+    if operation is None and any(value is not None for value in
+                                 (object_id, column, new_type)):
+        raise ImportRejected("A scenario operation is required for scenario report parameters.")
+    if operation is not None and not object_id:
+        raise ImportRejected("A project-local object ID is required for a scenario report.")
+    scenario = (ChangeScenario(operation=operation, object_id=object_id,
+                               column=column, new_type=new_type)
+                if operation is not None else None)
+    result = services.projects.modernization_report(
+        k, baseline=baseline, scenario=scenario, limit=limit)
     if format == "markdown":
         return PlainTextResponse(
             markdown_report(result), media_type="text/markdown",
