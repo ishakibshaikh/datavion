@@ -1,0 +1,41 @@
+# V4.0 — AI Intelligence phase verification and user handover
+
+**Status:** draft phase candidate on [PR #30](https://github.com/ishakibshaikh/datavion/pull/30). Not merged until [the full-phase acceptance gate](V4-FULL-PHASE-GATE.md) closes with all ten exact-final-HEAD GitHub checks green.
+
+## Supported AI workflow
+
+1. Select a local project and open **Ask Datavion**. Leave the external-provider consent checkbox off for local-only schema evidence. The backend indexes **only the requested persisted project** using a reproducible score from exact named-schema token overlap (70%) and locally computed signed feature-hashed 3/4/5-character subword vectors (30%). Character vectors are **not neural or contextual semantic embeddings**. Source candidate objects must have positive exact-token overlap; subword similarity cannot fabricate independent support. Top-k is bounded by the existing 1–8 evidence setting and the response contains rank components.
+2. Local mode displays source object IDs and excerpts without any provider calls. No SQL execution, table rows, paid AI, embedding service, network search, cross-project index, unbounded context expansion or covert background process.
+3. When external AI is **explicitly enabled**, the selected question and at most eight already-filtered, redacted schema excerpts are sent to the configured Anthropic or OpenAI adapter. Only explicitly configured provider SDKs may be contacted and no SDK receives database access or SQL execution tools.
+4. Providers are asked for strict JSON `{"claims":[{"text":"<exact excerpt>","citations":[{"id":"<outbound object ID>","quote":"<exact same excerpt>"}]}]}`. Each claim must be an **exact excerpt from the outbound, redacted source**, 12–500 characters, with 1–3 valid citations, a total of 1–6 claims, and no duplicated or forged references. Free-text or malformed replies, unsupported additional words, edited quotes, wrong IDs or missing evidence cause a safe **Insufficient evidence** response. Provider connection/runtime failures remain sanitized HTTP errors, never a fallback to invented facts.
+5. The UI renders each extract with its citation ID, source-inspector navigation, lexical/vector scores and a disclaimer. **An exact citation verifies source membership, not logical truth, business semantics, runtime dataflow, or a general AI explanation**. Complex interpretive answers are intentionally withheld rather than trusting model assertions.
+
+## Measured offline exit evaluation
+
+Run `python -m scripts.v4_offline_eval` (no keys, no network) to compare lexical and hybrid precision@1, recall@3 and MRR on eight labeled synthetic schema-name questions, plus three unrelated/unknown queries requiring abstention. Claim/citation cases cover valid exact extracts, unsupported inference, forged ID, invented quote, malformed model output and empty claims. The script enforces thresholds (hybrid >= lexical, recall@3 >= 0.875, 3/3 unrelated abstentions, all invalid citations refused). GitHub CI runs the same evaluation.
+
+`tests/test_v4_intelligence.py` adds direct API positive/negative cases, isolated project scope, mocked provider adapters, citation validation and no-evidence cancellation. `tests/test_v4_scale.py` exercises a 10,000-object project with 10,000 positive hits while capping returned evidence to eight, measuring elapsed time and peak transient allocations with a 20-second / 64-MiB synthetic gate. Chromium `tests/browser/test_e2e.py` checks source-linked ranking and validated citations. Existing V3 SQL import, graph, workflow-review, provenance and lineage regression suites must remain passing.
+
+**Pending exact-head results:** record final SHA, 10/10 Application CI+Security conclusions, backend test count/coverage, browser suite, live PostgreSQL/MySQL/MariaDB integration, synthetic hybrid and prior graph/lineage scale measurements here before merge. Windows runtime itself is **not certified** by Linux CI.
+
+## Security and commercial boundaries
+
+Datavion is a localhost-only, unauthenticated single-user application. Uploaded schema definitions can include secrets. External redaction is best-effort; **the user must review sensitive information before provider opt-in**, and provider costs/processing policies apply. Outbound cited excerpts are sanitized. Providers have no tools. V6 user/tenant isolation and V7 production deployment remain explicit prerequisites for shared/paid use. Model interpretations are not independently fact-checked by quote validation. No semantic neural encoder, generalized GraphRAG, unrestricted business Q&A or client-row retrieval is claimed.
+
+## Windows smoke-test
+
+From a trusted Windows PowerShell session in the repository root, use Python 3.12 and Node.js 22/24:
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Push-Location frontend
+npm ci
+npm run build
+Pop-Location
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+```
+Open `http://127.0.0.1:8000`, load the synthetic airline sample, select **Ask Datavion**, enter `flights` and use **Analyze question** with consent **unchecked**. Verify ranked matching sources and that each can be inspected; submit a nonsense query and confirm **Insufficient evidence** with zero citations. Turn on consent only with disposable/synthetic SQL and an authorized provider key/model. Check that answers with missing/forged citations safely abstain. Restart the same workspace and verify existing project evidence is stable.
+
+## V5 handoff
+
+Once V4 is merged and user says `Continue Datavion`, perform all DV-501/502 version comparison, what-if impact and technical-debt recommendations as the **one complete V5 phase**, with its own acceptance matrix and one verified PR. Do not quietly carry unfinished V4 exit criteria into V5.
