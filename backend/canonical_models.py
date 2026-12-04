@@ -39,6 +39,10 @@ def identifier(token: Token, dialect: Dialect) -> Identifier:
     if dialect == "postgresql":
         # PostgreSQL folds ASCII identifiers; Unicode locale behavior is not guessed.
         value = value.translate(str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"))
+    elif dialect == "oracle":
+        # Oracle folds unquoted ASCII identifiers to upper case. Quoted names
+        # remain case-sensitive. No current user/default schema is inferred.
+        value = value.translate(str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
     return {"display": token.text, "value": value, "quoted": False}
 
 
