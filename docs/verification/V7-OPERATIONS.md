@@ -1,0 +1,79 @@
+# V7.0 operational recovery — local-only candidate
+
+**Not production certified; no cloud deployment has been performed.**
+V6 PR #32 was merged to `develop` without final CI execution because
+GitHub Actions runner allocation was blocked by account billing. All V6
+security controls and V7 operational requirements must be independently
+verified before any multi-user public deployment.
+
+## Workspace backup and restore
+
+The `scripts/workspace_backup.py` utility snapshots Datavion's existing
+`projects.sqlite` with SQLite's online backup API. It does **not** execute
+uploaded SQL, read database source-server rows, send any data to cloud
+services, or require provider API keys. The result is a directory containing
+`projects.sqlite` and a JSON SHA-256 size/checksum manifest. This verifies
+accidental corruption, **not authenticity or protection from a malicious
+writer**. Backup/restore is a local operator-only CLI, not an HTTP API.
+
+**Sensitive:** The backup contains schema SQL, project annotations, SQLite
+account salts/password hashes, hashed bearer sessions and audit logs. It is
+**not encrypted**. Keep it on private, access-controlled storage with an
+independently managed encrypted offsite copy. Never commit or email a backup,
+place it in the Git repository, or upload it to an untrusted location. Generated
+files are chmod-restricted where supported, but Windows permissions and
+offsite protection remain the operator's responsibility.
+
+For a Windows PowerShell checkout with Python 3.12:
+
+```powershell
+# Take a consistent snapshot of the currently configured DATAVION_DATA
+# workspace. The backup must not already exist.
+.\.venv\Scripts\python.exe -m scripts.workspace_backup backup --workspace .\data --output C:\datavion-private\backup-001
+
+# Check checksum and SQLite structure before copying elsewhere.
+.\.venv\Scripts\python.exe -m scripts.workspace_backup verify --archive C:\datavion-private\backup-001
+
+# Stop every Datavion process before restoration.
+# Restore to a NEW (nonexistent) directory, never the active workspace.
+.\.venv\Scripts\python.exe -m scripts.workspace_backup restore --archive C:\datavion-private\backup-001 --destination C:\datavion-recovered
+```
+
+Inspect the newly restored database in an isolated loopback-only Datavion
+instance using `DATAVION_DATA=C:\datavion-recovered` and the correct
+`DATAVION_AUTH_REQUIRED` mode. Existing V6 users and security state are
+restored with it. **Do not disable authentication to work around login
+troubles**; secure workspaces refuse this downgrade. Prefer restoring to a
+disposable location rather than overwriting any live database.
+
+The tool refuses existing output directories, wrong/missing checksum,
+non-SQLite data, missing Datavion `projects` table, symlinked backup inputs,
+and backup paths inside the active workspace. It does not perform key
+rotation, encrypted transport, scheduled snapshotting, remote upload, managed
+backups, migration, point-in-time recovery or an availability guarantee.
+If a live workspace uses multiple files beyond `projects.sqlite`, they are
+**not** included by this V7 increment.
+
+## Required real operational evidence
+
+Before product acceptance, run (and record the exact SHA, environment and
+results for) at least: a snapshot during writes; integrity verification and
+offsite encrypted-copy verification; restore onto an isolated machine;
+authenticated owner/editor/viewer login following recovery; project and
+review persistence; organization isolation after restore; rejected corrupt
+and altered archives; system crash/restart and measured recovery durations.
+Record recovery time objective (RTO), recovery point objective (RPO), data
+retention and operator responsibilities with pilot stakeholders.
+
+Synthetic regression source: `tests/test_v7_workspace_recovery.py`.
+No execution is claimed while GitHub Actions cannot allocate runners.
+See [V7 full-phase gate](V7-FULL-PHASE-GATE.md).
+
+## No public networking
+
+The present server still rejects non-loopback Host headers, does not provide
+public TLS termination, managed MFA/SSO, secret rotation, distributed request
+quotas or an independently reviewed tenant-grade infrastructure. Do not
+change `--host 127.0.0.1` or place it behind an internet-facing proxy.
+The V7 production decision requires a separate reviewed architecture,
+security evidence and owner approval.
