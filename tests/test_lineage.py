@@ -101,3 +101,93 @@ def test_lineage_is_bounded_and_reports_omissions():
     assert result["omitted_object_dependencies"] == 100
     assert result["omitted_column_relationships"] == 0
     assert len(result["column_relationships"]) == 0
+
+
+def test_single_source_direct_view_projections_keep_real_token_evidence():
+    sql = """CREATE TABLE public.accounts(id integer, status text, amount integer);
+CREATE VIEW public.account_export AS SELECT id AS account_id, status FROM public.accounts;
+"""
+    project = parse_canonical(sql, "postgresql", Limits())
+    project["id"] = "p"
+    inventory = {o["identity"]["name"]: o for o in project["objects"]}
+    view, base = inventory["account_export"], inventory["accounts"]
+    result = lineage_view(project, view["id"])
+    assert result["dataflow_status"] == "direct_projection_only"
+    assert [(row["output_column"], row["source_column"]) for row in result["direct_column_projections"]] == [
+        ("account_id", "id"), ("status", "status")
+    ]
+    assert all(row["source"] == view["id"] and row["target"] == base["id"]
+               for row in result["direct_column_projections"])
+    for row in result["direct_column_projections"]:
+        span = row["evidence"]["span"]
+        excerpt = sql[span["start_offset"]:span["end_offset"]]
+        assert excerpt == row["evidence"]["excerpt"]
+        assert span["document_id"] == view["evidence"]["span"]["document_id"]
+        assert row["lineage_level"] == "direct_projection"
+    reversed_lineage = lineage_view(project, base["id"])
+    assert reversed_lineage["direct_column_projections"] == result["direct_column_projections"]
+    assert lineage_view(project, view["id"]) == result
+
+
+def test_views_with_joins_expressions_literals_wildcards_or_filters_do_not_invent_flow():
+    examples = [
+        "SELECT a.id FROM public.a a JOIN public.b b ON a.id=b.id",
+        "SELECT id + 1 AS value FROM public.a",
+        "SELECT 'id' AS value FROM public.a",
+        "SELECT * FROM public.a",
+        "SELECT id FROM public.a WHERE id > 1",
+        "SELECT DISTINCT id FROM public.a",
+        "SELECT id FROM public.a UNION SELECT id FROM public.a",
+        "WITH x AS (SELECT id FROM public.a) SELECT id FROM x",
+        "SELECT id, missing FROM public.a",
+    ]
+    for query in examples:
+        sql = ("CREATE TABLE public.a(id integer); "
+               "CREATE TABLE public.b(id integer); "
+               f"CREATE VIEW public.v AS {query};")
+        project = parse_canonical(sql, "postgresql", Limits())
+        project["id"] = "p"
+        view = next(obj for obj in project["objects"] if obj["kind"] == "view")
+        result = lineage_view(project, view["id"])
+        assert result["direct_column_projections"] == [], query
+        assert result["dataflow_status"] == "not_derived", query
+
+
+def test_ambiguous_source_and_non_postgresql_or_legacy_never_forge_view_projections():
+    project = parse_canonical(
+        "CREATE TABLE public.a(id integer); "
+        "CREATE VIEW public.v AS SELECT id FROM public.a;", "postgresql", Limits())
+    project["id"] = "p"
+    view = next(o for o in project["objects"] if o["kind"] == "view")
+    original = lineage_view(project, view["id"])
+    assert len(original["direct_column_projections"]) == 1
+    duplicate = dict(project["edges"][0])
+    duplicate["type"] = "read"
+    project["edges"].append(duplicate)
+    assert lineage_view(project, view["id"])["direct_column_projections"] == []
+    project["edges"].pop()
+    view["evidence"] = None
+    assert lineage_view(project, view["id"])["direct_column_projections"] == []
+    view["evidence"] = {"level": "statement", "span": {
+        "document_id": "unsupported", "start_offset": 0, "end_offset": 1,
+        "start_line": 1, "start_column": 1}}
+    assert lineage_view(project, view["id"])["direct_column_projections"] == []
+    project["objects"][1]["identity"]["dialect"] = "mysql"
+    assert lineage_view(project, view["id"])["direct_column_projections"] == []
+
+
+def test_direct_projection_endpoint_never_returns_unrelated_project_objects(client):
+    sql = b"CREATE TABLE public.a(id integer); CREATE VIEW public.v AS SELECT id FROM public.a;"
+    first = client.post("/api/import?dialect=postgresql", files={
+        "file": ("views.sql", sql)}).json()
+    second = client.post("/api/import?dialect=postgresql", files={
+        "file": ("private.sql", b"CREATE TABLE private.secret(id integer);")}).json()
+    v = next(o for o in first["objects"] if o["kind"] == "view")
+    response = client.get(f'/api/projects/{first["id"]}/lineage', params={"object": v["id"]})
+    assert response.status_code == 200
+    result = response.json()
+    assert len(result["direct_column_projections"]) == 1
+    assert result["omitted_direct_column_projections"] == 0
+    assert all(item["source"] == v["id"] for item in result["direct_column_projections"])
+    assert not {item["target"] for item in result["direct_column_projections"]} & {
+        o["id"] for o in second["objects"]}
