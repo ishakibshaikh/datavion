@@ -3,8 +3,8 @@
 All callers (including analysis, diffs, exports and provider retrieval) enter
 through ProjectService; this wrapper checks every project ID at storage access.
 """
-from .security_identity import IdentityStore, require
-from .repository import ProjectRepository
+from .security_identity import IdentityStore, current, require
+from .repository import ProjectRepository, SQLiteProjectRepository
 from .errors import ProjectNotFound
 
 
@@ -25,9 +25,13 @@ class SecuredProjectRepository:
 
     def get(self, key):
         self.identity.assert_project(key)
+        if isinstance(self.underlying, SQLiteProjectRepository):
+            return self.underlying.get_for_org(key, current().org_id)
         return self.underlying.get(key)
 
     def list(self):
+        if isinstance(self.underlying, SQLiteProjectRepository):
+            return self.underlying.list_for_org(current().org_id)
         scoped = self.identity.list_project_ids()
         return [item for item in self.underlying.list() if item["id"] in scoped]
 
