@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-301 source navigation and graph scale (2026-12-04)
+
+- **Verified merged baseline:** [PR #20](https://github.com/ishakibshaikh/datavion/pull/20) merged to `develop` at `1896e6c04e18db83f0292a6bb2ae1516c948d7fc`. First evidence-backed graph neighborhood is accepted; full DV-301 is not.
+- **Current branch:** `feature/dv-301-evidence-source-navigation`; add edge-to-source inspection with strict document/offset validation, code-point correct highlighting, fallbacks for legacy/catalog-only sources, keyboard navigation and highlight reset.
+- **Scale gate:** synthetic 10,000 objects and 19,998 edges, bounded response, reproducible benchmarked time/memory. No customer data or live servers used for this synthetic graph.
+- **Verification:** browser/API/scale regressions and [acceptance record](verification/DV-301-SOURCE.md) added; full CI results pending. No automatic merge, release or shared deployment.
+- **Remaining DV-301:** spatial graph/zoom/pan, richer search and source browsing, larger real schema benchmarks. DV-302/303/401 depend on further graph acceptance.
+
+
 ## Active engineering checkpoint — DV-301 Graph Neighborhood (2026-12-04)
 
 - **Merged baseline:** [PR #19](https://github.com/ishakibshaikh/datavion/pull/19), the scoped Oracle offline schema-only import, merged into `develop` as `b0a5c010b2ab91528fb7f4a2c6c56d62a240eb3f`. Broad DV-203 engine parity and live Oracle support remain deferred.
