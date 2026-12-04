@@ -185,6 +185,10 @@ def impacts(k: str, object: str, services: CurrentServices):
 
 @assistant_routes.post("/api/projects/{k}/ask")
 def ask(k: str, q: Question, services: CurrentServices):
+    # Paid outbound provider usage is restricted to organization editors.
+    from .security_identity import PRINCIPAL, require
+    if q.use_ai and PRINCIPAL.get() is not None:
+        require("editor")
     return services.assistant.ask(k, q)
 
 
