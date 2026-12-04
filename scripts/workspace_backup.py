@@ -42,7 +42,7 @@ def _hash(path: Path) -> tuple[str, int]:
 def _read_connection(path: Path) -> sqlite3.Connection:
     # mode=ro never creates a missing database; do not accept URL parameters
     # or operate on untrusted archives. SQLite may use the existing WAL.
-    uri = "file:" + quote(str(path.resolve()), safe="/:") + "?mode=ro"
+    uri = "file:" + quote(path.resolve().as_posix(), safe="/:") + "?mode=ro"
     return sqlite3.connect(uri, uri=True, timeout=5)
 
 
@@ -155,20 +155,25 @@ def restore_workspace(archive: Path, destination: Path) -> dict:
         raise BackupError("Restore destination parent directory does not exist.")
     if destination == Path(archive).absolute() or Path(archive).absolute() in destination.parents:
         raise BackupError("Restore destination must be outside the backup.")
-    destination.mkdir(mode=0o700)
+    # Stage beside the destination and publish only after checksum/integrity
+    # verification. Interrupted copies must not appear as usable workspaces.
+    staged = Path(tempfile.mkdtemp(prefix=".datavion-restore-", dir=destination.parent))
     try:
-        restored = destination / DATABASE
+        staged.chmod(0o700)
+        restored = staged / DATABASE
         with (Path(archive) / DATABASE).open("rb") as source, restored.open("xb") as sink:
             shutil.copyfileobj(source, sink, CHUNK)
         restored.chmod(0o600)
         if _hash(restored) != (manifest["sha256"], manifest["bytes"]):
             raise BackupError("Restored database checksum mismatch.")
         _check_database(restored)
+        if destination.exists() or destination.is_symlink():
+            raise BackupError("Restore destination became occupied.")
+        staged.rename(destination)
         return manifest
-    except BaseException:
-        # Only remove files created within our brand-new destination.
-        shutil.rmtree(destination)
-        raise
+    finally:
+        if staged.exists():
+            shutil.rmtree(staged)
 
 
 def main(argv: list[str] | None = None) -> int:
