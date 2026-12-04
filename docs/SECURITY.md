@@ -1,5 +1,25 @@
 # Datavion security
 
+## V7 development-only checkpoint and sensitive recovery copies (2026-12-04)
+
+The owner merged V6 PR #32 into `develop` **without final security or CI
+verification** because GitHub-hosted Actions could not allocate runners.
+V6's role and tenant isolation features MUST NOT be treated as certified.
+The V7 branch adds local-only workspace backup/restore and a minimal readiness
+route; this is not a change to public deployment eligibility.
+
+Offline `scripts/workspace_backup.py` snapshots contain **plaintext schema
+definitions, hashed local passwords and sessions, audit records and project
+reviews**. Protect copies using private OS permissions, encryption and
+offsite custody outside this project. SHA-256 manifests detect accidental
+changes but do not authenticate an attacker-controlled backup. Restore accepts
+only a trusted local backup, into a NEW workspace directory with the server
+stopped. Readiness reports only operational state and does not prove full
+database integrity. Revisit incident response, credentials rotation, host
+security, protected logs, production identity and restore drills before any
+public networking. See [V7 operator runbook](verification/V7-OPERATIONS.md)
+and [full-phase gate](verification/V7-FULL-PHASE-GATE.md).
+
 ## Supported deployment
 
 Run Datavion as a single-user workspace on a trusted machine. Build the frontend, then start Uvicorn from the repository root with a loopback bind.
