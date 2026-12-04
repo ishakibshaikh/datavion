@@ -51,7 +51,7 @@ export function GraphCanvas({graph,onSelect}:{
       <span role="status" aria-live="polite">Zoom {Math.round(scale*100)}%</span>
     </div>
     <svg className="graph-spatial-svg" viewBox="0 0 960 480"
-      role="img" aria-label={graph.nodes.length+' recorded objects and '+
+      role="group" aria-label={graph.nodes.length+' recorded objects and '+
         graph.edges.length+' recorded relationships in spatial neighborhood'}
       onPointerDown={event=>{
         if(event.target!==event.currentTarget) return;
