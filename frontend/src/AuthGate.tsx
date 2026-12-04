@@ -6,7 +6,7 @@ type Organization={id:string;name:string;role:string};
 type Member={id:string;username:string;role:string};
 type Audit={id:number;created:number;actor_id:string;action:string;target:string};
 
-export function AuthGate({children}:{children:(role:string)=>React.ReactNode}){
+export function AuthGate({children}:{children:(role:string,orgId:string)=>React.ReactNode}){
   const [ready,setReady]=useState(false);
   const [required,setRequired]=useState(false);
   const [initialized,setInitialized]=useState(false);
@@ -58,7 +58,7 @@ export function AuthGate({children}:{children:(role:string)=>React.ReactNode}){
     setMembers(people);setAudit(events);
   }
   if(!ready)return <main className="auth-screen"><p role="status">Checking local workspace access…</p></main>;
-  if(!required)return <>{children('owner')}</>;
+  if(!required)return <>{children('owner','local')}</>;
   if(!actor)return <main className="auth-screen"><section aria-label="Datavion sign in">
     <h1>Datavion secure workspace</h1>
     <p>Local authenticated organization mode. Use your workspace account.</p>
@@ -98,9 +98,9 @@ export function AuthGate({children}:{children:(role:string)=>React.ReactNode}){
           const response=await secureApi<{access_token:string}>('/auth/switch',
             sendJson({org_id:e.target.value}));
           setAccessToken(response.access_token);
-          // Remount the entire workspace after switching organizations;
-          // stale project caches must never persist across org boundaries.
-          location.reload();
+          await enter(response.access_token);
+          setShowAdmin(false);setMembers([]);setAudit([]);
+          // Root App is keyed to the selected org by the caller.
         })}>
         {orgs.map(org=><option key={org.id} value={org.id}>{org.name}</option>)}
       </select></label>
@@ -169,6 +169,6 @@ export function AuthGate({children}:{children:(role:string)=>React.ReactNode}){
       <p>Audit retention can be managed through the protected API.
         Do not include passwords, schema definitions or personal data in audit events.</p>
     </section>}
-    {children(actor.role)}
+    {children(actor.role,actor.organization_id)}
   </>;
 }
