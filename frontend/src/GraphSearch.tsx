@@ -55,7 +55,13 @@ export function GraphSearch({projectId, onSelect}: {
       <div className="graph-search-controls">
         <input id="graph-object-search" type="search" maxLength={128}
           value={query} placeholder="Search tables, views or other objects"
-          onChange={event => {setQuery(event.target.value); setResult(null); setError('');}} />
+          onChange={event => {
+            request.current?.abort();
+            setBusy(false);
+            setQuery(event.target.value);
+            setResult(null);
+            setError('');
+          }} />
         <button type="submit" disabled={busy || !query.trim()}>
           {busy ? 'Searching…' : 'Find'}
         </button>
