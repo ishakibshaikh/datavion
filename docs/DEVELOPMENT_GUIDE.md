@@ -56,3 +56,16 @@ git switch -c feature/<topic>
 Substitute an actual topic for the placeholder. Use `bugfix/*` for fixes and `hotfix/*` for urgent production work. Make focused descriptive commits, check the diff for secrets and unrelated changes, and target normal integration PRs at `develop`. Keep `main` for stable releases. Follow [AGENTS.md](../AGENTS.md) for review and release rules.
 
 To observe a file import in the local UI, enable **Show progress and allow cancellation** before choosing the file. See [the import lifecycle](architecture/IMPORT_LIFECYCLE.md) for API requests and cancellation boundaries.
+
+## V3.0 manual local acceptance smoke
+
+After installing dependencies and building the frontend using the Windows PowerShell commands at the top of this file, keep the server bound to `127.0.0.1` and use a temporary `DATAVION_DATA` workspace:
+
+1. Import a **synthetic** PostgreSQL schema containing two tables, a verified FK, a simple view, a two-table JOIN view, and a routine with a recorded read reference. Select `postgresql` explicitly before import. Never run SQL from the uploaded document.
+2. In **Dependencies**, search and select an object, zoom/pan/reset the bounded spatial diagram, navigate a node with Tab/Enter, inspect source evidence, and confirm that unresolved references appear separately from proven arrows. Exercise a high-fan-out fixture and verify omitted counts.
+3. In **Knowledge catalog**, inspect namespaces, glossary entries, rule spans and reviewable routine-dependency *workflow assumptions*. Confirm one term and one workflow assumption with reviewer-authored explanations. Restart FastAPI with the same `DATAVION_DATA`; confirm annotations remain. Reset an annotation to unreviewed.
+4. In **Lineage**, select a view to inspect verified source spans, JOIN column dependencies and bounded arithmetic dependencies. Select a view built on another view and inspect its traced ancestry steps. Confirm that FK relationships are labeled **not dataflow** and unsupported SQL is explicitly unknown. Try a CTE, `SELECT *`, ambiguous reference and dynamic SQL; they must not invent column paths.
+5. Exercise a MySQL/MariaDB direct-view fixture in supported canonical SQL scope; inspect diagnostics and source provenance. Switch between projects to check there is no stale data in graph, knowledge or lineage results.
+6. Run `.\\.venv\\Scripts\\python.exe -m pytest -q`, `npm --prefix frontend ci`, `npm --prefix frontend run build`, and the repo's Playwright test commands. Use GitHub CI to confirm all backend/browser/security/live-database checks and synthetic scale budgets on the **final** candidate SHA.
+
+The V3 branch is NOT a deployable enterprise product. Keep the provider opt-in disabled during regression tests, do not upload real customer rows or credentials, and do not open the local server to the network. For the frozen phase acceptance matrix, see [V3 full-phase gate](verification/V3-FULL-PHASE-GATE.md).
