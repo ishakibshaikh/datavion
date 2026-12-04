@@ -84,7 +84,8 @@ class AssistantService:
         except Exception:
             logger.warning("External AI request failed.")
             raise ProviderFailed("AI request failed. Verify provider key, model and connectivity.") from None
-        grounded = validate_claims(answer, evidence, max_chars=limits.ai_answer_chars)
+        grounded = validate_claims(answer, evidence, max_chars=limits.ai_answer_chars,
+                                   question=request.question)
         if grounded is None:
             return {
                 "mode": "Insufficient evidence",
