@@ -7,6 +7,7 @@ Store it privately; this tool does not encrypt, upload or schedule backups.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -49,7 +50,7 @@ def _check_database(path: Path) -> None:
     if path.is_symlink() or not path.is_file():
         raise BackupError("Workspace snapshot must be an ordinary SQLite file.")
     try:
-        with _read_connection(path) as db:
+        with closing(_read_connection(path)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             check = db.execute("PRAGMA integrity_check").fetchone()
             if check != ("ok",):
@@ -84,7 +85,7 @@ def backup_workspace(workspace: Path, destination: Path) -> dict:
     try:
         staged.chmod(0o700)
         target = staged / DATABASE
-        with _read_connection(source) as origin, sqlite3.connect(target) as output:
+        with closing(_read_connection(source)) as origin, closing(sqlite3.connect(target)) as output:
             origin.execute("PRAGMA trusted_schema=OFF")
             origin.backup(output)
         target.chmod(0o600)
