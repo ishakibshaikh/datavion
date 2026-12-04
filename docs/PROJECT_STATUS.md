@@ -1,5 +1,14 @@
 # Datavion project status
 
+## Active engineering checkpoint — DV-203 Oracle offline dumps (2026-12-04)
+
+- **Merged baseline:** [PR #18](https://github.com/ishakibshaikh/datavion/pull/18) merged to `develop` at `6e66664a8383c300fb2afb39948188a112a29c81`.
+- **Branch:** `feature/dv-203-oracle-schema-dumps`, first conservative Oracle schema-only offline `.sql`/`.sql.gz` increment. No live Oracle, Data Pump or backup parsing.
+- **Implementation:** Oracle identifiers (uppercase unquoted, preserve double quoted), standalone SQL*Plus slash batch framing without execution, basic table/view/sequence/foreign-key metadata and source spans. Synthetic fixture/API/rejection coverage; [verification](verification/DV-203-ORACLE.md).
+- **Verification:** GitHub CI and security checks pending on new branch. Keep the PR draft until actual results are recorded. Existing connectors/security limits unchanged.
+- **Next:** fix any parser/fixture failures, record exact passing CI and ask for owner review. Full DV-203 remains open.
+
+
 ## Active engineering checkpoint — DV-203 SQL Server (2026-12-03)
 
 - **Merged prerequisite:** [PR #17](https://github.com/ishakibshaikh/datavion/pull/17) SQLite schema diagnostics merged into `develop` at `7b3ef6186323ab5c4db9810a87c7a3372ee5b8e6`.
