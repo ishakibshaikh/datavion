@@ -662,6 +662,7 @@ def test_v5_full_phase_compare_simulate_review_report_and_reload(page):
         panel.get_by_role("button",name="Download modernization Markdown").click()
     report=exported.value.path().read_text(encoding="utf-8")
     assert "Version comparison" in report
+    assert "Hypothetical change" in report
     assert "Schema health and modernization candidates" in report
     assert "CREATE TABLE" not in report
 
