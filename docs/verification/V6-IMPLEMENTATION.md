@@ -48,6 +48,12 @@ The ten required workflows (Backend tests and coverage, Chromium, Frontend build
 
 **Do not expose Datavion on the public internet merely because V6 passes.** Local-only request trust, in-process login throttling, lack of TLS termination, SSO/OIDC, MFA, secrets-vault integration, storage encryption, distributed session and rate-limit behavior, managed tenant provisioning, tested backups, uptime, incident response and customer security review are not covered. V7 will establish production architecture and deployment/operations gates; these services remain disabled until separately verified. The current implementation is a security-tested *local organization boundary*, not a completed cloud enterprise compliance certification.
 
+## Additional regression hardening during billing restriction
+
+- V6 membership rosters are now admin-only, with negative viewer/editor tests.
+- Legacy local mode returns a deliberate HTTP 404 (`Authentication is not configured.`) for new V6 account/session/member/audit routes instead of an unhandled server exception, while `/api/auth/state` remains a non-sensitive capability check. Regression: `tests/test_v6_legacy_auth_routes.py`.
+- These commits are pushed to the existing V6 draft branch but **have not passed executable tests** because GitHub-hosted Actions jobs are blocked by account billing/usage restrictions. The branch must be fully tested again when runner execution is restored.
+
 ## Current CI blocker (2026-12-04)
 
 The observed PR #32 head `9c8c604ea50c02e825ff34fd8b5da3ad08a501f9` had both Actions workflows fail before runner allocation: all initial jobs ended within approximately two seconds with empty step lists and no assigned runner; dependent live/browser jobs were skipped. The job-log endpoint returned `BlobNotFound`. This is **not** evidence that application tests ran or failed. Investigate GitHub Actions account/repository execution availability, billing/quota or runner allocation from GitHub's Actions UI; do not weaken tests to obtain a green badge. Since that observation, the branch includes a membership roster privilege restriction and focused regression test, which are **unverified** until exact-HEAD CI executes successfully. No merge or V6 completion claim is authorized on the basis of these observations.
