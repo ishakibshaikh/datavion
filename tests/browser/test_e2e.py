@@ -69,7 +69,7 @@ def test_switch_two_real_projects_and_show_only_current_source(page):
 def test_release_banking_details_rules_and_diagnostics(page):
     page.set_viewport_size({"width": 1024, "height": 768})
     page.goto("/")
-    expect(page.get_by_text("Local workspace · V4.0 candidate")).to_be_visible()
+    expect(page.get_by_text("Local workspace · V5.0 candidate")).to_be_visible()
     expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
     page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
@@ -611,3 +611,74 @@ def test_v4_citation_navigation_handles_redacted_provider_id(page):
     panel=page.get_by_label("AI evidence and citations")
     panel.get_by_role("button", name="Inspect cited object").click()
     expect(page.get_by_label("Source definition")).to_contain_text("CREATE TABLE bookings.flights")
+
+
+def test_v5_full_phase_compare_simulate_review_report_and_reload(page):
+    page.goto("/")
+    page.get_by_role("combobox",name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name":"before-v5.sql","mimeType":"text/plain",
+        "buffer":(b"CREATE TABLE app.customer(id integer PRIMARY KEY,name text);"
+                  b"CREATE TABLE app.child(id integer,customer_id integer REFERENCES app.customer(id));"
+                  b"CREATE VIEW app.customer_view AS SELECT id FROM app.customer;"),
+    })
+    expect(page.get_by_role("heading",name="before-v5.sql",exact=True)).to_be_visible()
+    page.get_by_role("button",name="+ Import database",exact=True).click()
+    page.get_by_role("combobox",name="SQL dialect").select_option("postgresql")
+    page.get_by_label("Database file").set_input_files({
+        "name":"after-v5.sql","mimeType":"text/plain",
+        "buffer":(b"CREATE TABLE app.customer(id integer PRIMARY KEY,name varchar(90),active integer);"
+                  b"CREATE TABLE app.child(id integer,customer_id integer REFERENCES app.customer(id));"
+                  b"CREATE VIEW app.customer_view AS SELECT id FROM app.customer;"
+                  b"CREATE TABLE app.unkeyed(id integer);"),
+    })
+    expect(page.get_by_role("heading",name="after-v5.sql",exact=True)).to_be_visible()
+    page.get_by_role("button",name="Change intelligence").click()
+    panel=page.get_by_label("Change and modernization intelligence")
+    expect(panel.get_by_role("heading",name="Compare database snapshots")).to_be_visible()
+    panel.get_by_label("Baseline snapshot").select_option(label="before-v5.sql")
+    panel.get_by_role("button",name="Compare snapshots").click()
+    compared=panel.get_by_label("Schema version comparison")
+    expect(compared).to_contain_text("app.customer")
+    expect(compared).to_contain_text("Modified 1")
+    expect(compared).to_contain_text("Added 1")
+    panel.get_by_label("Proposed operation").select_option("drop_object")
+    panel.get_by_label("Scenario target object").select_option(
+        label="app.customer")
+    panel.get_by_role("button",name="Preview impact (no execution)").click()
+    preview=panel.get_by_label("Hypothetical impact preview")
+    expect(preview).to_contain_text("app.customer_view")
+    expect(preview).to_contain_text("not executed")
+    expect(panel.get_by_role("heading",name="Health and technical-debt candidates")).to_be_visible()
+    review=panel.get_by_role("button",name="Review modernization candidate").first
+    expect(review).to_be_visible()
+    review.click()
+    panel.get_by_label("Modernization review decision").select_option("confirmed")
+    panel.get_by_label("Modernization reviewer note").fill(
+        "Verify with the schema owner before changes")
+    panel.get_by_role("button",name="Save modernization review").click()
+    expect(panel).to_contain_text("Verify with the schema owner before changes")
+    with page.expect_download() as exported:
+        panel.get_by_role("button",name="Download modernization Markdown").click()
+    report=exported.value.path().read_text(encoding="utf-8")
+    assert "Version comparison" in report
+    assert "Schema health and modernization candidates" in report
+    assert "CREATE TABLE" not in report
+
+    page.reload()
+    page.get_by_role("combobox",name="Project").select_option(label="after-v5.sql")
+    page.get_by_role("button",name="Change intelligence").click()
+    expect(page.get_by_label("Change and modernization intelligence")).to_contain_text(
+        "Verify with the schema owner before changes")
+
+
+def test_v5_unrelated_baseline_and_no_hidden_previous_project_state(page):
+    page.goto("/")
+    page.get_by_role("button",name="Load synthetic airline sample").click()
+    expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
+    page.get_by_role("button",name="Change intelligence").click()
+    panel=page.get_by_label("Change and modernization intelligence")
+    expect(panel.get_by_label("Baseline snapshot")).to_have_value("")
+    expect(panel.get_by_role("button",name="Compare snapshots")).to_be_disabled()
+    expect(panel.get_by_label("Hypothetical impact preview")).to_have_count(0)
+    expect(panel.get_by_role("heading",name="Health and technical-debt candidates")).to_be_visible()
