@@ -23,6 +23,8 @@ USERNAME = re.compile(r"[a-z][a-z0-9_.-]{2,63}\Z")
 PRINCIPAL: ContextVar["Identity | None"] = ContextVar("datavion_identity", default=None)
 SESSION_SECONDS = 12 * 3600
 HASH_ROUNDS = 260_000
+# Bound process-local login accounting even with many distinct invalid usernames.
+MAX_TRACKED_LOGIN_FAILURES = 1024
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,13 @@ class IdentityStore:
             if not good:
                 with self.lock:
                     count, until = self.failures.get(name, (0, 0.0))
+                    # A hostile client can submit unlimited distinct usernames.
+                    # Evict the oldest observed entries before the map grows.
+                    # This is memory safety, NOT a substitute for network-level
+                    # distributed rate limiting in the future V7 deployment.
+                    if name not in self.failures and len(self.failures) >= MAX_TRACKED_LOGIN_FAILURES:
+                        oldest = next(iter(self.failures))
+                        del self.failures[oldest]
                     self.failures[name] = (
                         count + 1 if until <= time.monotonic() else count,
                         time.monotonic() + 60 if count >= 4 else 0.0)
