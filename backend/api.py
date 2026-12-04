@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile\nfrom fastapi.responses import PlainTextResponse
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi.responses import PlainTextResponse
 
 from .assistant import AssistantService
 from .canonical_scanner import Dialect
 from .import_jobs import ImportJobs
-from .models import ChangeScenario, Connection, KnowledgeReview, ModernizationReview, Question\nfrom .change_reports import markdown_report
+from .models import ChangeScenario, Connection, KnowledgeReview, ModernizationReview, Question
+from .change_reports import markdown_report
 from .services import IngestionService, ProjectService
 
 
