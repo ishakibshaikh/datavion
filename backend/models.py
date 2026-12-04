@@ -101,6 +101,12 @@ class Question(BaseModel):
     use_ai: bool = False
 
 
+class ModernizationReview(BaseModel):
+    candidate_id: str = Field(min_length=1, max_length=256)
+    state: Literal["confirmed", "rejected", "unreviewed"]
+    meaning: str | None = Field(default=None, max_length=500)
+
+
 class ChangeScenario(BaseModel):
     operation: Literal["drop_object", "drop_column", "change_column_type", "add_column"]
     object_id: str = Field(min_length=1, max_length=256)
