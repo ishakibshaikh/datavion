@@ -492,6 +492,7 @@ def test_join_and_arithmetic_lineage_browser_source_navigation(page):
     expect(root).to_contain_text("expression dependency")
     root.get_by_role("button",name="Inspect view definition").first.click()
     expect(page.get_by_label("Source definition")).to_contain_text("t.total + 1 AS adjusted")
+    expect(page.get_by_label("Source definition").locator("mark")).to_have_count(1)
 
 
 def test_v3_full_phase_browser_journey_graph_review_workflow_lineage_restart(page):
