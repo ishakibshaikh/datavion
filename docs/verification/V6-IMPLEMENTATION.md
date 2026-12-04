@@ -54,6 +54,13 @@ The ten required workflows (Backend tests and coverage, Chromium, Frontend build
 - Legacy local mode returns a deliberate HTTP 404 (`Authentication is not configured.`) for new V6 account/session/member/audit routes instead of an unhandled server exception, while `/api/auth/state` remains a non-sensitive capability check. Regression: `tests/test_v6_legacy_auth_routes.py`.
 - These commits are pushed to the existing V6 draft branch but **have not passed executable tests** because GitHub-hosted Actions jobs are blocked by account billing/usage restrictions. The branch must be fully tested again when runner execution is restored.
 
+## Bounded login accounting while hosted CI is unavailable
+
+- Added a maximum of 1,024 distinct process-local failed-login usernames (`MAX_TRACKED_LOGIN_FAILURES`); when full, the oldest tracked entry is replaced before recording a new username. This prevents unbounded dictionary growth from arbitrary username probes. The existing five-failure/60-second per-username throttle is retained.
+- Added targeted regressions in `tests/test_v6_login_accounting.py` to check that the map remains bounded and that an actively locked account still returns HTTP 429. The test seeds synthetic tracking entries rather than performing thousands of expensive PBKDF2 operations.
+- This is **only process-memory containment**; the eviction policy means it is **not reliable protection against distributed credential stuffing**. A deployed product needs upstream rate limiting and abuse controls at V7.
+- Neither the new tests nor the entire branch is yet verified by an executing CI runner. Keep all full-phase gate boxes unchecked pending executable evidence.
+
 ## Current CI blocker (2026-12-04)
 
 The observed PR #32 head `9c8c604ea50c02e825ff34fd8b5da3ad08a501f9` had both Actions workflows fail before runner allocation: all initial jobs ended within approximately two seconds with empty step lists and no assigned runner; dependent live/browser jobs were skipped. The job-log endpoint returned `BlobNotFound`. This is **not** evidence that application tests ran or failed. Investigate GitHub Actions account/repository execution availability, billing/quota or runner allocation from GitHub's Actions UI; do not weaken tests to obtain a green badge. Since that observation, the branch includes a membership roster privilege restriction and focused regression test, which are **unverified** until exact-HEAD CI executes successfully. No merge or V6 completion claim is authorized on the basis of these observations.
