@@ -1,5 +1,13 @@
 # Datavion project status
 
+## Active checkpoint — DV-303 direct view column projections (2026-12-04)
+
+- **Merged baseline:** [PR #27](https://github.com/ishakibshaikh/datavion/pull/27), evidence-backed object and FK relationships, merged to `develop` as `7723ae63a3d8a1b5bb3eee9bfab3339ad4dd5247`.
+- **Branch:** `feature/dv-303-direct-view-projections`, extending the existing lineage endpoint/UI with exact source-spanned, single-source direct PostgreSQL view-column projections. Complex SQL and ambiguous targets fail closed.
+- **Verification:** [DV-303 direct projections record](verification/DV-303-PROJECTIONS.md). Full required GitHub CI still to be verified on final executable SHA.
+- **Outstanding:** general expression/joins/CTE/dynamic SQL dataflow, DV-301 spatial work, DV-302 workflows, DV-401 grounding and evaluation, DV-501/502 changes and modernization, DV-601 auth/tenant isolation, and DV-701 production operations. Remains strictly local-only; no `main`/release/deploy changes.
+- **Next:** fix regression findings in this branch, require all ten exact-HEAD checks, then merge only when verified under current founder authorization.
+
 ## Active checkpoint — DV-303 evidence-backed lineage (2026-12-04)
 
 - **Verified merged baseline:** DV-302 local review persistence [PR #26](https://github.com/ishakibshaikh/datavion/pull/26) merged into `develop` at `511067dc92c50ef988a2f06ff3199ef56c4c46c1`.
