@@ -84,7 +84,8 @@ def login(request: Request, body: Credentials):
 
 
 @router.get("/api/auth/me")
-def me():
+def me(request: Request):
+    _store(request)
     actor=current()
     return {"id":actor.user_id,"username":actor.username,
             "organization_id":actor.org_id,"role":actor.role}
