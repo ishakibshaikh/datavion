@@ -10,7 +10,7 @@ from collections import Counter
 
 from .config import Limits
 
-STOP = frozenset({"what", "which", "where", "when", "about", "with", "from",
+STOP = frozenset({"the", "what", "which", "where", "when", "about", "with", "from",
                   "that", "this", "have", "does", "show", "tell", "give",
                   "database", "table", "tables", "column", "columns",
                   "schema", "please", "could", "would", "there", "their"})
