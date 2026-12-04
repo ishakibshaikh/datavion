@@ -182,3 +182,39 @@ def test_exact_but_irrelevant_quote_cannot_be_presented_as_an_answer():
         "citations":[{"id":"shop.customer_orders","quote":"paid_amount integer"}]}]})
     assert validate_claims(payload,evidence,max_chars=4000) is not None
     assert validate_claims(payload,evidence,max_chars=4000,question="customer_orders") is None
+
+
+def test_redacted_duplicate_external_ids_are_disambiguated_before_provider_call(application):
+    from backend.providers import ProviderAdapters
+    from backend.config import ProviderSettings
+    from backend.assistant import AssistantService
+    from backend.models import Question
+
+    projects=application.state.services.projects
+    first=projects.save("collision-fixture",{"objects":[
+        {"id":"first.password=secret-value-a","name":"first.foo",
+         "kind":"table","columns":[],"sql":"CREATE TABLE first.foo(id integer);"},
+        {"id":"second.password=secret-value-b","name":"second.foo",
+         "kind":"table","columns":[],"sql":"CREATE TABLE second.foo(id integer);"},
+    ],"edges":[],"rules":[],"warnings":[]})
+    captured=[]
+
+    def fake_provider(token,model,prompt,content,timeout):
+        metadata=json.loads(content)
+        ids=[x["id"] for x in metadata["evidence"]]
+        assert len(ids)==len(set(ids))==2
+        assert not any("secret-value" in x for x in ids)
+        captured.append(ids)
+        row=metadata["evidence"][0]
+        quote=row["sql"]
+        return json.dumps({"claims":[{"text":quote,
+            "citations":[{"id":row["id"],"quote":quote}]}]})
+
+    ai=AssistantService(projects,application.state.services.ingestion.config,
+        lambda:ProviderSettings("","", "synthetic-key","synthetic-model"),
+        ProviderAdapters(openai=fake_provider))
+    result=ai.ask(first["id"],Question(question="foo",use_ai=True))
+    assert result["mode"].startswith("LLM (validated")
+    assert len(result["citations"])==1
+    assert len(captured)==1
+    assert result["citations"][0]["id"] in captured[0]
