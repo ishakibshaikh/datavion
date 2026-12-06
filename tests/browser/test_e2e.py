@@ -724,6 +724,9 @@ def test_v6_secure_browser_bootstrap_login_member_roles_and_logout(secure_page):
     expect(page.get_by_label("Organization session")).to_contain_text("viewer")
     page.get_by_role("combobox",name="Project").select_option(label="Airline sample (synthetic)")
     expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
+    # Import controls are rendered only on the Import database page.
+    # Check the actual viewer UI, without relaxing server-side authorization.
+    page.locator("aside").get_by_role("button",name="Import database").click()
     expect(page.get_by_role("button",name="Load synthetic airline sample")).to_be_disabled()
     page.get_by_role("button",name="Diagnostics").click()
     expect(page.get_by_role("button",name="Delete project")).to_have_count(0)

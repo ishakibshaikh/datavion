@@ -36,6 +36,12 @@ def create_app(
 ) -> FastAPI:
     config = config if config is not None else Configuration.from_environment()
     repository = repository if repository is not None else SQLiteProjectRepository(config.data_directory)
+    # Initialize project storage in secure mode too. Previously only legacy
+    # startup opened this connection, so secure /api/ready stayed at 503
+    # after a successful first-account bootstrap.
+    if isinstance(repository, SQLiteProjectRepository):
+        with repository.connection():
+            pass
     # Fail closed against downgrading a workspace after org accounts exist.
     # Otherwise the legacy local repository would expose every V6 org project.
     if not config.auth_required and isinstance(repository, SQLiteProjectRepository):
