@@ -304,15 +304,17 @@ class IdentityStore:
                              (uid,actor.org_id)).fetchone()
             if not old:
                 raise HTTPException(404, "Member not found.")
+            # Permission denial takes priority over the last-owner invariant;
+            # non-owners must not be able to probe or modify owner state.
+            if role == "owner" and actor.role!="owner":
+                raise HTTPException(403, "Only owners can grant ownership.")
+            if old[0]=="owner" and actor.role!="owner":
+                raise HTTPException(403, "Only owners can modify owners.")
             if old[0]=="owner" and (role is None or role!="owner"):
                 count = db.execute("SELECT COUNT(*) FROM auth_members WHERE org_id=?"
                                    " AND role='owner'",(actor.org_id,)).fetchone()[0]
                 if count <= 1:
                     raise HTTPException(409, "Cannot remove the last organization owner.")
-            if role == "owner" and actor.role!="owner":
-                raise HTTPException(403, "Only owners can grant ownership.")
-            if old[0]=="owner" and actor.role!="owner":
-                raise HTTPException(403, "Only owners can modify owners.")
             if role is None:
                 db.execute("DELETE FROM auth_members WHERE user_id=? AND org_id=?",
                            (uid,actor.org_id))
