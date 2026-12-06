@@ -159,5 +159,6 @@ def audit(request: Request, limit: int = Query(100,ge=1,le=200)):
 
 @router.post("/api/auth/retention")
 def retention(request: Request, body: Retention):
+    store = _store(request)
     require("admin")
-    return _store(request).prune(body.days)
+    return store.prune(body.days)
