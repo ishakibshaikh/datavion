@@ -1,5 +1,8 @@
 # Datavion — local database intelligence workspace (V7.0 development candidate)
 
+> **Current local validation (2026-12-07):** All ten GitHub Actions jobs passed on development commit `c585df2`, after the runner billing issue was resolved. Use the [offline disposable local product acceptance check](docs/verification/LOCAL-PRODUCT-ACCEPTANCE.md) to exercise real API flows end-to-end. V6/V7 remain **local-development capabilities**, not approved hosted production security or operations. No customer pilot, public hosting or `main` release has been completed.
+
+
 Not enterprise production-certified. React/TypeScript + FastAPI + SQLite workspace storage. PostgreSQL is a source connector. SQL analysis is heuristic, not a full AST parser. No SQL from uploads is executed. Only use trusted/authorized inputs; definitions may contain secrets. Legacy mode remains unauthenticated. V6 adds opt-in local organization authentication with roles and audit controls; neither mode is approved for public deployment. Bind only to localhost.
 
 [V6.0 security acceptance](docs/verification/V6-FULL-PHASE-GATE.md) · [V6 setup and evidence](docs/verification/V6-IMPLEMENTATION.md) · [V5.0 phase acceptance](docs/verification/V5-FULL-PHASE-GATE.md) · [V4.0 AI validation](docs/verification/V4-FULL-PHASE-GATE.md) · [V3.0 acceptance](docs/verification/V3-FULL-PHASE-GATE.md) · [V1.1 release and Windows CMD setup](docs/releases/V1.1.0.md) · [Database support](docs/compatibility/DATABASE_SUPPORT.md) · [Release verification](docs/verification/DV-106.md)
