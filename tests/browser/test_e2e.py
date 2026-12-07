@@ -69,7 +69,7 @@ def test_switch_two_real_projects_and_show_only_current_source(page):
 def test_release_banking_details_rules_and_diagnostics(page):
     page.set_viewport_size({"width": 1024, "height": 768})
     page.goto("/")
-    expect(page.get_by_text("Local workspace · V6.0 candidate")).to_be_visible()
+    expect(page.get_by_text("Unauthenticated local workspace")).to_be_visible()
     expect(page.get_by_role("heading", name="Understand an existing database")).to_be_visible()
     page.get_by_label("Database file").set_input_files(FIXTURES / "banking.sql")
     expect(page.get_by_role("heading", name="banking.sql", exact=True)).to_be_visible()
@@ -722,6 +722,7 @@ def test_v6_secure_browser_bootstrap_login_member_roles_and_logout(secure_page):
     page.get_by_label("Password",exact=True).fill("Synthetic-Only-Password-123!")
     page.get_by_role("button",name="Sign in").click()
     expect(page.get_by_label("Organization session")).to_contain_text("viewer")
+    expect(page.get_by_text("Authenticated local organizations · development")).to_be_visible()
     page.get_by_role("combobox",name="Project").select_option(label="Airline sample (synthetic)")
     expect(page.get_by_role("heading",name="Object inventory")).to_be_visible()
     # Import controls are rendered only on the Import database page.

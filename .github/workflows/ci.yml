@@ -51,6 +51,8 @@ jobs:
           .venv/bin/python -m pytest tests --ignore=tests/browser -v -ra \
             --junitxml=ci-reports/backend.xml --cov=backend \
             --cov-report=term-missing --cov-report=xml:ci-reports/coverage.xml
+      - name: Exercise full disposable local product acceptance
+        run: .venv/bin/python -m scripts.local_acceptance
       - name: Measure DV-301 synthetic 10k-object graph view
         run: .venv/bin/python -m pytest -q -s tests/test_graph_scale.py
       - name: Evaluate V4 offline hybrid retrieval and citation validation

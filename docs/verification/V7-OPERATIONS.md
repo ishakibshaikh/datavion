@@ -1,5 +1,10 @@
 # V7.0 operational recovery — local-only candidate
 
+## Verification status correction — 2026-12-07
+
+The previous GitHub Actions runner/billing block has been resolved. Real [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47636168442) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47636168415) passed on verified `develop` commit `c585df2460ea17b9f5245209919edbef75fa240b`, including V7 synthetic recovery, readiness, peer-policy and metrics regressions. Historical references below to tests not being runnable are superseded by this dated correction. Real isolated-machine encrypted recovery drills, RTO/RPO verification, production monitoring and deployment remain incomplete.
+
+
 **Not production certified; no cloud deployment has been performed.**
 V6 PR #32 was merged to `develop` without final CI execution because
 GitHub Actions runner allocation was blocked by account billing. All V6

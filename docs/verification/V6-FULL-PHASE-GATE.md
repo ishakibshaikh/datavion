@@ -1,5 +1,12 @@
 # V6.0 full-phase enterprise access acceptance — DV-601
 
+## Post-merge verification record — 2026-12-07
+
+V6 PR #32 was merged to `develop` before required CI execution. Following the GitHub Actions billing fix, PR #34 corrected four V6/V7 integration regressions. [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47636168442) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47636168415) show all ten jobs passing on merged commit `c585df2460ea17b9f5245209919edbef75fa240b`: 377 passing backend tests and 43 passing browser tests on the PR's exact feature head; backend statement coverage 92%. V6 local role, session, organization and tenant-boundary regression suites are included.
+
+This closes the **previously missing automated execution evidence**, not a public-cloud identity assessment, MFA/SSO, distributed brute-force controls, external penetration test, tenant-grade hosting or signed enterprise approval. The checklist remains pending any formal security/product acceptance decision; do not interpret it as a deployment authorization.
+
+
 **One full phase, one PR, no partial merge.** Base: verified V5 merge `da660a27176935f2ad1db8c4f2fa3b49770b1477`. V6 introduces explicitly configured, non-public authenticated organizations while preserving the existing single-user local mode for backward compatibility. V7 remains the sole public operations/release gate.
 
 ## Authentication and authorization

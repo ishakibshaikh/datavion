@@ -1,5 +1,15 @@
 # Datavion project status
 
+## Current verified development baseline — 2026-12-07
+
+- `develop` is at `c585df2460ea17b9f5245209919edbef75fa240b` after [verified corrective PR #34](https://github.com/ishakibshaikh/datavion/pull/34). [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47636168442) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47636168415) passed **all ten checks on this merged SHA**. The feature-head run recorded **377 backend tests passing (92% statement coverage)** and **43 browser tests passing**. The GitHub runner/billing barrier is **resolved**, not a current blocker.
+- V6 [PR #32](https://github.com/ishakibshaikh/datavion/pull/32) and V7 [PR #33](https://github.com/ishakibshaikh/datavion/pull/33) were merged as **unverified local development checkpoints** on December 4. PR #34 repaired four actual V6/V7 failures, and the ten-job suite is now green. This does **not** substitute for an independently reviewed V6 production-security gate.
+- Local V1–V7 candidate code exists and is regression tested. The remaining **V7 production** requirements—trusted TLS ingress, hosted identity and storage, durable jobs, encrypted scheduled/offsite backups and restore drill, distributed observability/alerts, measured load/SLOs, release/rollback rehearsal, independent security review, and authorized pilot—are **not accepted or deployed**.
+- An additional [local product acceptance](verification/LOCAL-PRODUCT-ACCEPTANCE.md) CLI/check is being added in [PR #35](https://github.com/ishakibshaikh/datavion/pull/35), exercising disposable real API workflows and backup/recovery. Its CI status must be verified separately before merging. No `main` release or public endpoint has been authorized.
+
+**Older sections below are dated historical snapshots and must not be read as the present GitHub state.**
+
+
 ## Current execution checkpoint — V7.0 full-phase operations (2026-12-04)
 
 - **Live GitHub baseline:** owner-approved V6 local security PR #32 merged into `develop` at `54a68c7f788e43d0f0a758e4d77b3ada5a8b18f0`. **This was an unverified development checkpoint, not V6 security acceptance.** The old V6 draft checkpoint below is historical.

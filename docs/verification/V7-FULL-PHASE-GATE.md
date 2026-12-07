@@ -1,5 +1,12 @@
 # V7.0 whole-phase operations and release gate — DV-701
 
+## Current verification update — 2026-12-07
+
+The former GitHub Actions runner-allocation block is **resolved**. [PR #34](https://github.com/ishakibshaikh/datavion/pull/34) fixed four observed regressions. Both [Application CI](https://github.com/ishakibshaikh/datavion/actions/runs/47636168442) and [Security checks](https://github.com/ishakibshaikh/datavion/actions/runs/47636168415) passed **all ten jobs** on the merged `develop` commit `c585df2460ea17b9f5245209919edbef75fa240b`. The backed-up local V7 synthetic regression tests were therefore executed successfully. These results close the **development test execution blocker**, **not** any unperformed production deployment, external security assessment, offsite/restore, performance or pilot gate.
+
+[Disposable local feature acceptance](LOCAL-PRODUCT-ACCEPTANCE.md) in PR #35 expands coverage of the full local journey. It is a separate test check and must pass on its final SHA; this is not a substitute for infrastructure evidence.
+
+
 **Status: active development, NOT accepted or deployable.** Base is V6 PR #32
 merge `54a68c7f788e43d0f0a758e4d77b3ada5a8b18f0` on `develop`,
 which was merged by the owner as an **unverified development checkpoint**
