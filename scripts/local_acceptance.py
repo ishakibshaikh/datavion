@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import tempfile
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from backend.config import Configuration
-from backend.main import create_app
 from scripts.workspace_backup import backup_workspace, restore_workspace, verify_backup
 
 SCHEMA_BEFORE = b"""CREATE TABLE public.orders(id integer PRIMARY KEY, total integer);
@@ -54,6 +54,26 @@ def _import(client, sql: bytes, name: str, headers=None):
 
 
 def run_acceptance(root: Path) -> list[str]:
+    """Run against disposable workspaces, even when env points to real data."""
+    # backend.main exports an eagerly constructed module-level ASGI app.
+    # Isolate that import so this CLI cannot initialize the operator's DB.
+    keys = ("DATAVION_DATA", "DATAVION_AUTH_REQUIRED", "DATAVION_BOOTSTRAP_TOKEN")
+    previous = {key: os.environ.get(key) for key in keys}
+    os.environ["DATAVION_DATA"] = str(root / "module-import-only")
+    os.environ["DATAVION_AUTH_REQUIRED"] = "0"
+    os.environ.pop("DATAVION_BOOTSTRAP_TOKEN", None)
+    try:
+        from backend.main import create_app
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+    return _run_acceptance(root, create_app)
+
+
+def _run_acceptance(root: Path, create_app) -> list[str]:
     """Exercise real handlers with only synthetic data and isolated storage."""
     checks: list[str] = []
     legacy = root / "legacy"
